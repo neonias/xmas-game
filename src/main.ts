@@ -92,7 +92,7 @@ type Screen =
 const quotes: Partial<Record<Screen, { speaker: 'home' | 'grandmother'; text: string }>> = {
   welcome: { speaker: 'home', text: 'Dala by som si pizzu!' },
   'pizza-home': { speaker: 'home', text: 'Dik. Môže byť.' },
-  'eggs-pickup': { speaker: 'grandmother', text: 'A povedz Janke, že má parádne cici aj rici!' },
+  'eggs-pickup': { speaker: 'grandmother', text: 'Povedz Janke, že keď chce mať cici aj rici, musí jesť!' },
   gift: { speaker: 'home', text: 'Dik za vajcá.' },
 };
 
