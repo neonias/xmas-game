@@ -11,30 +11,46 @@ import {
 } from './route';
 
 export type Upgrade = 'helmet' | 'sidecar';
-export type Phase = 'outbound' | 'delivery' | 'choose' | 'eggs' | 'gift' | 'revealed';
-export type Checkpoint = { phase: Phase; upgrade: Upgrade | null };
+type EggPickup = { elapsed: number; clean: boolean };
+export type Checkpoint =
+  | { phase: 'outbound' | 'delivery' | 'pizza-home' | 'choose'; upgrade: null }
+  | { phase: 'eggs' | 'gift' | 'revealed'; upgrade: Upgrade }
+  | { phase: 'eggs-return'; upgrade: Upgrade; pickup: EggPickup };
 export type DriveInput = { throttle: boolean; brake: boolean; nitro: boolean; steer: number };
 export type RideEvent = 'coin' | 'hit' | 'splash' | 'jump' | 'arrived' | 'timeout' | 'bark';
 export const PRICE = 10;
-export type TimedLeg = Exclude<Leg, 'outbound'>;
-export const RIDE_LIMITS: Record<TimedLeg, number> = { delivery: 40, eggs: 45 };
-const DOG_WARNING_DISTANCE = TREE_FALL_DISTANCE + 26;
+type TimedLeg = Exclude<Leg, 'outbound'>;
+export const RIDE_LIMITS: Record<TimedLeg, number> = { delivery: 40, eggs: 45, 'eggs-return': 45 };
+const DOG_FALL_REACTION_DISTANCE = TREE_FALL_DISTANCE - 5;
 const SAVE_KEY = 'xmas-scooter.checkpoint';
-const PHASES = ['outbound', 'delivery', 'choose', 'eggs', 'gift', 'revealed'];
 
 export function loadCheckpoint(): Checkpoint | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const save = JSON.parse(raw);
-    if (!save || save.version !== 1 || !PHASES.includes(save.phase)) return null;
-    const needsUpgrade = ['eggs', 'gift', 'revealed'].includes(save.phase);
-    if (needsUpgrade ? !['helmet', 'sidecar'].includes(save.upgrade) : save.upgrade !== null) return null;
-    return { phase: save.phase, upgrade: save.upgrade };
+    if (save?.version !== 1) return null;
+    const { phase, upgrade, pickup } = save;
+    if (phase === 'outbound' || phase === 'delivery' || phase === 'pizza-home' || phase === 'choose') {
+      return upgrade === null ? { phase, upgrade } : null;
+    }
+    if (upgrade !== 'helmet' && upgrade !== 'sidecar') return null;
+    if (phase === 'eggs-return') {
+      if (
+        typeof pickup?.elapsed !== 'number' ||
+        !(pickup.elapsed > 0 && pickup.elapsed <= RIDE_LIMITS.eggs) ||
+        typeof pickup.clean !== 'boolean'
+      )
+        return null;
+      return { phase, upgrade, pickup: { elapsed: pickup.elapsed, clean: pickup.clean } };
+    }
+    if (phase === 'eggs' || phase === 'gift' || phase === 'revealed') return { phase, upgrade };
+    return null;
   } catch {
     return null;
   }
 }
+
 export function saveCheckpoint(checkpoint: Checkpoint) {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 1, ...checkpoint }));
@@ -151,7 +167,7 @@ export class Ride {
     for (const [index, hazard] of this.data.hazards.entries()) {
       if (this.upgrade === 'sidecar' && hazard.kind === 'tree' && !this.warnedTrees.has(index)) {
         const distance = (hazard.at - this.at) * this.sign;
-        if (distance <= DOG_WARNING_DISTANCE && distance > TREE_FALL_DISTANCE) {
+        if (distance <= DOG_FALL_REACTION_DISTANCE && distance > 1.05) {
           this.warnedTrees.add(index);
           events.push('bark');
         }

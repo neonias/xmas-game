@@ -1,10 +1,10 @@
 import './style.css';
 import { ScooterAudio } from './audio';
-import { loadRecords, recordFinish } from './records';
+import { ExhaustPreview } from './exhaust-preview';
+import { loadRecords, recordFinish, type RecordLeg } from './records';
 import { World, type Shot } from './world';
 import {
   RIDE_LIMITS,
-  type TimedLeg,
   loadCheckpoint,
   PRICE,
   Ride,
@@ -33,6 +33,7 @@ const stopwatchHand = element('stopwatch-hand');
 const metricValue = element('metric-value');
 const pauseButton = element<HTMLButtonElement>('pause');
 const notice = element('notification');
+const characterQuote = element('character-quote');
 const speed = element('speed');
 const speedValue = element('speed-value');
 const keyboard = element('keyboard');
@@ -45,7 +46,8 @@ const audio = new ScooterAudio();
 const labels = {
   outbound: ['1. úroveň · Pizza', 'Zájdi do hostinca Hubert'],
   delivery: ['1. úroveň · Pizza', 'Dovez pizzu domov'],
-  eggs: ['2. úroveň · Vajcia', 'Zájdi k babke'],
+  eggs: ['2. úroveň · Vajcia', 'Zájdi k starej mame'],
+  'eggs-return': ['2. úroveň · Vajcia', 'Dovez vajíčka domov'],
 } as const;
 
 type Screen =
@@ -54,13 +56,22 @@ type Screen =
   | 'hubert'
   | 'short'
   | 'cold'
+  | 'pizza-home'
   | 'eggs-timeout'
   | 'choose'
   | 'equipped'
   | 'eggs'
+  | 'eggs-pickup'
   | 'gift'
   | 'revealed'
   | 'paused';
+const quotes: Partial<Record<Screen, { speaker: 'home' | 'grandmother'; text: string }>> = {
+  welcome: { speaker: 'home', text: 'Dala by som si pizzu!' },
+  'pizza-home': { speaker: 'home', text: 'Dik. Môže byť.' },
+  'eggs-pickup': { speaker: 'grandmother', text: 'A povedz Janke, že má parádne cici aj rici!' },
+  gift: { speaker: 'home', text: 'Dik za vajcá.' },
+};
+
 type Action = { label: string; handler: () => void };
 const saved = loadCheckpoint();
 let checkpoint: Checkpoint = saved ?? { phase: 'outbound', upgrade: null };
@@ -70,6 +81,8 @@ let ride = new Ride('outbound', null);
 let screen: Screen = 'welcome';
 let shot: Shot = 'home';
 let world: World;
+let exhaustPreview: ExhaustPreview | undefined;
+let paintBackdrop = true;
 let lastFrame = 0;
 let remainder = 0;
 let noticeTime = 0;
@@ -97,9 +110,9 @@ function pressed(action: string) {
   return [...keys].some((key) => bindings[key] === action) || [...fingers.values()].includes(action);
 }
 
-function commit(phase: Checkpoint['phase'], upgrade = checkpoint.upgrade) {
-  checkpoint = { phase, upgrade };
-  saveCheckpoint(checkpoint);
+function commit(next: Checkpoint) {
+  checkpoint = next;
+  saveCheckpoint(next);
 }
 function setRide(leg: Leg) {
   ride = new Ride(leg, checkpoint.upgrade);
@@ -110,6 +123,11 @@ function visual(next: Screen, camera: Shot) {
   canvas.style.cursor = '';
   remainder = 0;
   notice.hidden = true;
+  characterQuote.hidden = true;
+  characterQuote.textContent = quotes[next]?.text ?? '';
+  exhaustPreview?.dispose();
+  exhaustPreview = undefined;
+  paintBackdrop = true;
   noticeTime = 0;
   noticePriority = false;
   screen = next;
@@ -156,11 +174,11 @@ function formatSeconds(seconds: number) {
   return `${secondsFormat.format(seconds)} s`;
 }
 
-function showRecords(mode: TimedLeg | 'all', improved = false) {
+function showRecords(mode: RecordLeg | 'all', improved = false) {
   const values: [string, string][] = [];
   if (mode === 'all') {
     if (records.delivery) values.push(['Pizza domov', formatSeconds(records.delivery.best)]);
-    if (records.eggs) values.push(['Vajíčka od babky', formatSeconds(records.eggs.best)]);
+    if (records.eggs) values.push(['Vajíčka od starej mamy', formatSeconds(records.eggs.best)]);
   } else {
     const result = records[mode];
     if (result) {
@@ -206,12 +224,14 @@ function overlay(
     dialogue?: boolean;
     hint?: string;
     rewards?: boolean;
-    records?: TimedLeg | 'all';
+    records?: RecordLeg | 'all';
     improved?: boolean;
   } = {},
 ) {
   visual(next, camera);
   panel.classList.toggle('intro', next === 'welcome');
+  panel.classList.toggle('reward-panel', next === 'choose' || next === 'revealed');
+  panel.classList.toggle('exhaust-panel', next === 'revealed');
   const label = document.createElement('p');
   label.className = 'eyebrow';
   const dot = document.createElement('span');
@@ -247,6 +267,21 @@ function overlay(
     }
     content.append(choices);
   }
+  if (next === 'revealed') {
+    const stage = document.createElement('div');
+    stage.className = 'exhaust-stage';
+    const model = document.createElement('canvas');
+    model.setAttribute('role', 'img');
+    model.setAttribute('aria-label', 'Rotujúci 3D model výfuku');
+    stage.append(model);
+    content.append(stage);
+    try {
+      exhaustPreview = new ExhaustPreview(model);
+    } catch (error) {
+      stage.remove();
+      console.warn('3D náhľad výfuku sa nepodarilo zobraziť.', error);
+    }
+  }
   if (actions.length) {
     const group = document.createElement('div');
     group.className = 'actions';
@@ -268,7 +303,8 @@ function rideFrom(leg: Leg, reset = true) {
   visual('riding', 'ride');
   if (reset && leg === 'outbound') message('Cestou k Hubertovi pozbieraj 10 mincí.');
   if (reset && leg === 'delivery') message('Pizza je horúca! Vráť sa do Dolných Otrokoviec.');
-  if (reset && leg === 'eggs') message('Choď po ceste k babke.');
+  if (reset && leg === 'eggs') message('Choď po ceste k starej mame.');
+  if (reset && leg === 'eggs-return') message('Vajíčka vezieš domov. Dávaj pozor na výmole!');
 }
 function welcome() {
   setRide('outbound');
@@ -278,7 +314,7 @@ function welcome() {
     'home',
     'Dolné Otrokovce',
     'Vianočná jazda na skútri',
-    '„Oci, prinesieš nám pizzu od Huberta?“',
+    'Zájdi po pizzu do hostinca Hubert v Horných Otrokovciach.',
     [
       {
         label: resume ? 'Pokračovať v hre' : 'Vyraziť po pizzu',
@@ -286,11 +322,11 @@ function welcome() {
       },
       ...(resume ? [{ label: 'Nová hra', handler: restart }] : []),
     ],
-    { dialogue: true, hint: 'Cestou pozbieraj 10 mincí a dovez pizzu domov, kým je horúca.', records: 'all' },
+    { hint: 'Cestou pozbieraj 10 mincí a dovez pizzu domov, kým je horúca.', records: 'all' },
   );
 }
 function begin() {
-  commit('outbound', null);
+  commit({ phase: 'outbound', upgrade: null });
   rideFrom('outbound');
 }
 function restart() {
@@ -313,19 +349,41 @@ function atHubert() {
     },
   );
 }
-function options(improved = false) {
+function pizzaHome(improved = false) {
+  overlay(
+    'pizza-home',
+    'home-handoff',
+    '1. úroveň splnená',
+    'Pizza je doma!',
+    'Stihol si doviesť horúcu pizzu.',
+    [
+      {
+        label: 'Vybrať odmenu',
+        handler: () => {
+          commit({ phase: 'choose', upgrade: null });
+          options();
+        },
+      },
+    ],
+    { records: 'delivery', improved },
+  );
+}
+
+function options() {
   overlay(
     'choose',
     'upgrade',
-    '1. úroveň splnená',
-    'Pizza je doma!',
-    'Stihol si doviesť horúcu pizzu. Vyber si odmenu na ďalšiu jazdu.',
+    'Odmena za dovoz pizze',
+    'Vyber si odmenu',
+    'Vezmi si ju na jazdu k starej mame.',
     [],
-    { rewards: true, records: 'delivery', improved },
+    { rewards: true },
   );
 }
+
 function equip(upgrade: Upgrade) {
-  commit('eggs', upgrade);
+  audio.reward();
+  commit({ phase: 'eggs', upgrade });
   world.setUpgrade(upgrade);
   overlay(
     'equipped',
@@ -333,42 +391,59 @@ function equip(upgrade: Upgrade) {
     'Odmena odomknutá',
     upgrade === 'sidecar' ? 'Pozri, kto ide s tebou!' : 'Prilba nasadená',
     upgrade === 'sidecar'
-      ? 'Psík už sedí v sajdkáre. Pred padajúcim stromom ťa varuje štekaním.'
+      ? 'Psík v sajdkáre zašteká, keď začne padať strom alebo do niečoho narazíš.'
       : 'Novú prilbu máš na hlave. Môžeš vyraziť.',
     [{ label: 'Prejsť na 2. úroveň', handler: prepareEggs }],
   );
 }
+
 function prepareEggs() {
   setRide('eggs');
   overlay(
     'eggs',
     'home',
     '2. úroveň · Vajcia',
-    'Hurá k babke!',
-    'Babka má pre teba vajíčka. Prejdi cez most s modrým zábradlím a pokračuj úzkou cestou do kopca.',
+    'Hurá k starej mame!',
+    'Stará mama má pre teba vajíčka. Prejdi cez most s modrým zábradlím, vyjdi hore kopcom a potom dovez vajíčka domov.',
     [{ label: 'Vyraziť po vajíčka', handler: () => rideFrom('eggs') }],
-    { hint: `Na cestu k babke máš ${RIDE_LIMITS.eggs} sekúnd.` },
+    { hint: `Máš ${RIDE_LIMITS.eggs} sekúnd tam a ďalších ${RIDE_LIMITS['eggs-return']} sekúnd naspäť.` },
+  );
+}
+function pickupEggs() {
+  setRide('eggs');
+  ride.at = ride.data.finish;
+  overlay(
+    'eggs-pickup',
+    'grandmother',
+    'U starej mamy',
+    'Vajíčka sú pripravené!',
+    'Nalož košík a dovez vajíčka domov.',
+    [{ label: 'Vziať vajíčka domov', handler: () => rideFrom('eggs-return') }],
+    { hint: `Na cestu domov máš ${RIDE_LIMITS['eggs-return']} sekúnd.` },
   );
 }
 function gift(improved = false) {
   overlay(
     'gift',
-    'grandmother',
+    'home-gift',
     '2. úroveň splnená',
-    'Vajíčka sú vyzdvihnuté!',
-    '„Ďakujem, že si prišiel! Ešte tu na teba niečo čaká.“',
+    'Vajíčka sú doma!',
+    'Za obe jazdy ťa doma čaká darček.',
     [{ label: 'Rozbaliť darček', handler: openGift }],
-    { dialogue: true, records: 'eggs', improved },
+    { records: 'eggs', improved },
   );
 }
 function openGift() {
-  commit('revealed');
+  if (checkpoint.phase !== 'gift') return;
+  audio.reward();
+  commit({ phase: 'revealed', upgrade: checkpoint.upgrade });
   revealed();
 }
+
 function revealed() {
   overlay(
     'revealed',
-    'gift',
+    'home-handoff',
     'Veselé Vianoce, oci!',
     'Poukaz na výfuk',
     'Tvoj darček je poukaz na nový parádny výfuk pre tvoju Yamahu XMAX.',
@@ -384,6 +459,11 @@ function restore() {
     case 'delivery':
       atHubert();
       break;
+    case 'pizza-home':
+      setRide('delivery');
+      ride.at = ride.data.finish;
+      pizzaHome();
+      break;
     case 'choose':
       setRide('delivery');
       ride.at = ride.data.finish;
@@ -392,13 +472,16 @@ function restore() {
     case 'eggs':
       prepareEggs();
       break;
+    case 'eggs-return':
+      pickupEggs();
+      break;
     case 'gift':
-      setRide('eggs');
+      setRide('eggs-return');
       ride.at = ride.data.finish;
       gift();
       break;
     case 'revealed':
-      setRide('eggs');
+      setRide('eggs-return');
       ride.at = ride.data.finish;
       revealed();
       break;
@@ -432,17 +515,29 @@ function arrived() {
       );
       return;
     }
-    commit('delivery');
+    commit({ phase: 'delivery', upgrade: null });
     atHubert();
-    return;
-  }
-  const result = recordFinish(records, ride.leg, ride.elapsed, ride.clean);
-  records = result.records;
-  if (ride.leg === 'delivery') {
-    commit('choose');
-    options(result.improved);
-  } else {
-    commit('gift');
+  } else if (ride.leg === 'delivery') {
+    const result = recordFinish(records, 'delivery', ride.elapsed, ride.clean);
+    records = result.records;
+    commit({ phase: 'pizza-home', upgrade: null });
+    pizzaHome(result.improved);
+  } else if (ride.leg === 'eggs' && checkpoint.phase === 'eggs') {
+    commit({
+      phase: 'eggs-return',
+      upgrade: checkpoint.upgrade,
+      pickup: { elapsed: ride.elapsed, clean: ride.clean },
+    });
+    pickupEggs();
+  } else if (ride.leg === 'eggs-return' && checkpoint.phase === 'eggs-return') {
+    const result = recordFinish(
+      records,
+      'eggs',
+      checkpoint.pickup.elapsed + ride.elapsed,
+      checkpoint.pickup.clean && ride.clean,
+    );
+    records = result.records;
+    commit({ phase: 'gift', upgrade: checkpoint.upgrade });
     gift(result.improved);
   }
 }
@@ -465,13 +560,21 @@ function timeout() {
       [{ label: 'Skúsiť znova od Huberta', handler: atHubert }],
     );
   } else {
+    const returning = ride.leg === 'eggs-return';
     overlay(
       'eggs-timeout',
       'ride',
       labels.eggs[0],
       'Čas vypršal',
-      'Babka s vajíčkami stále čaká. Skús jazdu k nej ešte raz.',
-      [{ label: 'Skúsiť znova od domu', handler: () => rideFrom('eggs') }],
+      returning
+        ? 'Vajíčka ešte treba doviezť. Skús cestu od starej mamy znova.'
+        : 'Stará mama s vajíčkami stále čaká. Skús jazdu k nej ešte raz.',
+      [
+        {
+          label: returning ? 'Skúsiť znova od starej mamy' : 'Skúsiť znova od domu',
+          handler: () => (returning ? pickupEggs() : rideFrom('eggs')),
+        },
+      ],
     );
   }
 }
@@ -496,12 +599,21 @@ function tick() {
     }
     if (event === 'bark') {
       audio.bark();
-      message('Hav! Pozor na strom!', true);
+      message('Hav! Padá strom!', true);
     }
     if (event === 'splash') message('Rozbehni sa a prejdi stredom rampy.', true);
-    if (event === 'hit') message('Opatrne! Sleduj cestu pred sebou.');
-    if (event === 'coin' && ride.collected.size === PRICE)
-      message('Máš 10 mincí! U Huberta môžeš zaplatiť za pizzu.');
+    if (event === 'hit') {
+      if (ride.upgrade === 'sidecar') {
+        audio.bark();
+        message('Hav! Janko, ty si pil?', true);
+      } else {
+        message('Opatrne! Sleduj cestu pred sebou.');
+      }
+    }
+    if (event === 'coin') {
+      audio.coin();
+      if (ride.collected.size === PRICE) message('Máš 10 mincí! U Huberta môžeš zaplatiť za pizzu.');
+    }
   }
 }
 function refreshStopwatch() {
@@ -554,7 +666,28 @@ function frame(now: number) {
   const carryingPizza = checkpoint.phase === 'delivery' && ride.leg === 'delivery' && screen !== 'hubert';
   audio.update(dt, driving, ride.speed, !pressed('brake') && (pressed('throttle') || ride.boosting));
   const cameraTurn = driving ? Number(pressed('camera-right')) - Number(pressed('camera-left')) : 0;
-  world.render(ride, shot, dt, { revealed: screen === 'revealed', carryingPizza, driving, cameraTurn });
+  const carryingEggs = checkpoint.phase === 'eggs-return' && ride.leg === 'eggs-return';
+  if (!exhaustPreview || paintBackdrop) {
+    world.render(ride, shot, dt, { carryingPizza, carryingEggs, driving, cameraTurn });
+    paintBackdrop = false;
+  }
+  exhaustPreview?.render(dt);
+  const quote = quotes[screen];
+  if (quote) {
+    const point = world.quotePoint(quote.speaker);
+    if (point) {
+      characterQuote.hidden = false;
+      const anchor = ((point.x + 1) * canvas.clientWidth) / 2;
+      const half = characterQuote.offsetWidth / 2;
+      const center = Math.max(half + 12, Math.min(canvas.clientWidth - half - 12, anchor));
+      characterQuote.style.left = `${center}px`;
+      characterQuote.style.top = `${((1 - point.y) * canvas.clientHeight) / 2}px`;
+      characterQuote.style.setProperty(
+        '--tail',
+        `${Math.max(14, Math.min(half * 2 - 14, half + anchor - center))}px`,
+      );
+    }
+  }
   requestAnimationFrame(frame);
 }
 

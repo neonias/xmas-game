@@ -9,14 +9,14 @@ npm ci
 npm run dev
 ```
 
-Use the URL printed by Vite. To rebuild the distribution, run `npm run build`. You can then open the repository-root `index.html` directly in your browser or serve the release over HTTP with `npm run preview`. Keep `game-assets/` next to `index.html` in both cases. The release bundle embeds the scooter and engine audio so they load from disk and over HTTP.
+Use the URL printed by Vite. To rebuild the distribution, run `npm run build`. You can then open the repository-root `index.html` directly in your browser or serve the release over HTTP with `npm run preview`. Keep `game-assets/` next to `index.html` in both cases. The release bundle embeds the scooter, driver, and audio so they load from disk and over HTTP.
 
-On GitHub select **Settings → Pages → Deploy from a branch → main → /(root)**. The Pages build uses [_config.yml](_config.yml) to exclude the reference photos, source files, and standalone scooter preview from the published site. [GitHub Pages publishing guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+On GitHub select **Settings → Pages → Deploy from a branch → main → /(root)**. The Pages build uses [_config.yml](_config.yml) to exclude the reference photos, source files, and standalone model previews from the published site. [GitHub Pages publishing guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 - [x] **M0 · Scooter asset.** The user approved the stylized Yamaha XMAX preview. The GLB and the offline browser preview are ready.
 - [x] **M1 · Playable scooter prototype.** Set up the game and build a short test road with riding, jumping, obstacles, and coins.
 - [x] **M2 · Level 1.** Build the pizza mission and saved reward choice. Create and integrate the driver, daughter, dog, upgrades, home, and Pub Hubert.
-- [x] **M3 · Level 2.** Build the photo-guided route, create and integrate grandmother and her house, and finish the egg pickup and exhaust voucher reveal.
+- [x] **M3 · Level 2.** Build the photo-guided route, create and integrate grandmother and her house, and complete the round-trip egg delivery and exhaust voucher reveal.
 - [x] **M4 · Local release build.** Review the assets in-game, tune both rides, test progress recovery, and produce the browser build.
 
 After each work session, update the milestone and asset checkboxes and the **Handoff log** at the bottom of this file. Record the last working build, commands and checks run, files in progress, decisions or blockers, and the next concrete action. Keep failed or incomplete checks visible until they are resolved.
@@ -27,6 +27,7 @@ After each work session, update the milestone and asset checkboxes and the **Han
 | --- | --- |
 | [assets/yamaha-xmax.glb](assets/yamaha-xmax.glb) | Approved scooter. Import it with `GLTFLoader`. Use the separate wheel and steering nodes for motion. |
 | [scooter-preview.html](scooter-preview.html) | Open directly in a browser to inspect the approved asset offline. The preview was checked in Chromium at desktop and mobile viewport sizes. |
+| [assets/driver.glb](assets/driver.glb) and [driver-preview.html](driver-preview.html) | The driver’s standalone riding model, with a named head node for the helmet and an offline portrait preview. Rebuild both with `node tools/build-driver.mjs`. |
 | [tools/build-scooter.mjs](tools/build-scooter.mjs) | Rebuilds the GLB and standalone preview with `node tools/build-scooter.mjs`. Its HTML source is [tools/scooter-preview.html](tools/scooter-preview.html). |
 | [src/art.ts](src/art.ts) and [src/world.ts](src/world.ts) | Character, building, upgrade, and prop models generated at runtime. The scooter is the only separate GLB. |
 | [src/route.ts](src/route.ts) and [src/ride.ts](src/ride.ts) | Route and landmark positions, obstacles, driving simulation, checkpoint storage, and the pizza timer. |
@@ -50,17 +51,17 @@ The GLB uses Y-up coordinates and faces +Z. On load, inspect the named nodes `St
 1. Start at home with the daughter asking for pizza. Place a white Slovak-style end-of-village sign at the village exit with **Dolné Otrokovce** and a red diagonal strike-through. Continue toward Horné Otrokovce and Pub Hubert.
 2. Lay out potholes, falling trees, ramps, and coins so the player can collect **10 coins on the outbound leg** using ordinary steering and jumping. Require 10 coins at Hubert to pay the man waiting outside with the pizza. Provide a clear retry from home if the player reaches Hubert short of 10.
 3. Start the delivery countdown when the pizza is handed over. Turn the scooter toward home and adjust obstacle approaches for the return direction, especially ramp placement. Show the remaining time. Deliver to the daughter in front of the house before time runs out. As a starting checkpoint design, let a failed delivery retry from Hubert with a hot pizza and a fresh countdown.
-4. Show the reward screen only after successful delivery. Offer **Helmet** and **Sidecar**. Save the choice when it is confirmed. Equip the helmet on the driver, or attach the sidecar to the scooter and reveal the dog sitting inside. Carry the chosen configuration into Level 2.
+4. Show the daughter’s speech bubble at home after successful delivery, then offer **Helmet** and **Sidecar** in a large, centered dialog. Save the choice when it is confirmed. Equip the helmet on the driver, or attach the sidecar to the scooter and reveal the dog sitting inside. Carry the chosen configuration into Level 2.
 
 **Done when** underpayment, successful pickup, delivery timeout, successful handoff, and both reward paths all behave as intended, with the [Level 1 assets](#level-1-assets) in place. Tune the countdown after a playthrough of the completed return route.
 
 ## M3 · Eggs from grandmother
 
 1. Review `pictures/home-to-grandmother-1.png` through `pictures/home-to-grandmother-10.png` in numeric order. Identify visible bends, junctions, changes in road width, and distinctive buildings or scenery. Recreate those landmarks in order at a length that plays well. Use `pictures/grandmothers-house.png` for the destination.
-2. Start at the same home with the chosen scooter upgrade equipped. The countdown gives the player 45 seconds. With the sidecar equipped, the dog barks ahead of a falling tree. An expired run can be retried from home with the same upgrade.
-3. End the mission at grandmother’s house with the egg pickup. Show a completion screen with one hidden reward. Clicking it reveals the **Exhaust** as the real-world voucher gift. Keep the revealed reward available after reloading the game. The initial plan ends the mission at the egg pickup and uses a digital reveal with no voucher code or monetary amount supplied.
+2. Start at the same home with the chosen scooter upgrade equipped. Each direction has a 45-second countdown. With the sidecar equipped, the dog barks after a tree starts falling and reacts to a collision. A timed-out ride restarts at the beginning of that leg with the same upgrade.
+3. At Stará mama’s house, show her quote above her head and offer to take the egg basket home. Attach the basket behind the driver for the return. After delivery at home, show the daughter’s speech bubble and the wrapped gift. Clicking it plays a reward chime and reveals the **Exhaust** voucher with a spinning 3D model in a centered overlay. Keep the pickup checkpoint and revealed reward available after reloading.
 
-**Done when** either upgraded scooter can reach grandmother from home, complete the egg pickup, and reveal the Exhaust by clicking the reward, with the [Level 2 assets](#level-2-assets) in place. Reload both before and after the reveal to check the saved state.
+**Done when** either upgraded scooter can reach Stará mama, pick up the eggs, deliver them home, and reveal the Exhaust. Reload at the egg pickup and before and after the reveal to check the saved state.
 
 ## Asset checklist
 
@@ -68,7 +69,7 @@ Use the approved scooter’s stylized 3D treatment as the reference for the over
 
 ### Level 1 assets
 
-- [x] **Driver model.** Use `driver-1.png` and `driver-2.png` for the likeness. Pose him on the scooter and align his hands with the grips.
+- [x] **Driver model.** Sculpt the seated driver from the two locally stored references. Export a standalone GLB with a separate head node for the helmet.
 - [x] **Daughter model.** Use `sister-1.png` for the likeness. Place her in front of home for the pizza request and delivery handoff.
 - [x] **Home model.** Use `home-1.png` to recreate the facade, entrance, and approach. Reuse it as the Level 2 starting point.
 - [x] **Pub Hubert model.** Use `hubert-road-to-hubert.png` and `hubert-side-view.png` to recreate the facade, entrance, and roadside approach.
@@ -87,7 +88,7 @@ Use the approved scooter’s stylized 3D treatment as the reference for the over
 
 ### Progress storage
 
-Use a versioned `localStorage` save for progress on the same browser and site. Save at mission transitions, reward selection, and the final reveal. Resume points are home at the start of Level 1, Hubert after pizza pickup, the Level 1 reward screen, home at the start of Level 2, and the final reward screen. An interrupted timed ride restarts the countdown at its checkpoint. The in-game pause freezes the countdown and keeps the current ride. Each successfully completed timed ride updates its own personal best, which is stored separately so replaying the story preserves the records.
+Use a versioned `localStorage` save for progress on the same browser and site. Save at mission transitions, reward selection, and the final reveal. Resume points are home at the start of Level 1, Hubert after pizza pickup, the Level 1 reward screen, home at the start of Level 2, Stará mama’s egg pickup, and the final reward screen. An interrupted timed ride restarts the countdown at its checkpoint. The in-game pause freezes the countdown and keeps the current ride. The pizza record covers the return from Hubert. The egg record combines the outward and return legs, and the original outward-only record remains archived. Replaying the story preserves the records.
 
 ### Release checks
 
@@ -99,13 +100,13 @@ Use a versioned `localStorage` save for progress on the same browser and site. S
 
 ## Handoff log
 
-- **Current state.** Both missions, all assets listed above, both Level 1 upgrades, and the clickable exhaust gift reveal are implemented. The driver, family, dog, and buildings are stylized 3D models built from the references. The recreation of the route uses the photos’ landmark sequence and compresses the travel distances for gameplay. All new art lives in `src/art.ts` and `src/world.ts`. The app imports the approved `assets/yamaha-xmax.glb` directly.
-- **Gameplay decisions.** Pizza costs 10 coins, with spare coins on the route. The return timer lasts 40 seconds and starts when the player leaves Hubert with the pizza. Reloading resumes at the most recent checkpoint. A retry or reload at Hubert starts a fresh countdown. Level 2 is complete at the egg pickup. The game announces the real-world exhaust voucher, which the gift giver can provide separately.
+- **Current state.** Both missions, all assets listed above, both Level 1 upgrades, and the clickable exhaust gift reveal are implemented. The driver, family, dog, and buildings are stylized 3D models built from the references. The recreation of the route uses the photos’ landmark sequence and compresses the travel distances for gameplay. The game uses `assets/yamaha-xmax.glb` and `assets/driver.glb`. The driver preview and export script are independent from the game scene. Reference photos stay local.
+- **Gameplay decisions.** Pizza costs 10 coins, with spare coins on the route. The return timer lasts 40 seconds and starts when the player leaves Hubert with the pizza. Reloading resumes at the most recent checkpoint. Coins play a two-note pickup chime. Picking an upgrade and opening the final gift play a separate four-note reward cue. Retries and reloads at Hubert or at Stará mama restart the relevant return countdown. Level 2 is complete when the eggs reach home. The game announces the real-world exhaust voucher, which the gift giver can provide separately.
 - **Verification completed.** `npm run build` passed. A production Chromium playthrough completed the game with each upgrade and exercised underpayment, pizza timeout and retry, pause and resume, and reloading the saved mission and reward stages. Simulation checks covered collisions, moat jumps, and recovery after missing a ramp. Chromium also verified the mobile layout, touch acceleration, and real-time keyboard input on the local preview. The final screenshots were reviewed against the key building and character references.
 - **Slovak release.** The game UI and road signage are in Slovak. Space and the touch Nitro control provide a rechargeable boost with an exhaust flare. Taking the pizza from the seller straps the box to the passenger seat for the return. The final road climbs roughly 10 metres in the game and approaches grandmother’s house on the left. Her updated model uses the reference’s side-swept hair, facial features, and star-patterned sweater.
 - **Engine audio.** The two engine loops use steady idle and loaded excerpts from Kang_Alpin’s CC0 automatic-scooter recording. The game varies playback pitch as the scooter changes speed and holds it steady at cruising speed. [Automatic Scooter Engine](https://freesound.org/people/Kang_Alpin/sounds/676835/)
 - **Camera controls.** Hold A or D to orbit the scooter and release the key to return to the chase camera. Arrow keys steer.
-- **Timed missions and records.** The 40-second pizza return and the 45-second ride to grandmother share a large stopwatch with a low-time colour change. The finish screen shows the last and best times, plus the time left on the pizza run or whether the egg run was collision-free.
-- **Sidecar warning.** The dog barks once before each tree starts falling, with an on-screen caption. The bark comes from a CC0 recording by kwahmah_02. [Single Dog Bark](https://freesound.org/people/kwahmah_02/sounds/277058/)
+- **Timed missions and records.** The 40-second pizza return and both 45-second egg legs share a large stopwatch with a low-time colour change. The finish screen shows the last and best times, plus the time left on the pizza run or whether the egg run was collision-free.
+- **Sidecar warning.** The dog barks once after each tree starts falling and barks again if the scooter hits a tree or a pothole. The on-screen crash line is “Hav! Janko, ty si pil?” The bark comes from a CC0 recording by kwahmah_02. [Single Dog Bark](https://freesound.org/people/kwahmah_02/sounds/277058/)
 - **Release verification.** The repository-root distribution was tested under a project-style `/xmas-game/` subpath in Chromium. Checks included audio decoding and mute, keyboard and touch nitro, both missions, and checkpoint reloads. Opening the root page directly from disk was also verified with Chromium’s normal file-origin security, including 3D rendering, sound, and controls.
 - **Open follow-ups.** Publish from GitHub’s `main` branch root when ready and verify the actual Pages URL. Mobile controls were exercised in Chromium emulation. Physical-device testing remains open.

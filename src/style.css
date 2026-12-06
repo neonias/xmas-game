@@ -422,12 +422,13 @@ h1 {
   width: max-content;
   max-width: calc(100% - 34px);
   text-align: center;
-  padding: 9px 14px;
+  padding: 11px 17px;
   color: #ffe6af;
   background: #1b3128f2;
   border: 1px solid #f3ce8266;
   border-radius: 10px;
-  font-size: 0.89rem;
+  font-size: clamp(1.05rem, 2.1vw, 1.36rem);
+  line-height: 1.3;
   font-weight: 680;
   pointer-events: none;
 }
@@ -702,5 +703,134 @@ kbd {
   }
   .notification {
     bottom: max(171px, calc(env(safe-area-inset-bottom) + 153px));
+  }
+}
+
+.character-quote {
+  position: absolute;
+  z-index: 1;
+  width: max-content;
+  max-width: min(292px, calc(100vw - 24px));
+  margin: 0;
+  padding: 10px 13px;
+  transform: translate(-50%, calc(-100% - 10px));
+  border: 1px solid #e6ca8a;
+  border-radius: 12px;
+  color: #23352a;
+  background: #fcf4da;
+  box-shadow: 0 6px 21px #20332760;
+  font:
+    700 0.92rem/1.35 system-ui,
+    sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+.character-quote::after {
+  content: '';
+  position: absolute;
+  left: var(--tail, 50%);
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  transform: translateX(-50%) rotate(45deg);
+  border-right: 1px solid #e6ca8a;
+  border-bottom: 1px solid #e6ca8a;
+  background: #fcf4da;
+}
+
+#game[data-state='choose'] .vignette,
+#game[data-state='revealed'] .vignette {
+  background: radial-gradient(ellipse at 50% 49%, #17271d57 0%, #14251dc9 100%);
+}
+.panel.reward-panel {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(736px, calc(100vw - 32px));
+  max-width: unset;
+  max-height: calc(100dvh - 28px);
+  padding: clamp(22px, 4vw, 44px);
+  border: 1px solid #e8cc8c7d;
+  border-radius: 22px;
+  background: radial-gradient(ellipse at 50% 0%, #2c493afb, #1a2e25fc 64%);
+  box-shadow: 0 22px 74px #0e2018a5;
+  text-align: center;
+}
+.reward-panel .eyebrow {
+  justify-content: center;
+  margin-bottom: 12px;
+}
+.reward-panel.panel h1 {
+  font-size: clamp(42px, 6.8vw, 74px);
+  line-height: 0.95;
+}
+.reward-panel p:not(.eyebrow) {
+  max-width: 470px;
+  margin: 14px auto 23px;
+}
+.reward-panel .actions {
+  justify-content: center;
+  margin-top: 15px;
+}
+.reward-panel .run-records {
+  text-align: left;
+}
+.reward-panel .reward-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(8px, 2vw, 16px);
+}
+.reward-panel .reward {
+  min-height: clamp(112px, 18vh, 167px);
+  padding: clamp(12px, 3vw, 23px);
+  text-align: center;
+  background: #294438;
+}
+.reward-panel .reward:hover {
+  background: #3a5543;
+}
+.reward-panel .reward strong {
+  margin-bottom: 9px;
+  font:
+    700 clamp(1.45rem, 3.2vw, 2.25rem)/1 Georgia,
+    'Times New Roman',
+    serif;
+  letter-spacing: -0.035em;
+}
+.reward-panel .reward small {
+  display: block;
+  font-size: clamp(0.82rem, 1.65vw, 1rem);
+  line-height: 1.35;
+}
+.panel.exhaust-panel {
+  padding-top: clamp(20px, 3vw, 34px);
+}
+.exhaust-panel p:not(.eyebrow) {
+  margin-bottom: 14px;
+}
+.exhaust-stage {
+  position: relative;
+  height: clamp(165px, 29vh, 265px);
+  overflow: hidden;
+  border-radius: 15px;
+  border: 1px solid #e9d8a34a;
+  background: radial-gradient(ellipse at 42% 52%, #567263 0%, #324e40 49%, #20372d 83%);
+}
+.exhaust-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@media (max-width: 480px) {
+  .panel.reward-panel {
+    width: calc(100vw - 24px);
+    padding: 21px 14px;
+    border-radius: 17px;
+  }
+  .reward-panel .reward strong {
+    font-size: clamp(1.32rem, 6vw, 1.74rem);
+  }
+  .reward-panel p:not(.eyebrow) {
+    margin-bottom: 15px;
   }
 }

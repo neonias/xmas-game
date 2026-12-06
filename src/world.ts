@@ -37,16 +37,16 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import scooterUrl from '../assets/yamaha-xmax.glb?url';
+import driverUrl from '../assets/driver.glb?url';
 import {
   box,
   drum,
-  exhaust,
+  eggBasket,
   helmet,
   house,
   oval,
   person,
   pizzaBox,
-  ridingDriver,
   rod,
   sidecar,
   signMaterial,
@@ -610,7 +610,7 @@ function eventScenery(leg: Leg) {
   return { stage, trees, coins, holes };
 }
 
-export type Shot = 'ride' | 'home' | 'hubert' | 'grandmother' | 'upgrade' | 'gift';
+export type Shot = 'ride' | 'home' | 'hubert' | 'grandmother' | 'upgrade' | 'home-gift' | 'home-handoff';
 export class World {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -620,11 +620,12 @@ export class World {
   private readonly ambient = new HemisphereLight(0xc0d9e8, 0xa19976, 2.05);
   private readonly rig = new Group();
   private readonly body = new Group();
-  private readonly rider = ridingDriver();
+  private readonly rider: Object3D;
+  private readonly riderHead: Object3D;
   private readonly headgear = helmet();
   private readonly cargo = pizzaBox();
+  private readonly eggs = eggBasket();
   private readonly exhaustFlame = new Group();
-  private readonly prize = new Group();
   private readonly wrappedGift = new Group();
   private readonly ray = new Raycaster();
   private projectionShot: Shot | null = null;
@@ -643,17 +644,21 @@ export class World {
   private clock = 0;
   private lastShot: Shot | null = null;
   private orbitAngle = 0;
-  private prizeYaw = 0;
 
   static async create(canvas: HTMLCanvasElement) {
     const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    const model = await new GLTFLoader().loadAsync(scooterUrl);
-    return new World(renderer, model.scene);
+    const loader = new GLTFLoader();
+    const [scooter, driver] = await Promise.all([loader.loadAsync(scooterUrl), loader.loadAsync(driverUrl)]);
+    return new World(renderer, scooter.scene, driver.scene);
   }
 
-  private constructor(renderer: WebGLRenderer, scooter: Object3D) {
+  private constructor(renderer: WebGLRenderer, scooter: Object3D, rider: Object3D) {
     this.renderer = renderer;
     this.scooter = scooter;
+    this.rider = rider;
+    const head = rider.getObjectByName('Head');
+    if (!head) throw new Error('The driver asset is missing its helmet-ready head node.');
+    this.riderHead = head;
     const nodes = new Map<string, Object3D>();
     scooter.traverse((node) => nodes.set(node.userData.name ?? node.name, node));
     const named = (name: string) => {
@@ -701,7 +706,7 @@ export class World {
     this.sunlight.shadow.bias = -0.00015;
     this.scene.add(this.rig);
     this.rig.add(this.body);
-    this.body.add(this.scooter, this.rider.group, this.headgear, this.passenger.group);
+    this.body.add(this.scooter, this.rider, this.headgear, this.passenger.group);
     this.body.traverse((node) => {
       if (node instanceof Mesh) {
         const mat = node.material;
@@ -716,7 +721,11 @@ export class World {
     this.cargo.traverse((node) => {
       if (node instanceof Mesh) node.castShadow = true;
     });
-    this.body.add(this.cargo, this.exhaustFlame);
+    this.eggs.position.set(0, 0.903, -0.708);
+    this.eggs.traverse((node) => {
+      if (node instanceof Mesh) node.castShadow = true;
+    });
+    this.body.add(this.cargo, this.eggs, this.exhaustFlame);
     this.exhaustFlame.position.set(-0.155, 0.342, -1.019);
     for (const [radius, length, tint, opacity] of [
       [0.048, 0.44, 0xff4412, 0.55],
@@ -739,13 +748,6 @@ export class World {
       this.exhaustFlame.add(flame);
     }
 
-    const model = exhaust();
-    model.rotation.y = 0.72;
-    model.rotation.z = 0.16;
-    model.position.y = 0.3;
-    this.prize.add(model);
-    drum(this.prize, 0x2d443a, 0, 0, 0, 0.89, 0.34);
-    drum(this.prize, 0xa27b49, 0, 0.17, 0, 0.84, 0.042);
     const wrapping = 0xb43e42,
       ribbon = 0xf5c969;
     box(this.wrappedGift, 0x2d443a, 0, 0.1, 0, 0.84, 0.2, 0.84);
@@ -759,8 +761,7 @@ export class World {
       const bow = oval(this.wrappedGift, ribbon, dir * 0.088, 0.774, 0, 0.103, 0.045, 0.04);
       bow.rotation.z = dir * 0.44;
     }
-    this.scene.add(this.prize, this.wrappedGift);
-    this.prize.visible = false;
+    this.scene.add(this.wrappedGift);
     this.wrappedGift.visible = false;
   }
 
@@ -778,7 +779,7 @@ export class World {
   }
 
   setLeg(leg: Leg, upgrade: Upgrade | null) {
-    const prepared = leg === 'eggs' ? this.realms.eggs : this.realms.pizza;
+    const prepared = legPlan[leg].route === eggRoute ? this.realms.eggs : this.realms.pizza;
     if (this.active !== prepared) {
       this.active.group.removeFromParent();
       this.active = prepared;
@@ -797,8 +798,13 @@ export class World {
 
   setUpgrade(upgrade: Upgrade | null) {
     this.headgear.visible = upgrade === 'helmet';
-    this.rider.face.visible = upgrade !== 'helmet';
+    this.riderHead.visible = upgrade !== 'helmet';
     this.passenger.group.visible = upgrade === 'sidecar';
+  }
+
+  quotePoint(speaker: 'home' | 'grandmother') {
+    const actor = this.active.actors.getObjectByName(speaker);
+    return actor ? actor.localToWorld(new Vector3(0, 1.79, 0)).project(this.camera) : null;
   }
 
   isGiftAt(x: number, y: number) {
@@ -816,19 +822,22 @@ export class World {
     shot: Shot,
     dt: number,
     {
-      revealed,
       carryingPizza,
+      carryingEggs,
       driving,
       cameraTurn,
     }: {
-      revealed: boolean;
       carryingPizza: boolean;
+      carryingEggs: boolean;
       driving: boolean;
       cameraTurn: number;
     },
   ) {
     this.clock += Math.min(0.1, dt);
     this.cargo.visible = carryingPizza;
+    this.eggs.visible = carryingEggs;
+    const grandmotherBasket = this.active.actors.getObjectByName(this.eggs.name);
+    if (grandmotherBasket) grandmotherBasket.visible = !carryingEggs;
     const sellerCargo = this.active.actors.getObjectByName('Krabica s pizzou');
     if (sellerCargo) sellerCargo.visible = !carryingPizza;
     this.exhaustFlame.visible = driving && ride.boosting;
@@ -890,11 +899,11 @@ export class World {
       const cosine = Math.cos(this.orbitAngle);
       const sine = Math.sin(this.orbitAngle);
       const followDistance = 4.65 + ride.speed * 0.045;
-      const followOffset = carryingPizza ? 0.88 : 0.46;
+      const followOffset = carryingPizza || carryingEggs ? 0.88 : 0.46;
       camera
         .addScaledVector(forward, -followDistance * cosine + followOffset * sine)
         .addScaledVector(right, followDistance * -sine + followOffset * cosine);
-      camera.y = (carryingPizza ? 2.86 : 2.55) + ride.height * 0.43;
+      camera.y = (carryingPizza || carryingEggs ? 2.86 : 2.55) + ride.height * 0.43;
 
       focusOnScooter = MathUtils.smoothstep(Math.abs(this.orbitAngle), 0.04, 0.72);
       const lookAhead = (9 + ride.speed * 0.15) * (1 - focusOnScooter);
@@ -905,29 +914,25 @@ export class World {
       camera.y = mobile ? 2.25 : 2.27;
       look.addScaledVector(right, this.passenger.group.visible ? 0.44 : 0.12);
       look.y = 0.9;
-    } else if (shot === 'gift') {
-      camera
-        .copy(rewardPlace)
-        .addScaledVector(forward, mobile ? 1.55 : 1.75)
-        .addScaledVector(right, mobile ? 2.55 : 2.86);
-      camera.y = mobile ? 1.66 : 1.83;
-      look.copy(rewardPlace);
-      look.y = 0.49;
     } else if (shot === 'grandmother') {
       camera.addScaledVector(forward, mobile ? 4.25 : 3.82).addScaledVector(right, mobile ? 0.33 : 0.95);
       camera.y = mobile ? 2.22 : 2.47;
       const actor = this.active.focus.get(shot);
       if (actor) look.lerp(actor, mobile ? 0.57 : 0.48);
       look.y = 1.21;
-    } else {
-      const actor = this.active.focus.get(shot);
-      const actorSide = shot === 'hubert' ? -sign : sign;
-      camera
-        .addScaledVector(forward, shot === 'home' ? -5.7 : -4.65)
-        .addScaledVector(right, actorSide * (mobile ? 1.8 : 3.25));
+    } else if (shot === 'hubert') {
+      const actor = this.active.focus.get('hubert');
+      camera.addScaledVector(forward, -4.65).addScaledVector(right, -sign * (mobile ? 1.8 : 3.25));
       camera.y = mobile ? 2.55 : 2.95;
       if (actor) look.lerp(actor, mobile ? 0.39 : 0.57);
       look.addScaledVector(forward, mobile ? 2.8 : 3.8);
+      look.y = mobile ? 1.09 : 1.55;
+    } else {
+      const actor = this.active.focus.get('home');
+      camera.addScaledVector(routePoint.tangent, -5.7).addScaledVector(routePoint.side, mobile ? 1.8 : 3.25);
+      camera.y = mobile ? 2.55 : 2.95;
+      if (actor) look.lerp(actor, mobile ? 0.55 : 0.62);
+      look.addScaledVector(routePoint.tangent, mobile ? 2.8 : 3.5);
       look.y = mobile ? 1.09 : 1.55;
     }
     camera.y += roadHeight;
@@ -938,7 +943,7 @@ export class World {
       this.camera.clearViewOffset();
       const width = this.renderer.domElement.clientWidth,
         height = this.renderer.domElement.clientHeight;
-      if (shot === 'gift' || shot === 'upgrade') {
+      if (shot === 'upgrade') {
         this.camera.setViewOffset(
           width,
           height,
@@ -953,31 +958,26 @@ export class World {
     this.camera.position.lerp(camera, weight);
     this.look.lerp(look, MathUtils.lerp(weight, 1, focusOnScooter));
     this.camera.lookAt(this.look);
-    const grandmother = this.active.actors.getObjectByName('grandmother');
-    if (grandmother) {
-      const turnsToCamera = shot === 'grandmother' || shot === 'gift';
+    for (const speaker of ['home', 'grandmother'] as const) {
+      const actor = this.active.actors.getObjectByName(speaker);
+      if (!actor) continue;
+      const turnsToCamera =
+        speaker === 'grandmother'
+          ? shot === 'grandmother'
+          : shot === 'home' || shot === 'home-handoff' || shot === 'home-gift';
       const target = turnsToCamera
-        ? Math.atan2(
-            this.camera.position.x - grandmother.position.x,
-            this.camera.position.z - grandmother.position.z,
-          )
-        : (grandmother.userData.restYaw as number);
-      const delta = target - grandmother.rotation.y;
-      grandmother.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 8));
+        ? Math.atan2(this.camera.position.x - actor.position.x, this.camera.position.z - actor.position.z)
+        : (actor.userData.restYaw as number);
+      const delta = target - actor.rotation.y;
+      actor.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 8));
     }
     this.sky.position.copy(this.camera.position);
     this.lastShot = shot;
     this.ready = true;
-    this.wrappedGift.visible = shot === 'grandmother';
+    this.wrappedGift.visible = shot === 'home-gift';
     if (this.wrappedGift.visible) {
       this.wrappedGift.position.copy(rewardPlace);
       this.wrappedGift.rotation.y = riderYaw - 0.35;
-    }
-    this.prize.visible = shot === 'gift' && revealed;
-    if (this.prize.visible) {
-      this.prize.position.copy(rewardPlace);
-      this.prizeYaw += dt * 0.32;
-      this.prize.rotation.y = riderYaw + this.prizeYaw - 0.85;
     }
     this.sunlight.target.position.copy(this.rig.position);
     this.sunlight.position.copy(this.rig.position).add(new Vector3(-15, 23, 11));

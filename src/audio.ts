@@ -65,6 +65,42 @@ export class ScooterAudio {
     return this.muted;
   }
 
+  coin() {
+    this.chime([
+      [1047, 0, 0.09, 0.15],
+      [1568, 0.045, 0.075, 0.18],
+    ]);
+  }
+
+  reward() {
+    this.unlock();
+    this.chime([
+      [523, 0, 0.1, 0.21],
+      [659, 0.082, 0.1, 0.22],
+      [784, 0.164, 0.1, 0.24],
+      [1047, 0.246, 0.09, 0.36],
+    ]);
+  }
+
+  private chime(notes: [frequency: number, delay: number, volume: number, duration: number][]) {
+    const context = this.context;
+    if (this.muted || !context || context.state === 'closed') return;
+    const now = context.currentTime;
+    for (const [frequency, delay, volume, duration] of notes) {
+      const bell = context.createOscillator();
+      const envelope = context.createGain();
+      const start = now + delay;
+      bell.type = 'triangle';
+      bell.frequency.value = frequency;
+      envelope.gain.setValueAtTime(0.001, start);
+      envelope.gain.exponentialRampToValueAtTime(volume, start + 0.009);
+      envelope.gain.exponentialRampToValueAtTime(0.001, start + duration);
+      bell.connect(envelope).connect(context.destination);
+      bell.start(start);
+      bell.stop(start + duration + 0.012);
+    }
+  }
+
   bark() {
     const context = this.context;
     if (this.muted || !this.barkBuffer || context?.state !== 'running') return;

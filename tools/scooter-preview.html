@@ -79,13 +79,16 @@ function createViewer(canvas, bytes) {
     precision highp float;
     layout(location=0) in vec3 position;
     layout(location=1) in vec3 normal;
+    layout(location=2) in vec3 vertexColor;
     uniform mat4 viewProjection;
     uniform vec3 translate;
     out vec3 world;
     out vec3 surfaceNormal;
+    out vec3 tint;
     void main() {
       world = position + translate;
       surfaceNormal = normal;
+      tint = vertexColor;
       gl_Position = viewProjection * vec4(world, 1.);
     }`;
 
@@ -93,6 +96,7 @@ function createViewer(canvas, bytes) {
     precision highp float;
     in vec3 world;
     in vec3 surfaceNormal;
+    in vec3 tint;
     uniform vec3 eye;
     uniform vec4 color;
     uniform vec3 emissive;
@@ -133,8 +137,8 @@ function createViewer(canvas, bytes) {
       float horizon = smoothstep(-.30, .65, reflected.y);
       vec3 studio = mix(vec3(.16,.18,.21),vec3(.69,.76,.83),horizon);
       float fresnel = pow(1. - max(dot(n,v),0.), 4.);
-      vec3 reflection = mix(vec3(.035 + fresnel * .16), color.rgb, metal);
-      vec3 linear = color.rgb * diffuse * (1. - metal * .47)
+      vec3 reflection = mix(vec3(.035 + fresnel * .16), color.rgb * tint, metal);
+      vec3 linear = color.rgb * tint * diffuse * (1. - metal * .47)
         + reflection * (studio * mix(.60,1.05,metal) + specular) + emissive;
       float alpha = color.a;
       if (alpha < .99) {
@@ -202,6 +206,7 @@ function createViewer(canvas, bytes) {
     gl.enableVertexAttribArray(index);
     gl.vertexAttribPointer(index, 3, gl.FLOAT, false, 0, accessor.byteOffset ?? 0);
   }
+  gl.vertexAttrib3f(2, 1, 1, 1);
   const opaque = [], transparent = [];
   function visit(index, offset) {
     const element = gltf.nodes[index];
@@ -212,6 +217,7 @@ function createViewer(canvas, bytes) {
         gl.bindVertexArray(vao);
         bindAttribute(0, gltf.accessors[primitive.attributes.POSITION]);
         bindAttribute(1, gltf.accessors[primitive.attributes.NORMAL]);
+        if (primitive.attributes.COLOR_0 !== undefined) bindAttribute(2, gltf.accessors[primitive.attributes.COLOR_0]);
         const indices = gltf.accessors[primitive.indices];
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, uploaded[indices.bufferView]);
         const material = gltf.materials[primitive.material];
@@ -287,7 +293,7 @@ function createViewer(canvas, bytes) {
   }
 
   function draw({ vao, indices, material, translate }) {
-    const { baseColorFactor, metallicFactor, roughnessFactor } = material.pbrMetallicRoughness;
+    const { baseColorFactor = [1,1,1,1], metallicFactor = 1, roughnessFactor = 1 } = material.pbrMetallicRoughness ?? {};
     if (material.doubleSided) gl.disable(gl.CULL_FACE);
     else gl.enable(gl.CULL_FACE);
     gl.uniform3fv(uniforms.translate, translate);

@@ -136,28 +136,10 @@ export function signMaterial(
   });
 }
 
-let camouflage: MeshStandardMaterial;
-function camo() {
-  camouflage ??= canvasMaterial(192, 192, (ctx) => {
-    ctx.fillStyle = '#777a56';
-    ctx.fillRect(0, 0, 192, 192);
-    const colors = ['#414a37', '#948164', '#605946', '#a0a083', '#383d35'];
-    for (let i = 0; i < 38; i++) {
-      const x = (i * 83) % 192,
-        y = (i * 29) % 192;
-      ctx.fillStyle = colors[i % colors.length];
-      ctx.beginPath();
-      ctx.ellipse(x, y, 13 + (i % 6) * 3, 5 + (i % 5) * 2, (i % 7) * 0.4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  });
-  return camouflage;
-}
-
 const skin = 0xd7a588,
   lip = 0x9b6555,
   black = 0x24282c;
-function head(parent: Group, face: 'driver' | 'daughter' | 'seller', center: XYZ, size = 1) {
+function head(parent: Group, face: 'daughter' | 'seller', center: XYZ, size = 1) {
   const [x, y, z] = center;
   const g = new Group();
   g.position.set(x, y, z);
@@ -190,27 +172,6 @@ function head(parent: Group, face: 'driver' | 'daughter' | 'seller', center: XYZ
   oval(g, skin, 0, -0.012, 0.094, 0.019, 0.027, 0.022);
   oval(g, lip, 0, -0.053, 0.091, 0.028, 0.005, 0.006);
   return g;
-}
-
-export function ridingDriver() {
-  const g = new Group();
-  g.name = 'Seated driver';
-  oval(g, camo(), 0, 0.726, -0.23, 0.158, 0.085, 0.136);
-  const torso = oval(g, 0x32353a, 0, 0.974, -0.158, 0.205, 0.28, 0.126);
-  torso.rotation.x = 0.27;
-  oval(g, 0x3c4047, 0, 1.083, -0.137, 0.212, 0.12, 0.12);
-  drum(g, skin, 0, 1.215, -0.089, 0.061, 0.112);
-  const face = head(g, 'driver', [0, 1.349, -0.079], 1.13);
-  face.rotation.x = -0.025;
-  for (const sign of [-1, 1]) {
-    rod(g, camo(), [sign * 0.09, 0.76, -0.22], [sign * 0.19, 0.65, 0.065], 0.083);
-    rod(g, camo(), [sign * 0.19, 0.65, 0.065], [sign * 0.185, 0.365, 0.13], 0.053, true);
-    oval(g, black, sign * 0.187, 0.366, 0.166, 0.067, 0.041, 0.117);
-    rod(g, 0x33363c, [sign * 0.155, 1.099, -0.155], [sign * 0.235, 0.99, 0.049], 0.066, true);
-    rod(g, skin, [sign * 0.235, 0.99, 0.049], [sign * 0.277, 1.102, 0.405], 0.043, true);
-    oval(g, 0x333536, sign * 0.278, 1.097, 0.414, 0.043, 0.039, 0.037);
-  }
-  return { group: g, face };
 }
 
 export function helmet() {
@@ -364,7 +325,11 @@ export function person(kind: 'daughter' | 'seller' | 'grandmother') {
     for (let i = 0; i < 9; i++)
       oval(g, 0xe8c2ad, ((i % 3) - 1) * 0.083, 1.035 + Math.floor(i / 3) * 0.1, 0.119, 0.009, 0.009, 0.007);
   }
-  if (kind === 'grandmother') g.add(eggBasket());
+  if (kind === 'grandmother') {
+    const basket = eggBasket();
+    basket.position.set(0, 1.015, 0.36);
+    g.add(basket);
+  }
   if (kind === 'seller') {
     const takeaway = pizzaBox();
     takeaway.position.set(0, 1.033, 0.297);
@@ -379,15 +344,16 @@ export function person(kind: 'daughter' | 'seller' | 'grandmother') {
 
 export function eggBasket() {
   const g = new Group();
-  oval(g, 0x8e5c34, 0, 1.015, 0.36, 0.158, 0.083, 0.115);
-  oval(g, 0x563e28, 0, 1.049, 0.36, 0.144, 0.035, 0.102);
+  g.name = 'Košík s vajíčkami';
+  oval(g, 0x8e5c34, 0, 0, 0, 0.158, 0.083, 0.115);
+  oval(g, 0x563e28, 0, 0.034, 0, 0.144, 0.035, 0.102);
   for (let i = 0; i < 7; i++) {
-    const x = ((i % 3) - 1) * 0.068,
-      z = 0.307 + Math.floor(i / 3) * 0.053;
-    const egg = oval(g, [0xf2e5cf, 0xdcc3a1, 0xf5ead4][i % 3], x, 1.07, z, 0.032, 0.046, 0.03);
+    const x = ((i % 3) - 1) * 0.068;
+    const z = -0.053 + Math.floor(i / 3) * 0.053;
+    const egg = oval(g, [0xf2e5cf, 0xdcc3a1, 0xf5ead4][i % 3], x, 0.055, z, 0.032, 0.046, 0.03);
     egg.rotation.z = ((i % 3) - 1) * 0.24;
   }
-  ring(g, 0xa77341, 0, 1.083, 0.35, 0.139, 0.11).rotation.y = 0.02;
+  ring(g, 0xa77341, 0, 0.068, -0.01, 0.139, 0.11).rotation.y = 0.02;
   return g;
 }
 

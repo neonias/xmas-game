@@ -9,5 +9,6 @@ exclude:
   - package.json
   - package-lock.json
   - scooter-preview.html
+  - driver-preview.html
   - tsconfig.json
   - vite.config.ts

@@ -1,6 +1,6 @@
 import { CatmullRomCurve3, MathUtils, Vector3 } from 'three';
 
-export type Leg = 'outbound' | 'delivery' | 'eggs';
+export type Leg = 'outbound' | 'delivery' | 'eggs' | 'eggs-return';
 export type Hazard = { kind: 'pothole' | 'tree'; at: number; lane: number; width: number };
 export type Moat = { at: number; gap: number };
 export type Coin = { id: string; at: number; lane: number };
@@ -191,13 +191,30 @@ export const legPlan: Record<Leg, { route: Route; start: number; finish: number;
       { kind: 'tree', at: 656, lane: -2.2, width: 1.2 },
     ],
   },
+  'eggs-return': {
+    route: eggRoute,
+    start: 692,
+    finish: 18,
+    hazards: [
+      { kind: 'pothole', at: 648, lane: 1.65, width: 0.7 },
+      { kind: 'tree', at: 594, lane: 2.2, width: 1.25 },
+      { kind: 'pothole', at: 522, lane: -1.55, width: 0.72 },
+      { kind: 'tree', at: 475, lane: -2.35, width: 1.3 },
+      { kind: 'pothole', at: 410, lane: 0.6, width: 0.65 },
+      { kind: 'tree', at: 348, lane: 2.45, width: 1.3 },
+      { kind: 'pothole', at: 306, lane: -1.75, width: 0.74 },
+      { kind: 'tree', at: 203, lane: -2.75, width: 1.45 },
+      { kind: 'pothole', at: 145, lane: 2.3, width: 0.75 },
+      { kind: 'tree', at: 92, lane: 2.85, width: 1.55 },
+    ],
+  },
 };
 
 export const TREE_FALL_DISTANCE = 36;
 export const RAMP_LENGTH = 5.8;
 export const RAMP_HEIGHT = 1.05;
 export const RAMP_HALF_WIDTH = 2.45;
-export const direction = (leg: Leg) => (leg === 'delivery' ? -1 : 1);
+export const direction = (leg: Leg) => (leg === 'delivery' || leg === 'eggs-return' ? -1 : 1);
 
 export function rampProgress(moat: Moat, at: number, sign: number) {
   const lip = moat.at - (sign * moat.gap) / 2;
