@@ -516,15 +516,17 @@ kbd {
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
-  .touch .touch-mount {
+  .touch .touch-actions {
     position: absolute;
     left: 50%;
     bottom: 62px;
     transform: translateX(-50%);
+  }
+  .touch-actions button {
     width: auto;
-    min-width: 104px;
+    min-width: 91px;
     height: 44px;
-    padding: 0 12px;
+    padding: 0 9px;
     font-size: 0.94rem;
   }
   .touch button[data-drive='throttle'] {
@@ -726,19 +728,125 @@ kbd {
 #fuel[data-low='true'] {
   border-color: #ffa466;
 }
-.refuel {
+.interactions {
   position: absolute;
   z-index: 3;
   left: 50%;
   bottom: max(93px, calc(env(safe-area-inset-bottom) + 65px));
   transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+  gap: 7px;
   white-space: nowrap;
 }
-.refuel kbd {
+.interactions kbd {
   border-color: #25312766;
 }
-#game[data-refuel='true'] .notification {
+#game[data-interaction='true'] .notification {
   bottom: max(150px, calc(env(safe-area-inset-bottom) + 122px));
+}
+.inventory {
+  width: min(360px, calc(100vw - 28px), calc(100dvh - 26px));
+  max-width: none;
+  max-height: none;
+  aspect-ratio: 1;
+  padding: clamp(13px, 5vmin, 25px);
+  overflow: visible;
+  border: 1px solid #e8c87e;
+  border-radius: 50%;
+  background: #1c332bed;
+  color: var(--paper);
+  box-shadow:
+    inset 0 0 0 8px #f1d58a14,
+    0 18px 56px #081b177d;
+}
+.inventory::backdrop {
+  background: #101f1cb3;
+}
+.inventory-inner {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 13px;
+}
+.inventory h2 {
+  margin: 0;
+  font-size: clamp(1.05rem, 5vmin, 1.7rem);
+}
+.inventory-close {
+  position: absolute;
+  right: 12%;
+  top: 8%;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid #ffecad69;
+  background: #223f34;
+  font-size: 1.3rem;
+}
+.inventory-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(72vw, 260px);
+  max-width: 77dvh;
+  gap: 5px;
+}
+.inventory-tools button {
+  min-width: 0;
+  min-height: 84px;
+  padding: 9px;
+  border: 1px solid #e5cd9473;
+  border-radius: 10px;
+  background: #2b4638;
+  font-size: clamp(0.73rem, 3.75vmin, 0.96rem);
+  font-weight: 720;
+}
+.inventory-tools button:first-child {
+  border-radius: 42px 10px 10px 42px;
+}
+.inventory-tools button:last-child {
+  border-radius: 10px 42px 42px 10px;
+}
+.inventory-tools button:hover,
+.inventory-tools button[aria-pressed='true'] {
+  background: #f5cb79;
+  color: #23332a;
+}
+.tool-icon {
+  display: block;
+  width: 34px;
+  height: 34px;
+  margin: 0 auto 6px;
+}
+.wrench-icon {
+  background: linear-gradient(40deg, #68828c, #edf5f5);
+  clip-path: polygon(
+    0 80%,
+    52% 34%,
+    55% 11%,
+    75% 0,
+    91% 0,
+    77% 21%,
+    82% 30%,
+    100% 18%,
+    100% 36%,
+    89% 52%,
+    65% 54%,
+    20% 99%,
+    6% 96%
+  );
+}
+.tape-icon {
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    transparent 0 29%,
+    #c2a883 31% 42%,
+    #68747b 46% 52%,
+    #aeb8bf 63% 70%,
+    transparent 72%
+  );
 }
 #sound {
   display: grid;
@@ -763,13 +871,13 @@ kbd {
   #game[data-mode='walking'] .gauges {
     bottom: max(86px, calc(env(safe-area-inset-bottom) + 67px));
   }
-  .refuel {
+  .interactions {
     bottom: max(170px, calc(env(safe-area-inset-bottom) + 151px));
   }
-  .refuel kbd {
+  .interactions kbd {
     display: none;
   }
-  #game[data-refuel='true'] .notification {
+  #game[data-interaction='true'] .notification {
     bottom: max(224px, calc(env(safe-area-inset-bottom) + 206px));
   }
   .touch button[data-drive='nitro'] {

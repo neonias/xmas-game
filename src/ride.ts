@@ -20,8 +20,27 @@ export type Checkpoint =
   | { phase: 'eggs' | 'gift' | 'revealed'; upgrade: Upgrade }
   | { phase: 'eggs-return'; upgrade: Upgrade; pickup: EggPickup };
 export type DriveInput = { throttle: boolean; brake: boolean; nitro: boolean; steer: number };
+export type Tool = 'wrench' | 'tape';
+export type Damage = 'wheel' | 'glass';
+export const repairTools: Record<Damage, Tool> = { wheel: 'wrench', glass: 'tape' };
+export type Repair = {
+  damage: Damage;
+  progress: number;
+  fromAt: number;
+  fromLane: number;
+  fromFacing: number;
+};
 export type RideEvent =
-  'coin' | 'hit' | 'splash' | 'jump' | 'arrived' | 'timeout' | 'bark' | 'fuel-low' | 'fuel-empty';
+  | 'coin'
+  | 'hit'
+  | 'splash'
+  | 'jump'
+  | 'arrived'
+  | 'timeout'
+  | 'bark'
+  | 'fuel-low'
+  | 'fuel-empty'
+  | 'repaired';
 export const PRICE = 10;
 type TimedLeg = Exclude<Leg, 'outbound'>;
 export const RIDE_LIMITS: Record<TimedLeg, number> = { delivery: 40, eggs: 45, 'eggs-return': 45 };
@@ -70,7 +89,7 @@ const STEP_DURATION = 0.42;
 const FUEL_WARNING = 0.3;
 
 type FootMode = 'dismounting' | 'walking' | 'mounting';
-type MountResult = 'dismounted' | 'mounting' | 'moving' | 'unsafe' | 'too-far' | 'busy';
+type MountResult = 'dismounted' | 'mounting' | 'moving' | 'unsafe' | 'too-far' | 'busy' | 'damaged';
 type FuelAction = 'take' | 'fill';
 export type OnFoot = {
   mode: FootMode;
@@ -102,6 +121,9 @@ export class Ride {
   nitroCharge = 1;
   boosting = false;
   foot: OnFoot | null = null;
+  damage: Damage | null = null;
+  repair: Repair | null = null;
+  glassPatched = false;
   carryingFuel = false;
   private fuelFillAt: number | null = null;
   readonly collected = new Set<string>();
@@ -150,7 +172,7 @@ export class Ride {
 
   get fuelAction(): FuelAction | null {
     const foot = this.foot;
-    if (!this.needsFuel || foot?.mode !== 'walking') return null;
+    if (!this.needsFuel || this.repair || foot?.mode !== 'walking') return null;
     if (this.carryingFuel) return this.scooterDistance <= MOUNT_DISTANCE ? 'fill' : null;
     // The accessible side is the driveway in front of the pump.
     return Math.hypot(foot.at - fuelStation.at, foot.lane - (fuelStation.lane + 0.85)) <= 1.65
@@ -168,11 +190,50 @@ export class Ride {
     return action;
   }
 
+  get atRepairDistance() {
+    return this.foot?.mode === 'walking' && this.scooterDistance <= MOUNT_DISTANCE + 0.3;
+  }
+
+  startRepair(tool: Tool | null) {
+    const foot = this.foot;
+    if (this.repair) return 'busy';
+    if (!this.damage) return 'undamaged';
+    if (!foot || foot.mode !== 'walking') return 'dismount';
+    if (!this.atRepairDistance) return 'too-far';
+    if (!tool) return 'select-tool';
+    if (tool !== repairTools[this.damage]) return 'wrong-tool';
+    this.repair = {
+      damage: this.damage,
+      progress: 0,
+      fromAt: foot.at,
+      fromLane: foot.lane,
+      fromFacing: foot.facing,
+    };
+    return 'started';
+  }
+
+  private repairScooter(dt: number, repair: Repair, foot: OnFoot) {
+    repair.progress = Math.min(1, repair.progress + dt / (repair.damage === 'wheel' ? 2 : 2.45));
+    const approach = MathUtils.smoothstep(repair.progress, 0, 0.22);
+    foot.at = MathUtils.lerp(repair.fromAt, this.at + this.sign * 0.68, approach);
+    foot.lane = MathUtils.lerp(repair.fromLane, this.lane - this.sign * 0.55, approach);
+    const turn = Math.PI / 2 - repair.fromFacing;
+    foot.facing = repair.fromFacing + Math.atan2(Math.sin(turn), Math.cos(turn)) * approach;
+    foot.stride += dt * 13;
+    foot.pace = Math.sin(approach * Math.PI) * 0.78;
+    if (repair.progress < 1) return false;
+    if (repair.damage === 'glass') this.glassPatched = true;
+    this.repair = null;
+    this.damage = null;
+    return true;
+  }
+
   toggleMount(): MountResult {
     const foot = this.foot;
     if (foot) {
-      if (foot.mode !== 'walking') return 'busy';
+      if (this.repair || foot.mode !== 'walking') return 'busy';
       if (this.scooterDistance > MOUNT_DISTANCE) return 'too-far';
+      if (this.damage) return 'damaged';
       foot.mode = 'mounting';
       foot.transition = 0;
       foot.fromAt = foot.at;
@@ -248,13 +309,18 @@ export class Ride {
 
   step(dt: number, input: DriveInput): RideEvent[] {
     const events: RideEvent[] = [];
-    this.elapsed += dt;
+    if (!this.repair) this.elapsed += dt;
     if (this.timeLimit !== null && this.time === 0) return ['timeout'];
     this.recovery = Math.max(0, this.recovery - dt);
     if (this.foot) {
-      this.walk(dt, input, this.foot);
+      if (this.repair) {
+        if (this.repairScooter(dt, this.repair, this.foot)) events.push('repaired');
+      } else {
+        this.walk(dt, input, this.foot);
+      }
       return events;
     }
+    if (this.damage) return events;
     this.steer = MathUtils.damp(this.steer, input.steer, 8, dt);
     const fuel = this.fuel;
     const wasLow = this.lowFuel;
@@ -338,10 +404,13 @@ export class Ride {
       }
       if (this.impacts.has(index) || this.height > 0.3 || Math.abs(this.at - hazard.at) > 1.05) continue;
       if (Math.abs(collisionLane - hazard.lane) < playerHalfWidth + hazard.width) {
-        this.speed *= hazard.kind === 'tree' ? 0.43 : 0.65;
+        this.damage = hazard.kind === 'tree' ? 'glass' : 'wheel';
+        this.speed = this.steer = this.height = this.lift = 0;
+        this.airborne = this.boosting = false;
+        this.at = hazard.at + this.sign * 1.6;
         this.recovery = 0.48;
         this.impacts.add(index);
-        events.push('hit');
+        return [...events, 'hit'];
       }
     }
     if (this.leg === 'outbound') {

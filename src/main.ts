@@ -10,6 +10,7 @@ import {
   Ride,
   saveCheckpoint,
   type Checkpoint,
+  type Tool,
   type Upgrade,
 } from './ride';
 import type { Leg } from './route';
@@ -52,6 +53,13 @@ const fuel = element('fuel');
 const fuelLevel = element<HTMLProgressElement>('fuel-level');
 const refuelButton = element<HTMLButtonElement>('refuel');
 const refuelLabel = element('refuel-label');
+const applyButton = element<HTMLButtonElement>('apply-tool');
+const applyLabel = element('apply-label');
+const toolKey = element('tool-key');
+const inventory = element<HTMLDialogElement>('inventory');
+const closeInventoryButton = element<HTMLButtonElement>('close-inventory');
+const inventoryTools = [...inventory.querySelectorAll<HTMLButtonElement>('button[data-tool]')];
+const touchInventory = element<HTMLButtonElement>('touch-inventory');
 const soundButton = element<HTMLButtonElement>('sound');
 const audio = new ScooterAudio();
 
@@ -99,6 +107,7 @@ let lastFrame = 0;
 let remainder = 0;
 let noticeTime = 0;
 let noticePriority = false;
+let selectedTool: Tool | null = null;
 const keys = new Set<string>();
 const fingers = new Map<string, HTMLButtonElement>();
 const hasTouch = navigator.maxTouchPoints > 0;
@@ -138,6 +147,7 @@ function setRide(leg: Leg) {
 }
 function visual(next: Screen, camera: Shot) {
   clearInput();
+  closeInventory();
   canvas.style.cursor = '';
   remainder = 0;
   notice.hidden = true;
@@ -164,7 +174,8 @@ function visual(next: Screen, camera: Shot) {
   nitro.hidden = !riding || !!ride.foot;
   fuel.hidden = !riding || ride.leg !== 'outbound';
   refuelButton.hidden = true;
-  delete game.dataset.refuel;
+  applyButton.hidden = true;
+  delete game.dataset.interaction;
   speed.hidden = !riding || !!ride.foot;
   footStatus.hidden = !riding || !ride.foot;
   keyboard.hidden = !riding;
@@ -572,7 +583,7 @@ function message(text: string, priority = false) {
 }
 function toggleMount() {
   if (screen !== 'riding') return;
-  const fueled = ride.fuelAction === 'fill' && ride.useFuelAction() === 'fill';
+  const fueled = !ride.damage && ride.fuelAction === 'fill' && ride.useFuelAction() === 'fill';
   const result = ride.toggleMount();
   switch (result) {
     case 'moving':
@@ -584,6 +595,9 @@ function toggleMount() {
     case 'too-far':
       message('Príď bližšie ku skútru.');
       return;
+    case 'damaged':
+      message('Najprv oprav skúter.');
+      return;
     case 'busy':
       return;
   }
@@ -592,8 +606,61 @@ function toggleMount() {
   noticePriority = false;
   notice.hidden = true;
   if (fueled) message('Natankované! Môžeš pokračovať do Huberta.');
+  else if (result === 'dismounted' && ride.damage)
+    message('Otvor ruksak, vyber náradie a použi ho pri skútri.');
   else if (result === 'dismounted' && ride.lowFuel) message('Pri stojane vezmi kanister a vráť sa k skútru.');
   refreshHud();
+}
+function openInventory() {
+  if (screen !== 'riding' || inventory.open || ride.repair) return;
+  if (!ride.foot && (ride.speed > 0.35 || ride.airborne)) {
+    message('Najprv zabrzdi a zastav.');
+    return;
+  }
+  clearInput();
+  inventory.showModal();
+  const current = inventoryTools.find((tool) => tool.dataset.tool === selectedTool);
+  (current ?? inventoryTools[0]).focus({ preventScroll: true });
+}
+function closeInventory() {
+  if (inventory.open) inventory.close();
+}
+function selectTool(tool: Tool) {
+  selectedTool = tool;
+  for (const option of inventoryTools) {
+    option.setAttribute('aria-pressed', String(option.dataset.tool === tool));
+  }
+  closeInventory();
+  message(tool === 'wrench' ? 'Máš pripravený kľúč.' : 'Máš pripravenú lepiacu pásku.');
+  refreshHud();
+}
+function useTool() {
+  if (screen !== 'riding' || inventory.open) return;
+  switch (ride.startRepair(selectedTool)) {
+    case 'started':
+      clearInput();
+      notice.hidden = true;
+      noticeTime = 0;
+      refreshHud();
+      break;
+    case 'undamaged':
+      message('Skúter je v poriadku.');
+      break;
+    case 'dismount':
+      message('Najprv zosadni zo skútra.');
+      break;
+    case 'too-far':
+      message('Príď bližšie ku skútru.');
+      break;
+    case 'select-tool':
+      openInventory();
+      break;
+    case 'wrong-tool':
+      message(
+        ride.damage === 'wheel' ? 'Na koleso potrebuješ kľúč.' : 'Na čelné sklo potrebuješ lepiacu pásku.',
+      );
+      break;
+  }
 }
 function useFuel() {
   if (screen !== 'riding') return;
@@ -659,13 +726,21 @@ function tick() {
     if (event === 'fuel-low') message('Dochádza palivo. Odboč doprava k čerpacej stanici.', true);
     if (event === 'fuel-empty') message('Palivo sa minulo. Zosadni a choď k stojanu.', true);
     if (event === 'hit') {
+      clearInput();
+      audio.crash(ride.damage === 'glass');
       if (ride.upgrade === 'sidecar') {
         audio.bark();
         message('Hav! Janko, ty si pil?', true);
       } else {
-        message('Opatrne! Sleduj cestu pred sebou.');
+        message(
+          ride.damage === 'wheel'
+            ? 'Výmol poškodil predné koleso. Zosadni a oprav ho kľúčom.'
+            : 'Náraz praskol čelné sklo. Zosadni a zalep ho páskou.',
+          true,
+        );
       }
     }
+    if (event === 'repaired') message('Opravené. Nasadni a pokračuj.', true);
     if (event === 'coin') {
       audio.coin();
       if (ride.collected.size === PRICE) message('Máš 10 mincí! U Huberta môžeš zaplatiť za pizzu.');
@@ -712,13 +787,16 @@ function refreshHud() {
     if (footStatus.textContent !== status) footStatus.textContent = status;
   }
   level.textContent = labels[ride.leg][0];
-  const task = ride.lowFuel
-    ? walking
-      ? ride.carryingFuel
-        ? 'Vráť sa ku skútru'
-        : 'Vezmi kanister'
-      : 'Natankuj'
-    : labels[ride.leg][1];
+  const damageTask = ride.damage === 'wheel' ? 'Oprav predné koleso' : 'Oprav čelné sklo';
+  const task = ride.damage
+    ? damageTask
+    : ride.lowFuel
+      ? walking
+        ? ride.carryingFuel
+          ? 'Vráť sa ku skútru'
+          : 'Vezmi kanister'
+        : 'Natankuj'
+      : labels[ride.leg][1];
   if (objective.textContent !== task) objective.textContent = task;
   speedValue.textContent = String(Math.round(ride.speed * 3.6));
   progress.style.width = `${ride.progress * 100}%`;
@@ -735,10 +813,15 @@ function refreshHud() {
   const fuelAction = ride.fuelAction;
   const fuelTask = fuelAction === 'fill' ? 'Doplniť palivo' : 'Vziať kanister';
   if (refuelLabel.textContent !== fuelTask) refuelLabel.textContent = fuelTask;
-  if (refuelButton.hidden === !!fuelAction) {
-    refuelButton.hidden = !fuelAction;
-    game.dataset.refuel = String(!!fuelAction);
-  }
+  refuelButton.hidden = !fuelAction;
+  touchInventory.hidden = !(walking || ride.damage) || !!ride.repair;
+  toolKey.hidden = !ride.damage;
+  const canApply = !!ride.damage && ride.atRepairDistance && !ride.repair;
+  applyButton.hidden = !canApply;
+  const label = !selectedTool ? 'Vybrať náradie' : selectedTool === 'wrench' ? 'Použiť kľúč' : 'Použiť pásku';
+  if (applyLabel.textContent !== label) applyLabel.textContent = label;
+  game.dataset.interaction = String(!!fuelAction || canApply);
+  game.dataset.repair = ride.repair?.damage ?? '';
 }
 
 function frame(now: number) {
@@ -799,6 +882,16 @@ canvas.addEventListener('click', (event) => {
 });
 pauseButton.addEventListener('click', pause);
 touchMount.addEventListener('click', toggleMount);
+touchInventory.addEventListener('click', openInventory);
+applyButton.addEventListener('click', useTool);
+closeInventoryButton.addEventListener('click', closeInventory);
+inventory.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closeInventory();
+});
+for (const option of inventoryTools) {
+  option.addEventListener('click', () => selectTool(option.dataset.tool as Tool));
+}
 refuelButton.addEventListener('click', useFuel);
 function labelSound() {
   const title = audio.muted ? 'Zapnúť zvuk hry' : 'Stíšiť zvuk hry';
@@ -812,6 +905,13 @@ soundButton.addEventListener('click', () => {
   labelSound();
 });
 window.addEventListener('keydown', (event) => {
+  if (inventory.open) {
+    if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
+      event.preventDefault();
+      inventoryTools[event.code === 'ArrowLeft' ? 0 : 1].focus();
+    }
+    return;
+  }
   if (event.code === 'Escape') {
     if (screen === 'paused') rideFrom(ride.leg, false);
     else pause();
@@ -823,6 +923,13 @@ window.addEventListener('keydown', (event) => {
   if (screen === 'riding' && event.code === 'KeyF' && ride.fuelAction) {
     event.preventDefault();
     if (!event.repeat) useFuel();
+  }
+  if (
+    screen === 'riding' &&
+    (event.code === 'Enter' || event.code === 'NumpadEnter' || event.code === 'KeyT')
+  ) {
+    event.preventDefault();
+    if (!event.repeat) (event.code === 'KeyT' ? useTool : openInventory)();
   }
   if (screen === 'riding' && bindings[event.code]) {
     event.preventDefault();

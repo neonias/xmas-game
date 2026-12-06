@@ -69,6 +69,7 @@ import {
   type Route,
 } from './route';
 import { type Ride, type Upgrade } from './ride';
+import { rucksack, windscreenDamage } from './repair-art';
 import { Walker } from './walker';
 
 function rng(seed: number) {
@@ -715,7 +716,9 @@ export class World {
   private readonly ray = new Raycaster();
   private projectionShot: Shot | null = null;
   private readonly scooter: Object3D;
-  private readonly wheels: Object3D[];
+  private readonly frontWheel: Object3D;
+  private readonly rearWheel: Object3D;
+  private readonly windscreen = windscreenDamage();
   private readonly steering: Object3D;
   private readonly handlebar: Object3D;
   private readonly passenger;
@@ -755,7 +758,8 @@ export class World {
     };
     this.steering = named('Steering');
     this.handlebar = named('Handlebar');
-    this.wheels = ['Front wheel', 'Rear wheel'].map(named);
+    this.frontWheel = named('Front wheel');
+    this.rearWheel = named('Rear wheel');
     this.passenger = sidecar(named('Sidecar front mount').position, named('Sidecar rear mount').position);
     this.realmSetup();
     this.realms = { pizza: scenery(pizzaRoute), eggs: scenery(eggRoute) };
@@ -794,6 +798,10 @@ export class World {
     this.scene.add(this.rig, this.walker.root);
     this.rig.add(this.body);
     this.body.add(this.scooter, this.rider, this.headgear, this.passenger.group);
+    const pack = rucksack();
+    pack.position.set(0, 1.014, -0.293);
+    pack.rotation.x = 0.24;
+    this.rider.add(pack);
     this.body.traverse((node) => {
       if (node instanceof Mesh) {
         const mat = node.material;
@@ -801,6 +809,7 @@ export class World {
         node.receiveShadow = true;
       }
     });
+    this.scooter.add(this.windscreen.cracks, this.windscreen.patch);
     this.cargo.position.set(0, 0.828, -0.687);
     this.cargo.rotation.x = 0.11;
     box(this.cargo, 0x595343, -0.13, 0.076, 0, 0.023, 0.007, 0.365);
@@ -940,7 +949,17 @@ export class World {
       );
     }
     const momentum = (ride.speed * dt) / 0.28;
-    for (const wheel of this.wheels) wheel.rotation.x += momentum;
+    this.frontWheel.rotation.x += momentum;
+    this.rearWheel.rotation.x += momentum;
+    const repair = ride.repair;
+    const wheelDamage =
+      ride.damage === 'wheel' ? 1 - (repair ? MathUtils.smoothstep(repair.progress, 0.66, 0.85) : 0) : 0;
+    this.frontWheel.rotation.z = wheelDamage * 0.29;
+    this.frontWheel.scale.set(1, 1 - wheelDamage * 0.33, 1 - wheelDamage * 0.13);
+    this.frontWheel.position.y = -wheelDamage * 0.047;
+    this.windscreen.cracks.visible = ride.damage === 'glass' || ride.glassPatched;
+    this.windscreen.patch.visible =
+      ride.damage !== 'glass' ? ride.glassPatched : !!repair && repair.progress >= 0.81;
     this.passenger.wheel.rotation.x += momentum;
     this.steering.rotation.y = -ride.steer * 0.19;
     this.handlebar.rotation.y = 0;
@@ -963,7 +982,7 @@ export class World {
       walkingPoint = road.coord(foot.at, foot.lane, floor);
       this.walker.root.position.copy(walkingPoint.position);
       this.walker.root.rotation.y = walkingPoint.yaw + (sign < 0 ? Math.PI : 0) + foot.facing;
-      this.walker.pose(foot, ride.carryingFuel);
+      this.walker.pose(foot, ride.carryingFuel, repair);
     }
     this.rig.position.copy(routePoint.position);
     const aimYaw = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), riderYaw - ride.steer * 0.105);
@@ -1000,7 +1019,12 @@ export class World {
       .clone()
       .addScaledVector(right, 1.65)
       .addScaledVector(forward, 0.48);
-    if (shot === 'ride') {
+    if (shot === 'ride' && repair) {
+      camera.addScaledVector(right, mobile ? -1.22 : -1.48).addScaledVector(forward, mobile ? 3.55 : 3.18);
+      camera.y = repair.damage === 'wheel' ? 1.28 : 1.65;
+      look.addScaledVector(right, -0.31).addScaledVector(forward, 0.57);
+      look.y = repair.damage === 'wheel' ? 0.75 : 1.12;
+    } else if (shot === 'ride') {
       this.orbitAngle = cameraTurn
         ? MathUtils.euclideanModulo(this.orbitAngle + cameraTurn * 1.85 * dt + Math.PI, 2 * Math.PI) - Math.PI
         : MathUtils.damp(this.orbitAngle, 0, 4.7, dt);

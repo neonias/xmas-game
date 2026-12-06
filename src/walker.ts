@@ -1,6 +1,16 @@
-import { CanvasTexture, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D, SRGBColorSpace } from 'three';
-import { fuelCanister, helmet, oval, rod } from './art';
-import type { OnFoot } from './ride';
+import {
+  CanvasTexture,
+  Group,
+  MathUtils,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  SRGBColorSpace,
+  Vector3,
+} from 'three';
+import { box, fuelCanister, helmet, oval, rod } from './art';
+import { rucksack, tapeRoll, wrench } from './repair-art';
+import type { OnFoot, Repair } from './ride';
 
 function camouflage() {
   const tile = document.createElement('canvas');
@@ -27,12 +37,38 @@ function pivot(parent: Group, x: number, y: number) {
   return joint;
 }
 
+const down = new Vector3(0, -1, 0);
+
+function reach(shoulder: Group, elbow: Group, grip: Vector3) {
+  const upperLength = 0.278;
+  const lowerLength = 0.285;
+  const direction = grip.clone().sub(shoulder.position);
+  const distance = MathUtils.clamp(direction.length(), 0.12, upperLength + lowerLength - 0.005);
+  direction.normalize();
+  const bend = new Vector3(Math.sign(shoulder.position.x) * 0.6, -0.75, -0.25);
+  bend.addScaledVector(direction, -bend.dot(direction)).normalize();
+  const along = (upperLength ** 2 + distance ** 2 - lowerLength ** 2) / (2 * distance);
+  const upper = direction
+    .clone()
+    .multiplyScalar(along)
+    .addScaledVector(bend, Math.sqrt(upperLength ** 2 - along ** 2));
+  shoulder.quaternion.setFromUnitVectors(down, upper.clone().normalize());
+  const lower = direction
+    .multiplyScalar(distance)
+    .sub(upper)
+    .applyQuaternion(shoulder.quaternion.clone().invert());
+  elbow.quaternion.setFromUnitVectors(down, lower.normalize());
+}
+
 export class Walker {
   readonly root = new Group();
   private readonly body = new Group();
   private readonly head: Object3D;
   private readonly headgear = helmet();
   private readonly canister = fuelCanister();
+  private readonly wrench = wrench();
+  private readonly tape = tapeRoll();
+  private readonly strip = box(this.body, 0xc3cbd1, 0, 0, 0, 1, 1, 1);
   private readonly limbs;
 
   constructor(riderHead: Object3D) {
@@ -53,6 +89,9 @@ export class Walker {
     oval(this.body, 0x444246, 0, 1.408, 0, 0.088, 0.023, 0.076);
     oval(this.body, shirt, 0, 1.183, 0.012, 0.198, 0.244, 0.119);
     oval(this.body, trousers, 0, 0.943, 0, 0.161, 0.103, 0.112);
+    const pack = rucksack();
+    pack.position.set(0, 1.204, -0.141);
+    this.body.add(pack);
 
     this.limbs = [-1, 1].map((side) => {
       const thigh = pivot(this.body, side * 0.091, 0.898);
@@ -73,7 +112,12 @@ export class Walker {
       shoulder.rotation.z = side * 0.12;
       if (side < 0) {
         this.canister.position.set(-0.027, -0.5, 0.02);
-        elbow.add(this.canister);
+        this.tape.position.set(0, -0.29, 0.048);
+        elbow.add(this.canister, this.tape);
+      } else {
+        this.wrench.position.set(0, -0.28, 0.043);
+        this.wrench.rotation.x = -1.02;
+        elbow.add(this.wrench);
       }
       return { thigh, shin, shoe, shoulder, elbow, side };
     });
@@ -90,25 +134,65 @@ export class Walker {
     this.headgear.visible = wearingHelmet;
   }
 
-  pose(foot: OnFoot, carryingFuel: boolean) {
-    this.canister.visible = carryingFuel;
+  pose(foot: OnFoot, carryingFuel: boolean, repair: Repair | null) {
+    const p = repair?.progress ?? 0;
+    const working = p > 0.17 && p < 0.94;
+    this.canister.visible = carryingFuel && !repair;
+    this.wrench.visible = working && repair?.damage === 'wheel';
+    this.tape.visible = working && repair?.damage === 'glass';
+    this.strip.visible = working && repair?.damage === 'glass' && p >= 0.4 && p < 0.81;
     const step = MathUtils.smoothstep(foot.transition, 0, 1);
     const rise = foot.mode === 'dismounting' ? step : foot.mode === 'mounting' ? 1 - step : 1;
     this.body.scale.y = MathUtils.lerp(0.82, 1, rise);
     this.body.position.y = Math.abs(Math.sin(foot.stride)) * foot.pace * 0.031;
     this.body.rotation.z = Math.sin(foot.stride) * foot.pace * 0.022;
+    const crouch =
+      repair?.damage === 'wheel'
+        ? MathUtils.smoothstep(p, 0.23, 0.43) * (1 - MathUtils.smoothstep(p, 0.82, 0.99))
+        : 0;
+    this.body.position.y -= crouch * 0.45;
 
     for (const { thigh, shin, shoe, shoulder, elbow, side } of this.limbs) {
       const swing = Math.sin(foot.stride + (side < 0 ? Math.PI : 0)) * foot.pace;
-      thigh.rotation.x = swing * 0.45 - (1 - rise) * 0.27;
-      shin.rotation.x = Math.max(0, -swing) * 0.64 + (1 - rise) * 0.34;
+      thigh.rotation.x = swing * 0.45 - (1 - rise) * 0.27 - crouch * 1.25;
+      shin.rotation.x = Math.max(0, -swing) * 0.64 + (1 - rise) * 0.34 + crouch * 2.26;
       shoe.rotation.x = -(thigh.rotation.x + shin.rotation.x) * 0.62;
-      shoulder.rotation.x = -swing * 0.34 - (1 - rise) * 0.18;
-      elbow.rotation.x = -0.1 - Math.max(0, swing) * 0.4;
+      shoulder.rotation.set(-swing * 0.34 - (1 - rise) * 0.18, 0, side * 0.12);
+      elbow.rotation.set(-0.1 - Math.max(0, swing) * 0.4, 0, 0);
       if (carryingFuel && side < 0) {
         shoulder.rotation.x = -0.1 - swing * 0.1;
         elbow.rotation.x = -0.06;
       }
+    }
+    if (!repair || p < 0.09) return;
+    const [left, right] = this.limbs;
+    const use = MathUtils.smoothstep(p, 0.22, 0.44);
+    const release = MathUtils.smoothstep(p, 0.86, 1);
+    if (repair.damage === 'wheel') {
+      const turn =
+        Math.sin((p - 0.47) * 45) *
+        MathUtils.smoothstep(p, 0.43, 0.52) *
+        (1 - MathUtils.smoothstep(p, 0.76, 0.84));
+      const grip = new Vector3(0.23, 1.16, -0.27).lerp(new Vector3(0.055, 0.91 + turn * 0.06, 0.39), use);
+      grip.lerp(new Vector3(0.18, 0.81, 0.02), release);
+      reach(right.shoulder, right.elbow, grip);
+      reach(left.shoulder, left.elbow, new Vector3(-0.17, 0.82 + crouch * 0.23, 0.26 * crouch));
+      this.wrench.rotation.z = turn * 0.58;
+      return;
+    }
+
+    const roll = new Vector3(-0.18, 1.12, -0.27).lerp(new Vector3(-0.18, 1.17, 0.32), use);
+    const pull = MathUtils.smoothstep(p, 0.39, 0.59);
+    const press = MathUtils.smoothstep(p, 0.6, 0.81);
+    const end = new Vector3(-0.12 + pull * 0.38, 1.17 + pull * 0.08, 0.27 + pull * 0.08);
+    end.lerp(new Vector3(0.06 - press * 0.21, 1.29, 0.51), press);
+    reach(left.shoulder, left.elbow, roll.clone().lerp(new Vector3(-0.17, 0.81, 0.02), release));
+    reach(right.shoulder, right.elbow, end.clone().lerp(new Vector3(0.17, 0.81, 0.02), release));
+    if (this.strip.visible) {
+      const span = end.clone().sub(roll);
+      this.strip.position.copy(roll).lerp(end, 0.5);
+      this.strip.quaternion.setFromUnitVectors(down, span.clone().normalize());
+      this.strip.scale.set(0.039, span.length(), 0.007);
     }
   }
 }

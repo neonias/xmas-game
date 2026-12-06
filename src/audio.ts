@@ -112,6 +112,40 @@ export class ScooterAudio {
     source.start();
   }
 
+  crash(glass: boolean) {
+    const context = this.context;
+    if (this.muted || context?.state !== 'running') return;
+    const now = context.currentTime;
+    const buffer = context.createBuffer(1, Math.round(context.sampleRate * 0.42), context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) {
+      const time = i / context.sampleRate;
+      const grit = Math.random() * 2 - 1;
+      const rattle = 0.35 + 0.65 * Math.abs(Math.sin(time * (glass ? 162 : 85)));
+      samples[i] = grit * rattle * Math.exp(-time * (glass ? 13 : 10)) * Math.min(1, time * 1200);
+    }
+    const impact = context.createBufferSource();
+    impact.buffer = buffer;
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = glass ? 4300 : 930;
+    const noiseLevel = context.createGain();
+    noiseLevel.gain.value = glass ? 0.38 : 0.59;
+    impact.connect(filter).connect(noiseLevel).connect(context.destination);
+    impact.start(now);
+
+    const thump = context.createOscillator();
+    thump.frequency.setValueAtTime(112, now);
+    thump.frequency.exponentialRampToValueAtTime(39, now + 0.19);
+    const envelope = context.createGain();
+    envelope.gain.setValueAtTime(0.001, now);
+    envelope.gain.exponentialRampToValueAtTime(0.31, now + 0.008);
+    envelope.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+    thump.connect(envelope).connect(context.destination);
+    thump.start(now);
+    thump.stop(now + 0.24);
+  }
+
   private async load(context: AudioContext) {
     // The clips use steady sections of Kang_Alpin's CC0 "Automatic Scooter Engine".
     // Playback rate supplies the rise and fall, so looping cannot replay a recorded rev.
