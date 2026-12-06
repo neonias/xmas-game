@@ -82,18 +82,21 @@
       <p id="character-quote" class="character-quote" hidden></p>
       <p id="notification" class="notification" role="status" hidden></p>
       <div id="speed" class="speed" hidden><strong id="speed-value">0</strong><span>km/h</span></div>
+      <div id="foot-status" class="foot-status" hidden></div>
       <div id="nitro" class="nitro" hidden>
         <span>Nitro</span>
         <progress id="nitro-charge" aria-label="Zásoba nitra" max="1" value="1"></progress>
       </div>
       <aside id="keyboard" class="keyboard" aria-label="Ovládanie klávesnicou" hidden>
         <span><kbd>←</kbd> <kbd>→</kbd> Smer</span>
-        <span><kbd>↑</kbd> Plyn</span>
-        <span><kbd>↓</kbd> Brzda</span>
+        <span><kbd>↑</kbd> <span id="up-label">Plyn</span></span>
+        <span><kbd>↓</kbd> <span id="down-label">Brzda</span></span>
         <span><kbd>A</kbd> <kbd>D</kbd> Kamera</span>
-        <span><kbd>Medzerník</kbd> Nitro</span>
+        <span id="nitro-key"><kbd>Medzerník</kbd> Nitro</span>
+        <span><kbd>E</kbd> <span id="mount-label">Zosadnúť</span></span>
       </aside>
       <div id="touch" class="touch" aria-label="Dotykové ovládanie" hidden>
+        <button id="touch-mount" class="touch-mount" type="button">Zosadnúť</button>
         <div>
           <button type="button" data-drive="left" aria-label="Zabočiť doľava">←</button>
           <button type="button" data-drive="right" aria-label="Zabočiť doprava">→</button>

@@ -32,6 +32,7 @@ body {
 button {
   color: inherit;
   font: inherit;
+  touch-action: manipulation;
 }
 button:hover {
   cursor: pointer;
@@ -112,6 +113,7 @@ button:focus-visible {
 .metric,
 .pause,
 .speed,
+.foot-status,
 .keyboard {
   border: 1px solid #e6ecbb42;
   background: #1c3127e8;
@@ -432,7 +434,8 @@ h1 {
   font-weight: 680;
   pointer-events: none;
 }
-.speed {
+.speed,
+.foot-status {
   position: absolute;
   bottom: max(29px, env(safe-area-inset-bottom));
   left: max(25px, env(safe-area-inset-left));
@@ -450,6 +453,11 @@ h1 {
 .speed span {
   font-size: 0.71rem;
   color: #d7ddc6;
+}
+.foot-status {
+  padding: 11px 14px;
+  font-size: 0.86rem;
+  font-weight: 720;
 }
 .keyboard {
   position: absolute;
@@ -476,18 +484,18 @@ kbd {
 .touch {
   display: none;
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .keyboard {
     display: none;
   }
   .touch {
     position: absolute;
     bottom: max(19px, env(safe-area-inset-bottom));
-    left: 13px;
-    right: 13px;
+    left: max(13px, calc(env(safe-area-inset-left) + 8px));
+    right: max(13px, calc(env(safe-area-inset-right) + 8px));
     display: flex;
     justify-content: space-between;
-    touch-action: none;
+    z-index: 2;
   }
   .touch div {
     display: flex;
@@ -501,22 +509,47 @@ kbd {
     height: 52px;
     font-weight: 700;
     font-size: 1.25rem;
+  }
+  .touch button[data-drive] {
     touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .touch .touch-mount {
+    position: absolute;
+    left: 50%;
+    bottom: 62px;
+    transform: translateX(-50%);
+    width: auto;
+    min-width: 104px;
+    height: 44px;
+    padding: 0 12px;
+    font-size: 0.94rem;
   }
   .touch button[data-drive='throttle'] {
     background: #eed083;
     color: #263a29;
   }
-  .touch button:active {
+  .touch button:active,
+  .touch button[data-held] {
     filter: brightness(1.21);
   }
-  .speed {
+  .speed,
+  .foot-status {
     bottom: max(90px, calc(env(safe-area-inset-bottom) + 70px));
     left: 14px;
     padding: 6px 11px;
   }
   .speed strong {
     font-size: 1.3rem;
+  }
+  .foot-status {
+    bottom: max(134px, calc(env(safe-area-inset-bottom) + 115px));
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    line-height: 1.25;
   }
   .notification {
     bottom: max(148px, calc(env(safe-area-inset-bottom) + 138px));
@@ -692,7 +725,7 @@ kbd {
 .keyboard kbd {
   padding-inline: 3px;
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .nitro {
     left: 14px;
     bottom: max(133px, calc(env(safe-area-inset-bottom) + 115px));

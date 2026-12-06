@@ -66,6 +66,7 @@ import {
   type Route,
 } from './route';
 import { type Ride, type Upgrade } from './ride';
+import { Walker } from './walker';
 
 function rng(seed: number) {
   return () => {
@@ -622,6 +623,7 @@ export class World {
   private readonly body = new Group();
   private readonly rider: Object3D;
   private readonly riderHead: Object3D;
+  private readonly walker: Walker;
   private readonly headgear = helmet();
   private readonly cargo = pizzaBox();
   private readonly eggs = eggBasket();
@@ -644,6 +646,7 @@ export class World {
   private clock = 0;
   private lastShot: Shot | null = null;
   private orbitAngle = 0;
+  private upgrade: Upgrade | null = null;
 
   static async create(canvas: HTMLCanvasElement) {
     const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -659,6 +662,7 @@ export class World {
     const head = rider.getObjectByName('Head');
     if (!head) throw new Error('The driver asset is missing its helmet-ready head node.');
     this.riderHead = head;
+    this.walker = new Walker(head);
     const nodes = new Map<string, Object3D>();
     scooter.traverse((node) => nodes.set(node.userData.name ?? node.name, node));
     const named = (name: string) => {
@@ -704,7 +708,7 @@ export class World {
     });
     this.sunlight.shadow.normalBias = 0.035;
     this.sunlight.shadow.bias = -0.00015;
-    this.scene.add(this.rig);
+    this.scene.add(this.rig, this.walker.root);
     this.rig.add(this.body);
     this.body.add(this.scooter, this.rider, this.headgear, this.passenger.group);
     this.body.traverse((node) => {
@@ -797,8 +801,9 @@ export class World {
   }
 
   setUpgrade(upgrade: Upgrade | null) {
-    this.headgear.visible = upgrade === 'helmet';
+    this.upgrade = upgrade;
     this.riderHead.visible = upgrade !== 'helmet';
+    this.walker.setHelmet(upgrade === 'helmet');
     this.passenger.group.visible = upgrade === 'sidecar';
   }
 
@@ -857,6 +862,22 @@ export class World {
       sign = direction(ride.leg);
     const routePoint = road.coord(ride.at, ride.lane, ride.height + 0.041);
     const riderYaw = routePoint.yaw + (sign < 0 ? Math.PI : 0);
+    const foot = ride.foot;
+    this.rider.visible = !foot;
+    this.headgear.visible = !foot && this.upgrade === 'helmet';
+    this.walker.root.visible = !!foot;
+    let walkingPoint: typeof routePoint | undefined;
+    if (foot) {
+      const verge = Math.abs(foot.lane) - road.halfWidth(foot.at);
+      const floor =
+        0.027 -
+        0.062 * MathUtils.smoothstep(verge, -0.07, 0.18) -
+        0.24 * MathUtils.smoothstep(verge, 0.6, 0.9);
+      walkingPoint = road.coord(foot.at, foot.lane, floor);
+      this.walker.root.position.copy(walkingPoint.position);
+      this.walker.root.rotation.y = walkingPoint.yaw + (sign < 0 ? Math.PI : 0) + foot.facing;
+      this.walker.pose(foot);
+    }
     this.rig.position.copy(routePoint.position);
     const aimYaw = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), riderYaw - ride.steer * 0.105);
     if (!this.ready) this.heading.copy(aimYaw);
@@ -885,9 +906,9 @@ export class World {
     const right = routePoint.side.clone().multiplyScalar(sign);
     const camera = routePoint.position.clone();
     const look = routePoint.position.clone();
-    let focusOnScooter = 0;
+    let orbitFocus = 0;
     const mobile = this.camera.aspect < 0.87;
-    const roadHeight = routePoint.position.y - ride.height - 0.041;
+    const roadHeight = walkingPoint?.position.y ?? routePoint.position.y - ride.height - 0.041;
     const rewardPlace = routePoint.position
       .clone()
       .addScaledVector(right, 1.65)
@@ -898,17 +919,25 @@ export class World {
         : MathUtils.damp(this.orbitAngle, 0, 4.7, dt);
       const cosine = Math.cos(this.orbitAngle);
       const sine = Math.sin(this.orbitAngle);
-      const followDistance = 4.65 + ride.speed * 0.045;
-      const followOffset = carryingPizza || carryingEggs ? 0.88 : 0.46;
+      const followDistance = walkingPoint ? 3.8 : 4.65 + ride.speed * 0.045;
+      const followOffset = !walkingPoint && (carryingPizza || carryingEggs) ? 0.88 : 0.46;
+      const followForward = walkingPoint ? walkingPoint.tangent.multiplyScalar(sign) : forward;
+      const followRight = walkingPoint ? walkingPoint.side.multiplyScalar(sign) : right;
+      if (walkingPoint) {
+        camera.copy(walkingPoint.position);
+        look.copy(walkingPoint.position);
+      }
       camera
-        .addScaledVector(forward, -followDistance * cosine + followOffset * sine)
-        .addScaledVector(right, followDistance * -sine + followOffset * cosine);
-      camera.y = (carryingPizza || carryingEggs ? 2.86 : 2.55) + ride.height * 0.43;
+        .addScaledVector(followForward, -followDistance * cosine + followOffset * sine)
+        .addScaledVector(followRight, followDistance * -sine + followOffset * cosine);
+      camera.y = walkingPoint ? 2.28 : (carryingPizza || carryingEggs ? 2.86 : 2.55) + ride.height * 0.43;
 
-      focusOnScooter = MathUtils.smoothstep(Math.abs(this.orbitAngle), 0.04, 0.72);
-      const lookAhead = (9 + ride.speed * 0.15) * (1 - focusOnScooter);
-      look.addScaledVector(forward, lookAhead);
-      look.y = 1.03 + ride.height * focusOnScooter + road.elevation(ride.at + sign * lookAhead) - roadHeight;
+      orbitFocus = MathUtils.smoothstep(Math.abs(this.orbitAngle), 0.04, 0.72);
+      const lookAhead = (walkingPoint ? 0.8 : 9 + ride.speed * 0.15) * (1 - orbitFocus);
+      look.addScaledVector(followForward, lookAhead);
+      look.y = walkingPoint
+        ? 1.02
+        : 1.03 + ride.height * orbitFocus + road.elevation(ride.at + sign * lookAhead) - roadHeight;
     } else if (shot === 'upgrade') {
       camera.addScaledVector(forward, mobile ? 2.45 : 2.35).addScaledVector(right, mobile ? 3.65 : 3.5);
       camera.y = mobile ? 2.25 : 2.27;
@@ -956,7 +985,7 @@ export class World {
       this.projectionShot = shot;
     }
     this.camera.position.lerp(camera, weight);
-    this.look.lerp(look, MathUtils.lerp(weight, 1, focusOnScooter));
+    this.look.lerp(look, MathUtils.lerp(weight, 1, orbitFocus));
     this.camera.lookAt(this.look);
     for (const speaker of ['home', 'grandmother'] as const) {
       const actor = this.active.actors.getObjectByName(speaker);

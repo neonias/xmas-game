@@ -36,8 +36,16 @@ const notice = element('notification');
 const characterQuote = element('character-quote');
 const speed = element('speed');
 const speedValue = element('speed-value');
+const footStatus = element('foot-status');
 const keyboard = element('keyboard');
+const upLabel = element('up-label');
+const downLabel = element('down-label');
+const mountLabel = element('mount-label');
+const nitroKey = element('nitro-key');
 const touch = element('touch');
+const touchMount = element<HTMLButtonElement>('touch-mount');
+const touchDirections = touch.querySelectorAll<HTMLButtonElement>('button[data-drive]');
+const touchNitro = touch.querySelector<HTMLButtonElement>('[data-drive="nitro"]')!;
 const nitro = element('nitro');
 const nitroCharge = element<HTMLProgressElement>('nitro-charge');
 const soundButton = element<HTMLButtonElement>('sound');
@@ -88,7 +96,9 @@ let remainder = 0;
 let noticeTime = 0;
 let noticePriority = false;
 const keys = new Set<string>();
-const fingers = new Map<number, string>();
+const fingers = new Map<string, HTMLButtonElement>();
+const hasTouch = navigator.maxTouchPoints > 0;
+const nativeTouch = 'TouchEvent' in window;
 const bindings: Record<string, string> = {
   ArrowUp: 'throttle',
   KeyW: 'throttle',
@@ -104,10 +114,14 @@ const fixedStep = 1 / 120;
 
 function clearInput() {
   keys.clear();
+  for (const control of fingers.values()) delete control.dataset.held;
   fingers.clear();
 }
 function pressed(action: string) {
-  return [...keys].some((key) => bindings[key] === action) || [...fingers.values()].includes(action);
+  return (
+    [...keys].some((key) => bindings[key] === action) ||
+    [...fingers.values()].some((control) => control.dataset.drive === action)
+  );
 }
 
 function commit(next: Checkpoint) {
@@ -143,13 +157,14 @@ function visual(next: Screen, camera: Shot) {
   if (!stopwatch.hidden) refreshStopwatch();
   pauseButton.hidden = !riding;
   soundButton.hidden = !riding && next !== 'paused';
-  nitro.hidden = !riding;
-  speed.hidden = !riding;
+  nitro.hidden = !riding || !!ride.foot;
+  speed.hidden = !riding || !!ride.foot;
+  footStatus.hidden = !riding || !ride.foot;
   keyboard.hidden = !riding;
   touch.hidden = !riding;
   if (riding) {
     audio.unlock();
-    canvas.focus({ preventScroll: true });
+    if (!hasTouch) canvas.focus({ preventScroll: true });
     refreshHud();
   }
 }
@@ -548,6 +563,26 @@ function message(text: string, priority = false) {
   noticeTime = priority ? 1.6 : 2.3;
   noticePriority = priority;
 }
+function toggleMount() {
+  if (screen !== 'riding') return;
+  switch (ride.toggleMount()) {
+    case 'moving':
+      message('Najprv zabrzdi a zastav.');
+      return;
+    case 'unsafe':
+      message('Zastav mimo rampy.');
+      return;
+    case 'too-far':
+      message('Príď bližšie ku skútru.');
+      return;
+    case 'busy':
+      return;
+  }
+  clearInput();
+  noticeTime = 0;
+  notice.hidden = true;
+  refreshHud();
+}
 function timeout() {
   ride.speed = 0;
   if (ride.leg === 'delivery') {
@@ -633,6 +668,28 @@ function refreshStopwatch() {
 }
 
 function refreshHud() {
+  const walking = !!ride.foot;
+  const mode = walking ? 'walking' : 'scooter';
+  if (game.dataset.mode !== mode) {
+    game.dataset.mode = mode;
+    mountLabel.textContent = touchMount.textContent = walking ? 'Nasadnúť' : 'Zosadnúť';
+    upLabel.textContent = walking ? 'Vpred' : 'Plyn';
+    downLabel.textContent = walking ? 'Vzad' : 'Brzda';
+    nitroKey.hidden = touchNitro.hidden = walking;
+    const directions = walking
+      ? { left: 'Kráčať doľava', right: 'Kráčať doprava', brake: 'Kráčať vzad', throttle: 'Kráčať vpred' }
+      : { left: 'Zabočiť doľava', right: 'Zabočiť doprava', brake: 'Brzdiť', throttle: 'Pridať plyn' };
+    for (const control of touchDirections) {
+      const direction = control.dataset.drive as keyof typeof directions;
+      if (direction in directions) control.setAttribute('aria-label', directions[direction]);
+    }
+  }
+  speed.hidden = nitro.hidden = walking;
+  footStatus.hidden = !walking;
+  if (walking) {
+    const status = `Pešo · Skúter ${Math.round(ride.scooterDistance)} m`;
+    if (footStatus.textContent !== status) footStatus.textContent = status;
+  }
   level.textContent = labels[ride.leg][0];
   objective.textContent = labels[ride.leg][1];
   speedValue.textContent = String(Math.round(ride.speed * 3.6));
@@ -664,7 +721,12 @@ function frame(now: number) {
   }
   const driving = screen === 'riding' && !document.hidden;
   const carryingPizza = checkpoint.phase === 'delivery' && ride.leg === 'delivery' && screen !== 'hubert';
-  audio.update(dt, driving, ride.speed, !pressed('brake') && (pressed('throttle') || ride.boosting));
+  audio.update(
+    dt,
+    driving && !ride.foot,
+    ride.speed,
+    !pressed('brake') && (pressed('throttle') || ride.boosting),
+  );
   const cameraTurn = driving ? Number(pressed('camera-right')) - Number(pressed('camera-left')) : 0;
   const carryingEggs = checkpoint.phase === 'eggs-return' && ride.leg === 'eggs-return';
   if (!exhaustPreview || paintBackdrop) {
@@ -699,6 +761,7 @@ canvas.addEventListener('click', (event) => {
   if (screen === 'gift' && world.isGiftAt(event.clientX, event.clientY)) openGift();
 });
 pauseButton.addEventListener('click', pause);
+touchMount.addEventListener('click', toggleMount);
 function labelSound() {
   const title = audio.muted ? 'Zapnúť zvuk hry' : 'Stíšiť zvuk hry';
   soundButton.title = title;
@@ -715,6 +778,10 @@ window.addEventListener('keydown', (event) => {
     if (screen === 'paused') rideFrom(ride.leg, false);
     else pause();
   }
+  if (screen === 'riding' && event.code === 'KeyE') {
+    event.preventDefault();
+    if (!event.repeat) toggleMount();
+  }
   if (screen === 'riding' && bindings[event.code]) {
     event.preventDefault();
     keys.add(event.code);
@@ -723,22 +790,51 @@ window.addEventListener('keydown', (event) => {
 window.addEventListener('keyup', (event) => keys.delete(event.code));
 window.addEventListener('blur', () => {
   clearInput();
-  pause();
+  if (!hasTouch) pause();
 });
 document.addEventListener('visibilitychange', () => {
   clearInput();
   lastFrame = 0;
   if (document.hidden) pause();
 });
-for (const control of touch.querySelectorAll<HTMLButtonElement>('button[data-drive]')) {
+function holdControl(id: string, control: HTMLButtonElement) {
+  fingers.set(id, control);
+  control.dataset.held = '';
+}
+function releaseControl(id: string) {
+  const control = fingers.get(id);
+  if (!control) return;
+  fingers.delete(id);
+  if (![...fingers.values()].includes(control)) delete control.dataset.held;
+}
+for (const control of touchDirections) {
+  control.addEventListener(
+    'touchstart',
+    (event) => {
+      if (screen !== 'riding') return;
+      event.preventDefault();
+      for (const touch of Array.from(event.changedTouches)) holdControl(`touch:${touch.identifier}`, control);
+    },
+    { passive: false },
+  );
   control.addEventListener('pointerdown', (event) => {
+    if (screen !== 'riding' || event.button !== 0 || (nativeTouch && event.pointerType === 'touch')) return;
     event.preventDefault();
-    control.setPointerCapture(event.pointerId);
-    fingers.set(event.pointerId, control.dataset.drive!);
+    holdControl(`pointer:${event.pointerId}`, control);
   });
-  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    control.addEventListener(name, (event) => fingers.delete((event as PointerEvent).pointerId));
-  }
+  control.addEventListener('contextmenu', (event) => event.preventDefault());
+}
+for (const name of ['touchend', 'touchcancel'] as const) {
+  window.addEventListener(
+    name,
+    (event) => {
+      for (const touch of Array.from(event.changedTouches)) releaseControl(`touch:${touch.identifier}`);
+    },
+    { passive: true },
+  );
+}
+for (const name of ['pointerup', 'pointercancel'] as const) {
+  window.addEventListener(name, (event) => releaseControl(`pointer:${event.pointerId}`));
 }
 
 game.dataset.screen = 'panel';

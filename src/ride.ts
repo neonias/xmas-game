@@ -59,6 +59,26 @@ export function saveCheckpoint(checkpoint: Checkpoint) {
   }
 }
 
+const WALK_SPEED = 2.45;
+const WALK_WIDTH = 13;
+const MOUNT_DISTANCE = 1.55;
+const STEP_DURATION = 0.42;
+
+type FootMode = 'dismounting' | 'walking' | 'mounting';
+type MountResult = 'dismounted' | 'mounting' | 'moving' | 'unsafe' | 'too-far' | 'busy';
+export type OnFoot = {
+  mode: FootMode;
+  at: number;
+  lane: number;
+  facing: number;
+  pace: number;
+  stride: number;
+  transition: number;
+  fromAt: number;
+  fromLane: number;
+  fromFacing: number;
+};
+
 export class Ride {
   readonly data;
   readonly sign;
@@ -75,6 +95,7 @@ export class Ride {
   airborne = false;
   nitroCharge = 1;
   boosting = false;
+  foot: OnFoot | null = null;
   readonly collected = new Set<string>();
   private readonly impacts = new Set<number>();
   private readonly warnedTrees = new Set<number>();
@@ -97,11 +118,101 @@ export class Ride {
   get progress() {
     return MathUtils.clamp((this.at - this.data.start) / (this.data.finish - this.data.start), 0, 1);
   }
+  get scooterDistance() {
+    if (!this.foot) return 0;
+    const { route } = this.data;
+    const parked = route.coord(this.at, this.lane).position;
+    const person = route.coord(this.foot.at, this.foot.lane).position;
+    return parked.distanceTo(person);
+  }
+
+  toggleMount(): MountResult {
+    const foot = this.foot;
+    if (foot) {
+      if (foot.mode !== 'walking') return 'busy';
+      if (this.scooterDistance > MOUNT_DISTANCE) return 'too-far';
+      foot.mode = 'mounting';
+      foot.transition = 0;
+      foot.fromAt = foot.at;
+      foot.fromLane = foot.lane;
+      foot.fromFacing = foot.facing;
+      return 'mounting';
+    }
+    if (this.airborne || this.height > 0.08) return 'unsafe';
+    if (this.speed > 0.35) return 'moving';
+    this.speed = 0;
+    this.steer = 0;
+    this.boosting = false;
+    this.foot = {
+      mode: 'dismounting',
+      at: this.at,
+      lane: this.lane,
+      facing: 0,
+      pace: 0,
+      stride: 0,
+      transition: 0,
+      fromAt: this.at,
+      fromLane: this.lane,
+      fromFacing: 0,
+    };
+    return 'dismounted';
+  }
+
+  private walk(dt: number, input: DriveInput, foot: OnFoot) {
+    const { route } = this.data;
+    if (foot.mode !== 'walking') {
+      foot.transition = Math.min(1, foot.transition + dt / STEP_DURATION);
+      const step = MathUtils.smoothstep(foot.transition, 0, 1);
+      const gettingOff = foot.mode === 'dismounting';
+      foot.at = MathUtils.lerp(foot.fromAt, this.at, step);
+      foot.lane = MathUtils.lerp(foot.fromLane, this.lane - (gettingOff ? this.sign * 1.04 : 0), step);
+      foot.facing = MathUtils.lerp(foot.fromFacing, gettingOff ? -Math.PI / 2 : 0, step);
+      foot.stride += dt * 13;
+      foot.pace = Math.sin(step * Math.PI) * 0.85;
+      if (foot.transition === 1) {
+        if (gettingOff) foot.mode = 'walking';
+        else this.foot = null;
+      }
+      return;
+    }
+
+    const forward = Number(input.throttle) - Number(input.brake);
+    const across = -input.steer;
+    const inputLength = Math.hypot(forward, across);
+    const distance = inputLength ? (WALK_SPEED * dt) / inputLength : 0;
+    let ahead = MathUtils.clamp(foot.at + this.sign * forward * distance, 0, route.length);
+    // The ramps have no footbridge across the water. Stay on the current bank.
+    for (const moat of route.moats) {
+      const near = moat.at - moat.gap / 2 - 0.23;
+      const far = moat.at + moat.gap / 2 + 0.23;
+      if (foot.at <= near && ahead > near) ahead = near;
+      if (foot.at >= far && ahead < far) ahead = far;
+      if (foot.at > near && foot.at < far) {
+        ahead = foot.at <= moat.at ? Math.min(ahead, foot.at) : Math.max(ahead, foot.at);
+      }
+    }
+    const lane = MathUtils.clamp(foot.lane + this.sign * across * distance, -WALK_WIDTH, WALK_WIDTH);
+    const moved = Math.hypot(ahead - foot.at, lane - foot.lane);
+    foot.at = ahead;
+    foot.lane = lane;
+    foot.stride += moved * 5.3;
+    foot.pace = MathUtils.damp(foot.pace, moved > 1e-5 ? 1 : 0, 15, dt);
+    if (inputLength) {
+      const difference = Math.atan2(across, forward) - foot.facing;
+      foot.facing += Math.atan2(Math.sin(difference), Math.cos(difference)) * (1 - Math.exp(-13 * dt));
+      foot.facing = Math.atan2(Math.sin(foot.facing), Math.cos(foot.facing));
+    }
+  }
+
   step(dt: number, input: DriveInput): RideEvent[] {
     const events: RideEvent[] = [];
     this.elapsed += dt;
     if (this.timeLimit !== null && this.time === 0) return ['timeout'];
     this.recovery = Math.max(0, this.recovery - dt);
+    if (this.foot) {
+      this.walk(dt, input, this.foot);
+      return events;
+    }
     this.steer = MathUtils.damp(this.steer, input.steer, 8, dt);
     this.boosting = input.nitro && !input.brake && this.nitroCharge > 0;
     if (this.boosting) this.nitroCharge = Math.max(0, this.nitroCharge - dt / 2.4);
