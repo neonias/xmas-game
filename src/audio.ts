@@ -1,0 +1,139 @@
+import idleUrl from '../assets/audio/scooter-idle.mp3';
+import driveUrl from '../assets/audio/scooter-drive.mp3';
+import barkUrl from '../assets/audio/dog-bark.mp3';
+
+type Layer = { source: AudioBufferSourceNode; gain: GainNode; pitch: number };
+const preference = 'xmas-scooter.muted';
+
+async function decode(context: AudioContext, url: string) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return context.decodeAudioData(await response.arrayBuffer());
+}
+
+export class ScooterAudio {
+  private context?: AudioContext;
+  private layers: Layer[] = [];
+  private filter?: BiquadFilterNode;
+  private output?: GainNode;
+  private loading?: Promise<void>;
+  private barkLoading?: Promise<void>;
+  private barkBuffer?: AudioBuffer;
+  private rpm = 27;
+  private lastScheduledRpm = 0;
+  muted = false;
+
+  constructor() {
+    try {
+      this.muted = localStorage.getItem(preference) === '1';
+    } catch {
+      // The sound switch can still be used with storage disabled.
+    }
+  }
+
+  unlock() {
+    if (this.muted || !window.AudioContext) return;
+    try {
+      const context = (this.context ??= new AudioContext());
+      void context.resume().catch(() => undefined);
+      // A single CC0 bark by kwahmah_02. https://freesound.org/people/kwahmah_02/sounds/277058/
+      this.barkLoading ??= decode(context, barkUrl)
+        .then((buffer) => {
+          this.barkBuffer = buffer;
+        })
+        .catch((error: unknown) => {
+          this.barkLoading = undefined;
+          console.warn('Štekanie sa nepodarilo načítať.', error);
+        });
+      this.loading ??= this.load(context).catch((error: unknown) => {
+        this.loading = undefined;
+        console.warn('Zvuk motora sa nepodarilo načítať.', error);
+      });
+    } catch {
+      // Audio availability does not prevent driving.
+    }
+  }
+
+  toggle() {
+    this.muted = !this.muted;
+    try {
+      localStorage.setItem(preference, this.muted ? '1' : '0');
+    } catch {
+      // The preference remains usable in this tab.
+    }
+    if (!this.muted) this.unlock();
+    return this.muted;
+  }
+
+  bark() {
+    const context = this.context;
+    if (this.muted || !this.barkBuffer || context?.state !== 'running') return;
+    const source = context.createBufferSource();
+    source.buffer = this.barkBuffer;
+    const level = context.createGain();
+    level.gain.value = 0.48;
+    source.connect(level).connect(context.destination);
+    source.start();
+  }
+
+  private async load(context: AudioContext) {
+    // The clips use steady sections of Kang_Alpin's CC0 "Automatic Scooter Engine".
+    // Playback rate supplies the rise and fall, so looping cannot replay a recorded rev.
+    // https://freesound.org/people/Kang_Alpin/sounds/676835/
+    const recordings = await Promise.all([idleUrl, driveUrl].map((url) => decode(context, url)));
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1400;
+    filter.Q.value = 0.44;
+    const output = context.createGain();
+    output.gain.value = 0;
+    const compressor = context.createDynamicsCompressor();
+    compressor.threshold.value = -18;
+    compressor.ratio.value = 2.4;
+    filter.connect(output).connect(compressor).connect(context.destination);
+    this.filter = filter;
+    this.output = output;
+    this.layers = recordings.map((buffer, i) => {
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const gain = context.createGain();
+      gain.gain.value = 0;
+      source.connect(gain).connect(filter);
+      source.start(0, buffer.duration * (i * 0.23));
+      return { source, gain, pitch: [25.6, 33.3][i] };
+    });
+  }
+
+  update(dt: number, driving: boolean, speed: number, throttle: boolean) {
+    const context = this.context;
+    if (!context || !this.output || !this.filter) return;
+    const speedFraction = Math.min(1, speed / 25);
+    const overspeed = Math.max(0, speed - 25);
+    const pullAway = throttle ? 11 * (1 - speedFraction) : 0;
+    const target = 27 + speedFraction * 38 + pullAway + overspeed * 1.1;
+    const difference = target - this.rpm;
+    this.rpm =
+      Math.abs(difference) < 0.025
+        ? target
+        : this.rpm + difference * (1 - Math.exp(-dt * (difference > 0 ? 4.5 : 3.1)));
+
+    const moment = context.currentTime;
+    if (this.rpm !== this.lastScheduledRpm) {
+      // At cruise the pitch and crossfade finish their ramps and are held until speed changes.
+      const tone = Math.max(0, Math.min(1, (this.rpm - 29) / 22));
+      const weights = [Math.cos((tone * Math.PI) / 2), Math.sin((tone * Math.PI) / 2)];
+      this.layers.forEach(({ source, gain, pitch }, index) => {
+        source.playbackRate.setTargetAtTime(this.rpm / pitch, moment, 0.07);
+        gain.gain.setTargetAtTime(weights[index], moment, 0.11);
+      });
+      this.lastScheduledRpm = this.rpm;
+    }
+    this.filter.frequency.setTargetAtTime(730 + speedFraction * 890 + (throttle ? 640 : 0), moment, 0.1);
+    this.output.gain.setTargetAtTime(
+      driving && !this.muted ? (throttle ? 0.44 + speedFraction * 0.14 : 0.25 + speedFraction * 0.11) : 0,
+      moment,
+      0.095,
+    );
+  }
+}

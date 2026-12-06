@@ -1,0 +1,186 @@
+import { MathUtils } from 'three';
+import {
+  type Leg,
+  direction,
+  legPlan,
+  pizzaCoins,
+  RAMP_HALF_WIDTH,
+  RAMP_HEIGHT,
+  rampProgress,
+  TREE_FALL_DISTANCE,
+} from './route';
+
+export type Upgrade = 'helmet' | 'sidecar';
+export type Phase = 'outbound' | 'delivery' | 'choose' | 'eggs' | 'gift' | 'revealed';
+export type Checkpoint = { phase: Phase; upgrade: Upgrade | null };
+export type DriveInput = { throttle: boolean; brake: boolean; nitro: boolean; steer: number };
+export type RideEvent = 'coin' | 'hit' | 'splash' | 'jump' | 'arrived' | 'timeout' | 'bark';
+export const PRICE = 10;
+export type TimedLeg = Exclude<Leg, 'outbound'>;
+export const RIDE_LIMITS: Record<TimedLeg, number> = { delivery: 40, eggs: 45 };
+const DOG_WARNING_DISTANCE = TREE_FALL_DISTANCE + 26;
+const SAVE_KEY = 'xmas-scooter.checkpoint';
+const PHASES = ['outbound', 'delivery', 'choose', 'eggs', 'gift', 'revealed'];
+
+export function loadCheckpoint(): Checkpoint | null {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const save = JSON.parse(raw);
+    if (!save || save.version !== 1 || !PHASES.includes(save.phase)) return null;
+    const needsUpgrade = ['eggs', 'gift', 'revealed'].includes(save.phase);
+    if (needsUpgrade ? !['helmet', 'sidecar'].includes(save.upgrade) : save.upgrade !== null) return null;
+    return { phase: save.phase, upgrade: save.upgrade };
+  } catch {
+    return null;
+  }
+}
+export function saveCheckpoint(checkpoint: Checkpoint) {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 1, ...checkpoint }));
+  } catch {
+    // A blocked browser storage setting still permits play in this tab.
+  }
+}
+
+export class Ride {
+  readonly data;
+  readonly sign;
+  at: number;
+  lane = 0;
+  speed = 0;
+  height = 0;
+  lift = 0;
+  steer = 0;
+  slope = 0;
+  readonly timeLimit: number | null;
+  elapsed = 0;
+  recovery = 0;
+  airborne = false;
+  nitroCharge = 1;
+  boosting = false;
+  readonly collected = new Set<string>();
+  private readonly impacts = new Set<number>();
+  private readonly warnedTrees = new Set<number>();
+  private splashes = 0;
+  constructor(
+    readonly leg: Leg,
+    readonly upgrade: Upgrade | null,
+  ) {
+    this.data = legPlan[leg];
+    this.timeLimit = leg === 'outbound' ? null : RIDE_LIMITS[leg];
+    this.sign = direction(leg);
+    this.at = this.data.start;
+  }
+  get time() {
+    return Math.max(0, (this.timeLimit ?? 0) - this.elapsed);
+  }
+  get clean() {
+    return this.impacts.size === 0 && this.splashes === 0;
+  }
+  get progress() {
+    return MathUtils.clamp((this.at - this.data.start) / (this.data.finish - this.data.start), 0, 1);
+  }
+  step(dt: number, input: DriveInput): RideEvent[] {
+    const events: RideEvent[] = [];
+    this.elapsed += dt;
+    if (this.timeLimit !== null && this.time === 0) return ['timeout'];
+    this.recovery = Math.max(0, this.recovery - dt);
+    this.steer = MathUtils.damp(this.steer, input.steer, 8, dt);
+    this.boosting = input.nitro && !input.brake && this.nitroCharge > 0;
+    if (this.boosting) this.nitroCharge = Math.max(0, this.nitroCharge - dt / 2.4);
+    else if (!input.nitro) this.nitroCharge = Math.min(1, this.nitroCharge + dt / 6);
+
+    const throttle = input.throttle || this.boosting;
+    const topSpeed = (this.upgrade === 'sidecar' ? 23.5 : 25) + (this.boosting ? 7.5 : 0);
+    const targetSpeed = input.brake ? 0 : throttle ? topSpeed : 0;
+    const rate = input.brake ? 27 : this.boosting ? 20 : throttle ? 12 : 4.4;
+    this.speed += MathUtils.clamp(targetSpeed - this.speed, -rate * dt, rate * dt);
+    const previous = this.at;
+    this.at += this.sign * this.speed * dt;
+    const halfWidth = this.data.route.halfWidth(this.at);
+    const rightMargin = this.upgrade === 'sidecar' ? 1.28 : 0.46;
+    const steerSpeed = Math.min(7.7, this.speed * 0.43);
+    const side = this.lane * this.sign - this.steer * steerSpeed * dt * (this.airborne ? 0.5 : 1);
+    this.lane = this.sign * MathUtils.clamp(side, -halfWidth + 0.42, halfWidth - rightMargin);
+
+    let rampHeight = 0;
+    let rampSlope = 0;
+    for (const moat of this.data.route.moats) {
+      const onRamp =
+        Math.abs(this.lane + (this.upgrade === 'sidecar' ? this.sign * 0.33 : 0)) <= RAMP_HALF_WIDTH - 0.36;
+      const progress = rampProgress(moat, this.at, this.sign);
+      const oldProgress = rampProgress(moat, previous, this.sign);
+      if (onRamp && progress > 0 && progress <= 1) {
+        rampHeight = progress * RAMP_HEIGHT;
+        rampSlope = 0.18;
+      }
+      if (!this.airborne && onRamp && oldProgress <= 1 && progress >= 1 && this.speed >= 11) {
+        this.airborne = true;
+        this.height = RAMP_HEIGHT;
+        this.lift = 3.6 + this.speed * 0.105;
+        events.push('jump');
+      }
+      if (Math.abs(this.at - moat.at) < moat.gap / 2 - 0.06 && (!this.airborne || this.height < 0.07)) {
+        this.at = moat.at - this.sign * (moat.gap / 2 + 11);
+        this.lane = 0;
+        this.speed = 11;
+        this.height = 0;
+        this.airborne = false;
+        this.recovery = 0.5;
+        this.splashes++;
+        return [...events, 'splash'];
+      }
+    }
+    if (this.airborne) {
+      this.height += this.lift * dt;
+      this.lift -= 12 * dt;
+      this.slope = MathUtils.clamp(this.lift / Math.max(this.speed, 9), -0.15, 0.2);
+      if (this.height <= 0) {
+        this.airborne = false;
+        this.height = 0;
+        this.slope = 0;
+      }
+    } else {
+      this.height = rampHeight;
+      this.slope = rampSlope + Math.atan(this.data.route.grade(this.at) * this.sign);
+    }
+
+    const playerHalfWidth = this.upgrade === 'sidecar' ? 0.74 : 0.37;
+    const collisionLane = this.lane + (this.upgrade === 'sidecar' ? this.sign * 0.37 : 0);
+    for (const [index, hazard] of this.data.hazards.entries()) {
+      if (this.upgrade === 'sidecar' && hazard.kind === 'tree' && !this.warnedTrees.has(index)) {
+        const distance = (hazard.at - this.at) * this.sign;
+        if (distance <= DOG_WARNING_DISTANCE && distance > TREE_FALL_DISTANCE) {
+          this.warnedTrees.add(index);
+          events.push('bark');
+        }
+      }
+      if (this.impacts.has(index) || this.height > 0.3 || Math.abs(this.at - hazard.at) > 1.05) continue;
+      if (Math.abs(collisionLane - hazard.lane) < playerHalfWidth + hazard.width) {
+        this.speed *= hazard.kind === 'tree' ? 0.43 : 0.65;
+        this.recovery = 0.48;
+        this.impacts.add(index);
+        events.push('hit');
+      }
+    }
+    if (this.leg === 'outbound') {
+      for (const coin of pizzaCoins) {
+        if (
+          !this.collected.has(coin.id) &&
+          Math.abs(coin.at - this.at) < 1.8 &&
+          Math.abs(coin.lane - this.lane) < 1.18 &&
+          this.height < 0.7
+        ) {
+          this.collected.add(coin.id);
+          events.push('coin');
+        }
+      }
+    }
+    if ((this.at - this.data.finish) * this.sign >= 0) {
+      this.at = this.data.finish;
+      events.push('arrived');
+    }
+    return events;
+  }
+}

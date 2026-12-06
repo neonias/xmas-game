@@ -1,0 +1,13 @@
+exclude:
+  - app
+  - assets
+  - dist
+  - pictures
+  - src
+  - tools
+  - IMPLEMENTATION_PLAN.md
+  - package.json
+  - package-lock.json
+  - scooter-preview.html
+  - tsconfig.json
+  - vite.config.ts

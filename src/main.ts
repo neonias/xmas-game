@@ -1,0 +1,627 @@
+import './style.css';
+import { ScooterAudio } from './audio';
+import { loadRecords, recordFinish } from './records';
+import { World, type Shot } from './world';
+import {
+  RIDE_LIMITS,
+  type TimedLeg,
+  loadCheckpoint,
+  PRICE,
+  Ride,
+  saveCheckpoint,
+  type Checkpoint,
+  type Upgrade,
+} from './ride';
+import type { Leg } from './route';
+
+function element<T extends HTMLElement = HTMLElement>(id: string) {
+  return document.getElementById(id) as T;
+}
+
+const game = element('game');
+const canvas = element<HTMLCanvasElement>('scene');
+const panel = element('panel');
+const content = element('panel-content');
+const mission = element('mission');
+const level = element('level');
+const objective = element('objective');
+const progress = element('route-progress');
+const metric = element('metric');
+const stopwatch = element('stopwatch');
+const stopwatchValue = element('stopwatch-value');
+const stopwatchHand = element('stopwatch-hand');
+const metricValue = element('metric-value');
+const pauseButton = element<HTMLButtonElement>('pause');
+const notice = element('notification');
+const speed = element('speed');
+const speedValue = element('speed-value');
+const keyboard = element('keyboard');
+const touch = element('touch');
+const nitro = element('nitro');
+const nitroCharge = element<HTMLProgressElement>('nitro-charge');
+const soundButton = element<HTMLButtonElement>('sound');
+const audio = new ScooterAudio();
+
+const labels = {
+  outbound: ['1. úroveň · Pizza', 'Zájdi do hostinca Hubert'],
+  delivery: ['1. úroveň · Pizza', 'Dovez pizzu domov'],
+  eggs: ['2. úroveň · Vajcia', 'Zájdi k babke'],
+} as const;
+
+type Screen =
+  | 'welcome'
+  | 'riding'
+  | 'hubert'
+  | 'short'
+  | 'cold'
+  | 'eggs-timeout'
+  | 'choose'
+  | 'equipped'
+  | 'eggs'
+  | 'gift'
+  | 'revealed'
+  | 'paused';
+type Action = { label: string; handler: () => void };
+const saved = loadCheckpoint();
+let checkpoint: Checkpoint = saved ?? { phase: 'outbound', upgrade: null };
+let records = loadRecords();
+const secondsFormat = new Intl.NumberFormat('sk-SK', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+let ride = new Ride('outbound', null);
+let screen: Screen = 'welcome';
+let shot: Shot = 'home';
+let world: World;
+let lastFrame = 0;
+let remainder = 0;
+let noticeTime = 0;
+let noticePriority = false;
+const keys = new Set<string>();
+const fingers = new Map<number, string>();
+const bindings: Record<string, string> = {
+  ArrowUp: 'throttle',
+  KeyW: 'throttle',
+  ArrowDown: 'brake',
+  KeyS: 'brake',
+  ArrowLeft: 'left',
+  KeyA: 'camera-left',
+  ArrowRight: 'right',
+  KeyD: 'camera-right',
+  Space: 'nitro',
+};
+const fixedStep = 1 / 120;
+
+function clearInput() {
+  keys.clear();
+  fingers.clear();
+}
+function pressed(action: string) {
+  return [...keys].some((key) => bindings[key] === action) || [...fingers.values()].includes(action);
+}
+
+function commit(phase: Checkpoint['phase'], upgrade = checkpoint.upgrade) {
+  checkpoint = { phase, upgrade };
+  saveCheckpoint(checkpoint);
+}
+function setRide(leg: Leg) {
+  ride = new Ride(leg, checkpoint.upgrade);
+  world.setLeg(leg, checkpoint.upgrade);
+}
+function visual(next: Screen, camera: Shot) {
+  clearInput();
+  canvas.style.cursor = '';
+  remainder = 0;
+  notice.hidden = true;
+  noticeTime = 0;
+  noticePriority = false;
+  screen = next;
+  shot = camera;
+  const riding = next === 'riding';
+  game.dataset.screen = riding ? 'ride' : 'panel';
+  game.dataset.state = next;
+  panel.hidden = riding;
+  mission.hidden = !riding;
+  metric.hidden = !riding || ride.leg !== 'outbound';
+  stopwatch.hidden =
+    ride.timeLimit === null || !(riding || next === 'paused' || next === 'cold' || next === 'eggs-timeout');
+  if (!stopwatch.hidden) refreshStopwatch();
+  pauseButton.hidden = !riding;
+  soundButton.hidden = !riding && next !== 'paused';
+  nitro.hidden = !riding;
+  speed.hidden = !riding;
+  keyboard.hidden = !riding;
+  touch.hidden = !riding;
+  if (riding) {
+    audio.unlock();
+    canvas.focus({ preventScroll: true });
+    refreshHud();
+  }
+}
+
+function button(action: Action, secondary = false) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = secondary ? 'action secondary' : 'action';
+  button.textContent = action.label;
+  if (!secondary) {
+    const arrow = document.createElement('span');
+    arrow.className = 'action-arrow';
+    arrow.setAttribute('aria-hidden', 'true');
+    arrow.textContent = '→';
+    button.append(arrow);
+  }
+  button.addEventListener('click', action.handler);
+  return button;
+}
+
+function formatSeconds(seconds: number) {
+  return `${secondsFormat.format(seconds)} s`;
+}
+
+function showRecords(mode: TimedLeg | 'all', improved = false) {
+  const values: [string, string][] = [];
+  if (mode === 'all') {
+    if (records.delivery) values.push(['Pizza domov', formatSeconds(records.delivery.best)]);
+    if (records.eggs) values.push(['Vajíčka od babky', formatSeconds(records.eggs.best)]);
+  } else {
+    const result = records[mode];
+    if (result) {
+      values.push(['Čas jazdy', formatSeconds(result.last)], ['Najlepší čas', formatSeconds(result.best)]);
+      if (mode === 'delivery') {
+        values.push(['Časová rezerva', formatSeconds(RIDE_LIMITS.delivery - result.last)]);
+      } else {
+        values.push(['Bez nehody', result.clean ? 'Áno' : 'Nie']);
+      }
+    }
+  }
+  if (!values.length) return;
+  const summary = document.createElement('section');
+  summary.className = 'run-records';
+  const heading = document.createElement('h2');
+  heading.textContent = improved
+    ? 'Nový osobný rekord!'
+    : mode === 'all'
+      ? 'Osobné rekordy'
+      : 'Výsledok jazdy';
+  const list = document.createElement('dl');
+  for (const [label, value] of values) {
+    const item = document.createElement('div');
+    const term = document.createElement('dt');
+    const result = document.createElement('dd');
+    term.textContent = label;
+    result.textContent = value;
+    item.append(term, result);
+    list.append(item);
+  }
+  summary.append(heading, list);
+  content.append(summary);
+}
+
+function overlay(
+  next: Screen,
+  camera: Shot,
+  tag: string,
+  title: string,
+  text: string,
+  actions: Action[],
+  options: {
+    dialogue?: boolean;
+    hint?: string;
+    rewards?: boolean;
+    records?: TimedLeg | 'all';
+    improved?: boolean;
+  } = {},
+) {
+  visual(next, camera);
+  panel.classList.toggle('intro', next === 'welcome');
+  const label = document.createElement('p');
+  label.className = 'eyebrow';
+  const dot = document.createElement('span');
+  dot.className = 'dot';
+  dot.setAttribute('aria-hidden', 'true');
+  label.append(dot, tag);
+  const titleNode = document.createElement('h1');
+  titleNode.id = 'panel-title';
+  titleNode.tabIndex = -1;
+  titleNode.textContent = title;
+  const copy = document.createElement('p');
+  if (options.dialogue) copy.className = 'dialogue';
+  copy.textContent = text;
+  content.replaceChildren(label, titleNode, copy);
+  if (options.rewards) {
+    const choices = document.createElement('div');
+    choices.className = 'reward-options';
+    for (const [upgrade, label, detail] of [
+      ['sidecar', 'Sajdkára', 'Čaká ťa v nej prekvapenie.'],
+      ['helmet', 'Prilba', 'Nová prilba na cestu.'],
+    ] as const) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'reward';
+      card.dataset.upgrade = upgrade;
+      const title = document.createElement('strong');
+      title.textContent = label;
+      const subtitle = document.createElement('small');
+      subtitle.textContent = detail;
+      card.append(title, subtitle);
+      card.addEventListener('click', () => equip(upgrade));
+      choices.append(card);
+    }
+    content.append(choices);
+  }
+  if (actions.length) {
+    const group = document.createElement('div');
+    group.className = 'actions';
+    group.append(...actions.map((action, i) => button(action, i > 0)));
+    content.append(group);
+  }
+  if (options.hint) {
+    const hint = document.createElement('p');
+    hint.className = 'hint';
+    hint.textContent = options.hint;
+    content.append(hint);
+  }
+  if (options.records) showRecords(options.records, options.improved);
+  titleNode.focus({ preventScroll: true });
+}
+
+function rideFrom(leg: Leg, reset = true) {
+  if (reset) setRide(leg);
+  visual('riding', 'ride');
+  if (reset && leg === 'outbound') message('Cestou k Hubertovi pozbieraj 10 mincí.');
+  if (reset && leg === 'delivery') message('Pizza je horúca! Vráť sa do Dolných Otrokoviec.');
+  if (reset && leg === 'eggs') message('Choď po ceste k babke.');
+}
+function welcome() {
+  setRide('outbound');
+  const resume = checkpoint.phase !== 'outbound';
+  overlay(
+    'welcome',
+    'home',
+    'Dolné Otrokovce',
+    'Vianočná jazda na skútri',
+    '„Oci, prinesieš nám pizzu od Huberta?“',
+    [
+      {
+        label: resume ? 'Pokračovať v hre' : 'Vyraziť po pizzu',
+        handler: () => (resume ? restore() : begin()),
+      },
+      ...(resume ? [{ label: 'Nová hra', handler: restart }] : []),
+    ],
+    { dialogue: true, hint: 'Cestou pozbieraj 10 mincí a dovez pizzu domov, kým je horúca.', records: 'all' },
+  );
+}
+function begin() {
+  commit('outbound', null);
+  rideFrom('outbound');
+}
+function restart() {
+  if (window.confirm('Začať novú hru a prepísať uložený postup?')) {
+    begin();
+  }
+}
+function atHubert() {
+  setRide('delivery');
+  overlay(
+    'hubert',
+    'hubert',
+    'Horné Otrokovce · Hostinec Hubert',
+    'Pizza je hotová!',
+    '„Nech sa páči! Šup s ňou domov, kým je teplá.“',
+    [{ label: 'Vziať pizzu domov', handler: () => rideFrom('delivery') }],
+    {
+      dialogue: true,
+      hint: `Pizza stála ${PRICE} mincí. Na cestu domov máš ${RIDE_LIMITS.delivery} sekúnd.`,
+    },
+  );
+}
+function options(improved = false) {
+  overlay(
+    'choose',
+    'upgrade',
+    '1. úroveň splnená',
+    'Pizza je doma!',
+    'Stihol si doviesť horúcu pizzu. Vyber si odmenu na ďalšiu jazdu.',
+    [],
+    { rewards: true, records: 'delivery', improved },
+  );
+}
+function equip(upgrade: Upgrade) {
+  commit('eggs', upgrade);
+  world.setUpgrade(upgrade);
+  overlay(
+    'equipped',
+    'upgrade',
+    'Odmena odomknutá',
+    upgrade === 'sidecar' ? 'Pozri, kto ide s tebou!' : 'Prilba nasadená',
+    upgrade === 'sidecar'
+      ? 'Psík už sedí v sajdkáre. Pred padajúcim stromom ťa varuje štekaním.'
+      : 'Novú prilbu máš na hlave. Môžeš vyraziť.',
+    [{ label: 'Prejsť na 2. úroveň', handler: prepareEggs }],
+  );
+}
+function prepareEggs() {
+  setRide('eggs');
+  overlay(
+    'eggs',
+    'home',
+    '2. úroveň · Vajcia',
+    'Hurá k babke!',
+    'Babka má pre teba vajíčka. Prejdi cez most s modrým zábradlím a pokračuj úzkou cestou do kopca.',
+    [{ label: 'Vyraziť po vajíčka', handler: () => rideFrom('eggs') }],
+    { hint: `Na cestu k babke máš ${RIDE_LIMITS.eggs} sekúnd.` },
+  );
+}
+function gift(improved = false) {
+  overlay(
+    'gift',
+    'grandmother',
+    '2. úroveň splnená',
+    'Vajíčka sú vyzdvihnuté!',
+    '„Ďakujem, že si prišiel! Ešte tu na teba niečo čaká.“',
+    [{ label: 'Rozbaliť darček', handler: openGift }],
+    { dialogue: true, records: 'eggs', improved },
+  );
+}
+function openGift() {
+  commit('revealed');
+  revealed();
+}
+function revealed() {
+  overlay(
+    'revealed',
+    'gift',
+    'Veselé Vianoce, oci!',
+    'Poukaz na výfuk',
+    'Tvoj darček je poukaz na nový parádny výfuk pre tvoju Yamahu XMAX.',
+    [{ label: 'Zahrať si znova', handler: restart }],
+    { records: 'eggs' },
+  );
+}
+function restore() {
+  switch (checkpoint.phase) {
+    case 'outbound':
+      rideFrom('outbound');
+      break;
+    case 'delivery':
+      atHubert();
+      break;
+    case 'choose':
+      setRide('delivery');
+      ride.at = ride.data.finish;
+      options();
+      break;
+    case 'eggs':
+      prepareEggs();
+      break;
+    case 'gift':
+      setRide('eggs');
+      ride.at = ride.data.finish;
+      gift();
+      break;
+    case 'revealed':
+      setRide('eggs');
+      ride.at = ride.data.finish;
+      revealed();
+      break;
+  }
+}
+function pause() {
+  if (screen !== 'riding') return;
+  overlay(
+    'paused',
+    'ride',
+    labels[ride.leg][0],
+    'Jazda pozastavená',
+    'Keď budeš pripravený, môžeš pokračovať.',
+    [
+      { label: 'Pokračovať v jazde', handler: () => rideFrom(ride.leg, false) },
+      { label: 'Zopakovať tento úsek', handler: () => rideFrom(ride.leg) },
+    ],
+  );
+}
+
+function arrived() {
+  if (ride.leg === 'outbound') {
+    if (ride.collected.size < PRICE) {
+      overlay(
+        'short',
+        'hubert',
+        'Horné Otrokovce · Hostinec Hubert',
+        'Chýbajú ti mince',
+        `Pizza stojí ${PRICE} mincí. Zatiaľ máš ${ride.collected.size}/${PRICE}. Pri ďalšej jazde sleduj mince na ceste.`,
+        [{ label: 'Skúsiť znova od domu', handler: () => rideFrom('outbound') }],
+      );
+      return;
+    }
+    commit('delivery');
+    atHubert();
+    return;
+  }
+  const result = recordFinish(records, ride.leg, ride.elapsed, ride.clean);
+  records = result.records;
+  if (ride.leg === 'delivery') {
+    commit('choose');
+    options(result.improved);
+  } else {
+    commit('gift');
+    gift(result.improved);
+  }
+}
+function message(text: string, priority = false) {
+  if (noticeTime > 0 && noticePriority && !priority) return;
+  notice.textContent = text;
+  notice.hidden = false;
+  noticeTime = priority ? 1.6 : 2.3;
+  noticePriority = priority;
+}
+function timeout() {
+  ride.speed = 0;
+  if (ride.leg === 'delivery') {
+    overlay(
+      'cold',
+      'ride',
+      labels.delivery[0],
+      'Pizza vychladla',
+      'V Huberte už majú pripravenú čerstvú pizzu. Skús cestu domov znova.',
+      [{ label: 'Skúsiť znova od Huberta', handler: atHubert }],
+    );
+  } else {
+    overlay(
+      'eggs-timeout',
+      'ride',
+      labels.eggs[0],
+      'Čas vypršal',
+      'Babka s vajíčkami stále čaká. Skús jazdu k nej ešte raz.',
+      [{ label: 'Skúsiť znova od domu', handler: () => rideFrom('eggs') }],
+    );
+  }
+}
+
+function tick() {
+  const input = {
+    throttle: pressed('throttle'),
+    brake: pressed('brake'),
+    nitro: pressed('nitro'),
+    steer: Number(pressed('right')) - Number(pressed('left')),
+  };
+  const events = ride.step(fixedStep, input);
+  for (const event of events) {
+    if (event === 'timeout') {
+      timeout();
+      return;
+    }
+    if (event === 'arrived') {
+      ride.speed = 0;
+      arrived();
+      return;
+    }
+    if (event === 'bark') {
+      audio.bark();
+      message('Hav! Pozor na strom!', true);
+    }
+    if (event === 'splash') message('Rozbehni sa a prejdi stredom rampy.', true);
+    if (event === 'hit') message('Opatrne! Sleduj cestu pred sebou.');
+    if (event === 'coin' && ride.collected.size === PRICE)
+      message('Máš 10 mincí! U Huberta môžeš zaplatiť za pizzu.');
+  }
+}
+function refreshStopwatch() {
+  if (ride.timeLimit === null) return;
+  const remaining = Math.ceil(ride.time);
+  const fraction = ride.time / ride.timeLimit;
+  const minutes = String(Math.floor(remaining / 60)).padStart(2, '0');
+  const seconds = String(remaining % 60).padStart(2, '0');
+  const text = `${minutes}:${seconds}`;
+  if (stopwatchValue.textContent !== text) {
+    stopwatchValue.textContent = text;
+    stopwatch.setAttribute('aria-label', `Zostáva ${remaining} s`);
+  }
+  stopwatch.dataset.low = String(remaining <= 9);
+  stopwatch.style.setProperty('--remaining', `${fraction * 100}%`);
+  stopwatchHand.style.transform = `rotate(${(1 - fraction) * 360}deg)`;
+}
+
+function refreshHud() {
+  level.textContent = labels[ride.leg][0];
+  objective.textContent = labels[ride.leg][1];
+  speedValue.textContent = String(Math.round(ride.speed * 3.6));
+  progress.style.width = `${ride.progress * 100}%`;
+  nitroCharge.value = ride.nitroCharge;
+  nitro.dataset.active = String(ride.boosting);
+  if (ride.leg === 'outbound') {
+    metricValue.textContent = `${ride.collected.size} / ${PRICE}`;
+    metric.setAttribute('aria-label', `Nazbierané mince: ${ride.collected.size} z ${PRICE}`);
+  } else {
+    refreshStopwatch();
+  }
+}
+
+function frame(now: number) {
+  const dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 1 / 60;
+  lastFrame = now;
+  if (screen === 'riding' && !document.hidden) {
+    remainder += dt;
+    while (remainder >= fixedStep && screen === 'riding') {
+      remainder -= fixedStep;
+      tick();
+    }
+    if (screen === 'riding') {
+      noticeTime = Math.max(0, noticeTime - dt);
+      notice.hidden = noticeTime === 0;
+      refreshHud();
+    }
+  }
+  const driving = screen === 'riding' && !document.hidden;
+  const carryingPizza = checkpoint.phase === 'delivery' && ride.leg === 'delivery' && screen !== 'hubert';
+  audio.update(dt, driving, ride.speed, !pressed('brake') && (pressed('throttle') || ride.boosting));
+  const cameraTurn = driving ? Number(pressed('camera-right')) - Number(pressed('camera-left')) : 0;
+  world.render(ride, shot, dt, { revealed: screen === 'revealed', carryingPizza, driving, cameraTurn });
+  requestAnimationFrame(frame);
+}
+
+canvas.tabIndex = -1;
+canvas.addEventListener('pointermove', (event) => {
+  canvas.style.cursor = screen === 'gift' && world.isGiftAt(event.clientX, event.clientY) ? 'pointer' : '';
+});
+canvas.addEventListener('click', (event) => {
+  if (screen === 'gift' && world.isGiftAt(event.clientX, event.clientY)) openGift();
+});
+pauseButton.addEventListener('click', pause);
+function labelSound() {
+  const title = audio.muted ? 'Zapnúť zvuk hry' : 'Stíšiť zvuk hry';
+  soundButton.title = title;
+  soundButton.setAttribute('aria-label', title);
+  soundButton.setAttribute('aria-pressed', String(audio.muted));
+}
+labelSound();
+soundButton.addEventListener('click', () => {
+  audio.toggle();
+  labelSound();
+});
+window.addEventListener('keydown', (event) => {
+  if (event.code === 'Escape') {
+    if (screen === 'paused') rideFrom(ride.leg, false);
+    else pause();
+  }
+  if (screen === 'riding' && bindings[event.code]) {
+    event.preventDefault();
+    keys.add(event.code);
+  }
+});
+window.addEventListener('keyup', (event) => keys.delete(event.code));
+window.addEventListener('blur', () => {
+  clearInput();
+  pause();
+});
+document.addEventListener('visibilitychange', () => {
+  clearInput();
+  lastFrame = 0;
+  if (document.hidden) pause();
+});
+for (const control of touch.querySelectorAll<HTMLButtonElement>('button[data-drive]')) {
+  control.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    control.setPointerCapture(event.pointerId);
+    fingers.set(event.pointerId, control.dataset.drive!);
+  });
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    control.addEventListener(name, (event) => fingers.delete((event as PointerEvent).pointerId));
+  }
+}
+
+game.dataset.screen = 'panel';
+World.create(canvas)
+  .then((created) => {
+    world = created;
+    welcome();
+    requestAnimationFrame(frame);
+  })
+  .catch((error) => {
+    console.error(error);
+    content.replaceChildren();
+    const heading = document.createElement('h1');
+    heading.id = 'panel-title';
+    heading.textContent = 'Hru sa nepodarilo načítať';
+    const help = document.createElement('p');
+    help.textContent = 'Skús prehliadač so zapnutým WebGL a hardvérovou akceleráciou.';
+    content.append(heading, help);
+  });

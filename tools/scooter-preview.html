@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yamaha XMAX · 3D preview</title>
+<style>
+  :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172635; background: #e7edf1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100svh; display: grid; place-items: center; padding: 26px; }
+  main { width: min(100%, 1250px); border: 1px solid #fff; background: #f7f9fa; border-radius: 22px; box-shadow: 0 16px 70px #263b5015; overflow: hidden; }
+  header { padding: 25px 32px 22px; display: flex; justify-content: space-between; align-items: end; gap: 14px; }
+  h1 { font-size: clamp(32px, 5vw, 55px); line-height: .96; letter-spacing: -.075em; margin: 0; font-weight: 720; }
+  header p { margin: 0; color: #465e73; font-size: .73rem; font-weight: 720; letter-spacing: .14em; text-transform: uppercase; }
+  .stage { position: relative; height: clamp(365px, 66svh, 720px); overflow: hidden; isolation: isolate; background: radial-gradient(ellipse at 47% 47%, #f8fbfc, #e1e9ef 69%, #d7e2ea); }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  canvas:active { cursor: grabbing; }
+  canvas:focus-visible { outline: 2px solid #2958b7; outline-offset: -5px; }
+  #error { position: absolute; inset: 0; place-items: center; padding: 26px; text-align: center; color: #23384d; margin: 0; }
+  #error:not([hidden]) { display: grid; }
+  footer { padding: 15px 26px; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
+  nav { display: flex; gap: 4px; padding: 4px; background: #e9eef2; border-radius: 10px; }
+  button { font: inherit; font-size: .82rem; font-weight: 620; color: #3e5265; padding: 8px 13px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
+  button:hover { color: #164394; background: #edf4fe; }
+  button[aria-pressed="true"] { color: #17438e; background: #fff; box-shadow: 0 1px 5px #2137501c; }
+  button:focus-visible, a:focus-visible { outline: 2px solid #2958b7; outline-offset: 3px; }
+  .help { margin: 0; color: #51667a; font-size: .79rem; }
+  .download { color: #17438e; font-weight: 660; font-size: .82rem; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .touch { display: none; }
+  @media (pointer: coarse) { .desktop { display: none; } .touch { display: inline; } }
+  @media (max-width: 650px) {
+    body { padding: 12px; }
+    main { border-radius: 16px; }
+    header { padding: 20px 17px 18px; }
+    header p { font-size: .62rem; }
+    .stage { height: clamp(320px, 54svh, 580px); }
+    footer { padding: 12px 13px; gap: 9px; }
+    nav { order: -1; flex: 0 0 100%; }
+    nav button { flex: 1; padding-inline: 5px; white-space: nowrap; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Yamaha XMAX</h1><p>3D scooter preview</p></header>
+  <div class="stage">
+    <canvas tabindex="0" aria-label="Interactive scooter model" aria-describedby="controls"></canvas>
+    <p id="error" hidden>This preview needs WebGL 2. Open it in a browser with hardware acceleration, or use the GLB in a 3D viewer.</p>
+  </div>
+  <footer>
+    <nav aria-label="Camera views">
+      <button data-view="threeQuarter" aria-pressed="true">Three-quarter</button>
+      <button data-view="side" aria-pressed="false">Side</button>
+      <button data-view="front" aria-pressed="false">Front</button>
+      <button data-view="rear" aria-pressed="false">Rear</button>
+    </nav>
+    <p id="controls" class="help"><span class="desktop">Drag or use arrow keys to rotate · Scroll or + / − to zoom</span><span class="touch">Drag to rotate · Pinch to zoom</span></p>
+    <a class="download" download="yamaha-xmax.glb">Download GLB</a>
+  </footer>
+</main>
+<script id="model" type="application/octet-stream">__EMBEDDED_GLB__</script>
+<script type="module">
+const canvas = document.querySelector('canvas');
+const modelBytes = Uint8Array.from(atob(document.querySelector('#model').textContent.trim()), character => character.charCodeAt(0));
+document.querySelector('.download').href = URL.createObjectURL(new Blob([modelBytes], { type: 'model/gltf-binary' }));
+
+try {
+  createViewer(canvas, modelBytes);
+} catch (error) {
+  document.querySelector('#error').hidden = false;
+  console.error(error);
+}
+
+function createViewer(canvas, bytes) {
+  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: false });
+  if (!gl) throw new Error('WebGL 2 unavailable');
+
+  const vertexSource = `#version 300 es
+    precision highp float;
+    layout(location=0) in vec3 position;
+    layout(location=1) in vec3 normal;
+    uniform mat4 viewProjection;
+    uniform vec3 translate;
+    out vec3 world;
+    out vec3 surfaceNormal;
+    void main() {
+      world = position + translate;
+      surfaceNormal = normal;
+      gl_Position = viewProjection * vec4(world, 1.);
+    }`;
+
+  const fragmentSource = `#version 300 es
+    precision highp float;
+    in vec3 world;
+    in vec3 surfaceNormal;
+    uniform vec3 eye;
+    uniform vec4 color;
+    uniform vec3 emissive;
+    uniform float metal;
+    uniform float roughness;
+    uniform bool shadowPass;
+    out vec4 pixel;
+
+    float softShadow(vec2 point, vec2 center, vec2 scale) {
+      vec2 distanceFromCenter = (point - center) / scale;
+      return exp(-dot(distanceFromCenter, distanceFromCenter));
+    }
+
+    void main() {
+      if (shadowPass) {
+        float body = softShadow(world.xz, vec2(.02, -.04), vec2(.37, .98));
+        float front = softShadow(world.xz, vec2(0., .73), vec2(.13, .20));
+        float rear = softShadow(world.xz, vec2(0., -.79), vec2(.14, .21));
+        pixel = vec4(.19, .23, .29, body * .20 + (front + rear) * .28);
+        return;
+      }
+
+      vec3 n = normalize(surfaceNormal);
+      if (!gl_FrontFacing) n = -n;
+      vec3 v = normalize(eye - world);
+      vec3 reflected = reflect(-v, n);
+      vec3 key = normalize(vec3(2., 4., 3.));
+      vec3 fill = normalize(vec3(-3., 1.7, 1.));
+      vec3 rim = normalize(vec3(-1., 3., -4.));
+      vec3 ambient = mix(vec3(.32,.33,.36), vec3(.90,.95,1.), clamp(n.y * .5 + .55, 0., 1.));
+      vec3 diffuse = ambient + vec3(1.,.96,.91) * .67 * max(dot(n,key),0.)
+        + vec3(.67,.80,1.) * .34 * max(dot(n,fill),0.)
+        + vec3(.83,.91,1.) * .42 * max(dot(n,rim),0.);
+      float lobe = mix(88., 5., roughness);
+      float specular = pow(max(dot(reflected,key),0.), lobe) * .60
+        + pow(max(dot(reflected,fill),0.), lobe * .55) * .27
+        + pow(max(dot(reflected,rim),0.), lobe * .40) * .44;
+      float horizon = smoothstep(-.30, .65, reflected.y);
+      vec3 studio = mix(vec3(.16,.18,.21),vec3(.69,.76,.83),horizon);
+      float fresnel = pow(1. - max(dot(n,v),0.), 4.);
+      vec3 reflection = mix(vec3(.035 + fresnel * .16), color.rgb, metal);
+      vec3 linear = color.rgb * diffuse * (1. - metal * .47)
+        + reflection * (studio * mix(.60,1.05,metal) + specular) + emissive;
+      float alpha = color.a;
+      if (alpha < .99) {
+        linear = mix(linear * .64, vec3(.48,.64,.76) * (.54 + specular * .72), .22 + fresnel * .38);
+        alpha = min(.83, alpha + fresnel * .27 + specular * .12);
+      }
+      vec3 display = pow(clamp(linear,0.,1.), vec3(1./2.2));
+      pixel = vec4(display, alpha);
+    }`;
+
+  function compile(type, source) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+    return shader;
+  }
+  const program = gl.createProgram();
+  gl.attachShader(program, compile(gl.VERTEX_SHADER, vertexSource));
+  gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragmentSource));
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  const uniforms = Object.fromEntries(['viewProjection','translate','eye','color','emissive','metal','roughness','shadowPass'].map(name => [name, gl.getUniformLocation(program, name)]));
+
+  const plus = (a,b) => a.map((v,i) => v + b[i]);
+  const minus = (a,b) => a.map((v,i) => v - b[i]);
+  const dot = (a,b) => a.reduce((sum,v,i) => sum + v*b[i], 0);
+  const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  const normalize = vector => { const length = Math.hypot(...vector); return vector.map(v => v/length); };
+  function cameraMatrix(eye, target, aspect) {
+    const back = normalize(minus(eye,target));
+    const right = normalize(cross([0,1,0],back));
+    const up = cross(back,right);
+    const view = [right[0],up[0],back[0],0, right[1],up[1],back[1],0, right[2],up[2],back[2],0,
+      -dot(right,eye),-dot(up,eye),-dot(back,eye),1];
+    const f = 1 / Math.tan(36 * Math.PI / 360);
+    const near = .06, far = 22;
+    const c = (far + near) / (near - far), d = 2 * far * near / (near - far);
+    const output = new Float32Array(16);
+    for (let col = 0; col < 4; col++) {
+      const i = col * 4;
+      output[i] = view[i] * f / aspect;
+      output[i+1] = view[i+1] * f;
+      output[i+2] = view[i+2] * c + view[i+3] * d;
+      output[i+3] = -view[i+2];
+    }
+    return output;
+  }
+
+  const header = new DataView(bytes.buffer);
+  const jsonLength = header.getUint32(12, true);
+  const gltf = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength)));
+  const binaryOffset = 28 + jsonLength;
+  const uploaded = gltf.bufferViews.map(view => {
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(view.target, buffer);
+    const start = binaryOffset + view.byteOffset;
+    gl.bufferData(view.target, bytes.subarray(start, start + view.byteLength), gl.STATIC_DRAW);
+    return buffer;
+  });
+
+  function bindAttribute(index, accessor) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, uploaded[accessor.bufferView]);
+    gl.enableVertexAttribArray(index);
+    gl.vertexAttribPointer(index, 3, gl.FLOAT, false, 0, accessor.byteOffset ?? 0);
+  }
+  const opaque = [], transparent = [];
+  function visit(index, offset) {
+    const element = gltf.nodes[index];
+    const translate = plus(offset, element.translation ?? [0,0,0]);
+    if (element.mesh !== undefined) {
+      for (const primitive of gltf.meshes[element.mesh].primitives) {
+        const vao = gl.createVertexArray();
+        gl.bindVertexArray(vao);
+        bindAttribute(0, gltf.accessors[primitive.attributes.POSITION]);
+        bindAttribute(1, gltf.accessors[primitive.attributes.NORMAL]);
+        const indices = gltf.accessors[primitive.indices];
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, uploaded[indices.bufferView]);
+        const material = gltf.materials[primitive.material];
+        const positions = gltf.accessors[primitive.attributes.POSITION];
+        const center = plus(positions.min.map((value, i) => (value + positions.max[i]) / 2), translate);
+        (material.alphaMode === 'BLEND' ? transparent : opaque).push({ vao, indices, material, translate, center });
+      }
+    }
+    for (const child of element.children ?? []) visit(child, translate);
+  }
+  for (const root of gltf.scenes[gltf.scene].nodes) visit(root, [0,0,0]);
+
+  const ground = gl.createVertexArray();
+  gl.bindVertexArray(ground);
+  const groundBuffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, groundBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-3,-.004,4, 3,-.004,4, -3,-.004,-4, 3,-.004,-4]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  gl.enable(gl.DEPTH_TEST);
+  gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+  const views = { threeQuarter: [1.01, .22], side: [Math.PI / 2, .085], front: [0, .13], rear: [Math.PI, .14] };
+  let [azimuth, elevation] = views.threeQuarter;
+  let nextAzimuth = azimuth, nextElevation = elevation;
+  let zoom = 1, nextZoom = 1, frame;
+  const buttons = [...document.querySelectorAll('[data-view]')];
+  const markView = name => buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === name)));
+  const renderSoon = () => { if (!frame) frame = requestAnimationFrame(render); };
+  const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
+  function render() {
+    frame = undefined;
+    azimuth += (nextAzimuth - azimuth) * .23;
+    elevation += (nextElevation - elevation) * .23;
+    zoom += (nextZoom - zoom) * .23;
+    const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
+    const width = Math.max(1, Math.round(canvas.clientWidth * pixelRatio));
+    const height = Math.max(1, Math.round(canvas.clientHeight * pixelRatio));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const aspect = width / height;
+    const target = [0, .79, -.035];
+    const endOn = Math.abs(Math.cos(azimuth));
+    const distance = Math.max(3.12 + .52 * endOn, 3.72 / aspect) * zoom;
+    const eye = plus(target, [
+      Math.sin(azimuth) * Math.cos(elevation) * distance,
+      Math.sin(elevation) * distance,
+      Math.cos(azimuth) * Math.cos(elevation) * distance,
+    ]);
+    gl.viewport(0, 0, width, height);
+    gl.clearColor(0,0,0,0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniformMatrix4fv(uniforms.viewProjection, false, cameraMatrix(eye,target,aspect));
+    gl.uniform3fv(uniforms.eye, eye);
+    gl.uniform1i(uniforms.shadowPass, true);
+    gl.uniform3f(uniforms.translate, 0, 0, 0);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.bindVertexArray(ground);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.uniform1i(uniforms.shadowPass, false);
+    gl.disable(gl.BLEND);
+    for (const item of opaque) draw(item);
+    gl.enable(gl.BLEND);
+    gl.depthMask(false);
+    const distanceSquared = point => dot(minus(point,eye), minus(point,eye));
+    transparent.sort((a,b) => distanceSquared(b.center) - distanceSquared(a.center));
+    for (const item of transparent) draw(item);
+    gl.depthMask(true);
+    if (Math.abs(nextAzimuth - azimuth) + Math.abs(nextElevation - elevation) + Math.abs(nextZoom - zoom) > .0005) renderSoon();
+  }
+
+  function draw({ vao, indices, material, translate }) {
+    const { baseColorFactor, metallicFactor, roughnessFactor } = material.pbrMetallicRoughness;
+    if (material.doubleSided) gl.disable(gl.CULL_FACE);
+    else gl.enable(gl.CULL_FACE);
+    gl.uniform3fv(uniforms.translate, translate);
+    gl.uniform4fv(uniforms.color, baseColorFactor);
+    gl.uniform3fv(uniforms.emissive, material.emissiveFactor ?? [0,0,0]);
+    gl.uniform1f(uniforms.metal, metallicFactor);
+    gl.uniform1f(uniforms.roughness, roughnessFactor);
+    gl.bindVertexArray(vao);
+    gl.drawElements(gl.TRIANGLES, indices.count, indices.componentType === 5123 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, indices.byteOffset ?? 0);
+  }
+
+  const rotate = (x,y) => {
+    nextAzimuth -= x;
+    nextElevation = clamp(nextElevation + y, .015, 1.21);
+    markView(null);
+    renderSoon();
+  };
+  const magnify = factor => {
+    nextZoom = clamp(nextZoom * factor, .53, 1.8);
+    renderSoon();
+  };
+  buttons.forEach(button => button.addEventListener('click', () => {
+    const [a,e] = views[button.dataset.view];
+    nextAzimuth = a + Math.round((azimuth-a)/(2*Math.PI)) * 2*Math.PI;
+    nextElevation = e;
+    nextZoom = 1;
+    markView(button.dataset.view);
+    renderSoon();
+  }));
+
+  const pointers = new Map();
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    canvas.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, [event.clientX,event.clientY]);
+  });
+  canvas.addEventListener('pointermove', event => {
+    const old = pointers.get(event.pointerId);
+    if (!old) return;
+    const now = [event.clientX,event.clientY];
+    pointers.set(event.pointerId, now);
+    if (pointers.size === 1) rotate((now[0]-old[0])*.009, (now[1]-old[1])*.007);
+    if (pointers.size === 2) {
+      const other = [...pointers].find(([id]) => id !== event.pointerId)[1];
+      magnify(Math.max(8,Math.hypot(...minus(old,other))) / Math.max(8,Math.hypot(...minus(now,other))));
+    }
+  });
+  for (const name of ['pointerup','pointercancel','lostpointercapture']) {
+    canvas.addEventListener(name, event => pointers.delete(event.pointerId));
+  }
+  canvas.addEventListener('wheel', event => {
+    event.preventDefault();
+    const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1;
+    magnify(Math.exp(clamp(event.deltaY * scale * .0014, -.35, .35)));
+  }, { passive: false });
+  canvas.addEventListener('keydown', event => {
+    switch (event.key) {
+      case 'ArrowLeft': rotate(-.14,0); break;
+      case 'ArrowRight': rotate(.14,0); break;
+      case 'ArrowUp': rotate(0,.1); break;
+      case 'ArrowDown': rotate(0,-.1); break;
+      case '+': case '=': magnify(.88); break;
+      case '−': case '-': magnify(1.14); break;
+      default: return;
+    }
+    event.preventDefault();
+  });
+  new ResizeObserver(renderSoon).observe(canvas);
+  renderSoon();
+}
+</script>
+</body>
+</html>

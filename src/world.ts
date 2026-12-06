@@ -1,0 +1,986 @@
+import {
+  AdditiveBlending,
+  AmbientLight,
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  CanvasTexture,
+  Color,
+  ConeGeometry,
+  DirectionalLight,
+  DoubleSide,
+  FogExp2,
+  Group,
+  HemisphereLight,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  Object3D,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Quaternion,
+  Raycaster,
+  RepeatWrapping,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  SRGBColorSpace,
+  TorusGeometry,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+  PCFShadowMap,
+  MathUtils,
+  ACESFilmicToneMapping,
+} from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import scooterUrl from '../assets/yamaha-xmax.glb?url';
+import {
+  box,
+  drum,
+  exhaust,
+  helmet,
+  house,
+  oval,
+  person,
+  pizzaBox,
+  ridingDriver,
+  rod,
+  sidecar,
+  signMaterial,
+  tree,
+} from './art';
+import {
+  direction,
+  eggRoute,
+  type Leg,
+  legPlan,
+  pizzaCoins,
+  pizzaRoute,
+  RAMP_HALF_WIDTH,
+  RAMP_HEIGHT,
+  RAMP_LENGTH,
+  TREE_FALL_DISTANCE,
+  type Route,
+} from './route';
+import { type Ride, type Upgrade } from './ride';
+
+function rng(seed: number) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+function grain(color: number, strength: number, repeat: number) {
+  const size = 128,
+    canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const random = rng(8723 + color);
+  const image = ctx.createImageData(size, size);
+  const channels = [(color >> 16) & 255, (color >> 8) & 255, color & 255];
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4;
+      const value =
+        (random() - 0.5) * strength +
+        Math.sin((x / size) * Math.PI * 4) * Math.cos((y / size) * Math.PI * 2) * strength * 0.32;
+      channels.forEach((v, c) => (image.data[i + c] = v + value));
+      image.data[i + 3] = 255;
+    }
+  ctx.putImageData(image, 0, 0);
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.repeat.setScalar(repeat);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function bake(group: Group) {
+  const replacement = new Group();
+  const batches = new Map<string, { mesh: Mesh; matrices: Matrix4[] }>();
+  group.updateMatrixWorld(true);
+  group.traverse((object) => {
+    if (!(object instanceof Mesh) || Array.isArray(object.material)) return;
+    const center = object.matrixWorld.elements;
+    const column = Math.floor(center[12] / 68);
+    const row = Math.floor(center[14] / 74);
+    const key = `${object.geometry.id}/${object.material.id}/${column}/${row}`;
+    const batch = batches.get(key) ?? { mesh: object, matrices: [] as Matrix4[] };
+    batch.matrices.push(object.matrixWorld.clone());
+    batches.set(key, batch);
+  });
+  for (const { mesh, matrices } of batches.values()) {
+    const batch = new InstancedMesh(mesh.geometry, mesh.material, matrices.length);
+    batch.receiveShadow = true;
+    matrices.forEach((matrix, index) => batch.setMatrixAt(index, matrix));
+    batch.computeBoundingSphere();
+    replacement.add(batch);
+  }
+  return replacement;
+}
+
+function surfaceStrip(
+  route: Route,
+  group: Group,
+  start: number,
+  end: number,
+  material: MeshStandardMaterial,
+  width: (s: number) => number,
+  y: number,
+) {
+  const vertices: number[] = [],
+    indices: number[] = [],
+    uvs: number[] = [];
+  const sides = 8;
+  const rows = Math.max(2, Math.ceil((end - start) / 2));
+  for (let i = 0; i <= rows; i++) {
+    const s = MathUtils.lerp(start, end, i / rows);
+    const half = width(s);
+    for (let j = 0; j <= sides; j++) {
+      const t = j / sides;
+      const { position } = route.coord(s, (t * 2 - 1) * half, y);
+      vertices.push(...position.toArray());
+      uvs.push((t * 2 - 1) * half * 0.19, s * 0.19);
+      const a = i * (sides + 1) + j;
+      if (i < rows && j < sides) indices.push(a, a + sides + 1, a + 1, a + 1, a + sides + 1, a + sides + 2);
+    }
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute('position', new BufferAttribute(new Float32Array(vertices), 3));
+  geo.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const road = new Mesh(geo, material);
+  road.receiveShadow = true;
+  group.add(road);
+}
+
+function sky() {
+  const mat = new ShaderMaterial({
+    side: DoubleSide,
+    depthWrite: false,
+    vertexShader: `
+      varying vec3 world;
+      void main() {
+        world = (modelMatrix * vec4(position,1.0)).xyz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+      }`,
+    fragmentShader: `
+      varying vec3 world;
+      float hash(vec2 p) { return fract(sin(dot(p,vec2(12.9898,78.233))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i=floor(p), f=fract(p);
+        f=f*f*(3.0-2.0*f);
+        return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+      }
+      void main() {
+        vec3 d=normalize(world-cameraPosition);
+        vec3 sky=mix(vec3(.71,.80,.77),vec3(.27,.53,.73),smoothstep(-.04,.64,d.y));
+        vec3 sunDirection=normalize(vec3(-.69,.55,.44));
+        float sun=max(dot(d,sunDirection),0.);
+        sky=mix(sky,vec3(1.,.88,.59),pow(sun,9.)*.45+pow(sun,300.)*.45);
+        vec2 cell=d.xz/(max(d.y,.04)+.24)*4.;
+        float n=noise(cell)*.56+noise(cell*2.08)*.29+noise(cell*4.21)*.15;
+        float clouds=smoothstep(.57,.76,n)*smoothstep(.015,.26,d.y)*.87;
+        sky=mix(sky,vec3(.97,.94,.85),clouds);
+        gl_FragColor=vec4(sky,1.);
+      }`,
+  });
+  const mesh = new Mesh(new SphereGeometry(800, 32, 12), mat);
+  mesh.renderOrder = -10;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+const roadPaint = new MeshStandardMaterial({ color: 0xeee7c3, roughness: 0.9 });
+const water = new MeshStandardMaterial({ color: 0x3e7e80, roughness: 0.4, metalness: 0.22 });
+const beamColor = 0x9b6239;
+const rampColor = 0xb47c48;
+function moatAndRamp(staticGroup: Group, route: Route) {
+  for (const moat of route.moats) {
+    const span = new Group();
+    const placement = route.coord(moat.at, 0, -0.17);
+    span.position.copy(placement.position);
+    span.rotation.y = placement.yaw;
+    const half = route.halfWidth(moat.at);
+    box(span, water, 0, -0.055, 0, half * 2 + 37, 0.12, moat.gap);
+    for (let j = 0; j < 20; j++) {
+      const x = -16 + j * 1.65;
+      box(
+        span,
+        j % 3 ? 0x71a1a0 : 0x98b1a3,
+        x,
+        0.014,
+        Math.sin(j * 2.2) * moat.gap * 0.32,
+        0.46 + (j % 4) * 0.43,
+        0.006,
+        0.04,
+      );
+    }
+    for (const sign of [-1, 1]) {
+      box(span, 0x92745b, 0, -0.01, sign * (moat.gap / 2 + 0.065), half * 2 + 38, 0.28, 0.22);
+      for (const x of [-half - 1.6, -half - 0.3, half + 0.3, half + 1.6]) {
+        for (let j = 0; j < 4; j++)
+          rod(
+            span,
+            0x68845b,
+            [x, -0.1, sign * moat.gap * 0.47],
+            [x + (j - 2) * 0.13, 0.37 + (j % 2) * 0.26, sign * (moat.gap * 0.44 + j * 0.08)],
+            0.025,
+            true,
+          );
+      }
+    }
+    staticGroup.add(span);
+    for (const dir of [-1, 1]) {
+      for (let j = 0; j < 11; j++) {
+        const t = (j + 0.5) / 11;
+        const s = moat.at - dir * (moat.gap / 2 + RAMP_LENGTH * (1 - t));
+        const loc = route.coord(s, 0, t * RAMP_HEIGHT);
+        const plank = box(
+          staticGroup,
+          j % 2 ? rampColor : beamColor,
+          ...loc.position.toArray(),
+          RAMP_HALF_WIDTH * 2,
+          0.105,
+          RAMP_LENGTH / 11 + 0.012,
+        );
+        plank.rotation.order = 'YXZ';
+        plank.rotation.y = loc.yaw;
+        plank.rotation.x = -dir * Math.atan2(RAMP_HEIGHT, RAMP_LENGTH);
+        if (j >= 8) {
+          for (const side of [-1, 1]) {
+            const edge = route.coord(s, side * (RAMP_HALF_WIDTH - 0.21), t * RAMP_HEIGHT + 0.066);
+            const marking = box(
+              staticGroup,
+              0xf5c464,
+              ...edge.position.toArray(),
+              0.25,
+              0.04,
+              RAMP_LENGTH / 11 + 0.01,
+            );
+            marking.rotation.copy(plank.rotation);
+          }
+        }
+      }
+      const at = moat.at - dir * (moat.gap / 2 + 12);
+      for (const sign of [-1, 1]) {
+        const mark = new Group();
+        const loc = route.coord(at, sign * (half + 0.36), 0);
+        mark.position.copy(loc.position);
+        mark.rotation.y = loc.yaw;
+        box(mark, 0x524d43, 0, 0.68, 0, 0.08, 1.36, 0.08);
+        box(mark, 0x342c28, 0, 1.37, 0, 0.74, 0.58, 0.115);
+        box(
+          mark,
+          signMaterial('SKOK', { color: '#352513', background: '#efb647' }),
+          0,
+          1.37,
+          -dir * 0.065,
+          0.71,
+          0.5,
+          0.032,
+        );
+        staticGroup.add(mark);
+      }
+    }
+  }
+}
+
+function orient(group: Group, route: Route, at: number, lane: number, angle = 0) {
+  const loc = route.coord(at, lane);
+  group.position.copy(loc.position);
+  group.rotation.y = loc.yaw + angle;
+}
+
+type SceneScenery = { group: Group; actors: Group; focus: Map<string, Vector3> };
+function scenery(route: Route) {
+  const group = new Group(),
+    actors = new Group(),
+    source = new Group(),
+    focus = new Map<string, Vector3>();
+  const asphalt = new MeshStandardMaterial({ map: grain(0x929285, 27, 1), roughness: 0.98 });
+  const shoulder = new MeshStandardMaterial({ map: grain(0xa6a086, 33, 1), roughness: 1 });
+  const groundMaterial = new MeshStandardMaterial({ map: grain(0x798c52, 45, 105), roughness: 1 });
+  const groundGeometry = new PlaneGeometry(670, 840, 1, 420);
+  groundGeometry.rotateX(-Math.PI / 2).translate(13, -0.275, 331);
+  const positions = groundGeometry.getAttribute('position');
+  for (let i = 0; i < positions.count; i++) {
+    positions.setY(i, positions.getY(i) + route.terrainHeight(positions.getZ(i)));
+  }
+  groundGeometry.computeVertexNormals();
+  const ground = new Mesh(groundGeometry, groundMaterial);
+  ground.receiveShadow = true;
+  group.add(ground);
+  let edge = 0;
+  for (const moat of route.moats) {
+    const bank = moat.at - moat.gap / 2;
+    surfaceStrip(route, group, edge, bank, asphalt, (s) => route.halfWidth(s), 0.027);
+    surfaceStrip(route, group, edge, bank, shoulder, (s) => route.halfWidth(s) + 0.72, -0.035);
+    edge = moat.at + moat.gap / 2;
+  }
+  surfaceStrip(route, group, edge, route.length, asphalt, (s) => route.halfWidth(s), 0.027);
+  surfaceStrip(route, group, edge, route.length, shoulder, (s) => route.halfWidth(s) + 0.72, -0.035);
+  const random = rng(route === pizzaRoute ? 583 : 1277);
+  const dashGeometry = new BoxGeometry(0.125, 0.01, 2.4);
+  for (let s = 5; s < route.length - 3; s += 7.8) {
+    if (
+      route.moats.some((m) => Math.abs(s - m.at) < m.gap / 2 + RAMP_LENGTH + 1) ||
+      (route === eggRoute && s > 330)
+    )
+      continue;
+    const dash = new Mesh(dashGeometry, roadPaint);
+    const loc = route.coord(s, 0, 0.036);
+    dash.position.copy(loc.position);
+    dash.rotation.y = loc.yaw;
+    source.add(dash);
+  }
+
+  for (const landmark of route.landmarks) {
+    const { at, side, kind } = landmark;
+    if (kind === 'bridge') {
+      for (const dir of [-1, 1]) {
+        const g = new Group();
+        orient(g, route, at, dir * (route.halfWidth(at) + 0.21));
+        box(g, 0x91968b, 0, 0.03, 0, 0.33, 0.15, 9.1);
+        for (let i = 0; i < 6; i++) box(g, 0x356d9e, 0, 0.48, -4.3 + i * 1.7, 0.095, 0.99, 0.095);
+        for (let j = 0; j < 3; j++) box(g, 0x3f79a9, 0, 0.37 + 0.29 * j, 0, 0.086, 0.08, 8.85);
+        source.add(g);
+      }
+    } else if (kind === 'fence') {
+      const g = new Group();
+      for (let i = 0; i < 36; i++) {
+        const loc = route.coord(at - 13 + i * 0.79, side * (route.halfWidth(at) + 0.81), 0.84);
+        const post = box(g, i % 4 === 0 ? 0x595d46 : 0x827a62, ...loc.position.toArray(), 0.15, 1.67, 0.76);
+        post.rotation.y = loc.yaw;
+      }
+      source.add(g);
+    } else if (kind === 'fork') {
+      const g = new Group();
+      orient(g, route, at, side * 7.7, -0.85 * side);
+      box(g, 0x939587, 0, -0.019, 0, 4.0, 0.14, 21);
+      box(g, 0x5b5948, 2.1, 1.07, 1, 0.075, 2.15, 0.075);
+      box(g, 0xd18d37, 2.1, 1.58, 1, 0.122, 0.28, 0.111);
+      source.add(g);
+    } else if (kind === 'notice') {
+      const g = new Group();
+      orient(g, route, at, side * 5, Math.PI * 0.13);
+      for (const dir of [-1, 1]) box(g, 0x5e4d3e, dir * 0.8, 1.05, 0, 0.13, 2.1, 0.13);
+      box(g, 0x584536, 0, 1.63, 0, 1.68, 0.78, 0.14);
+      box(g, 0xf2e5bf, 0.09, 1.65, 0.085, 0.57, 0.45, 0.024);
+      box(g, 0x76604a, 0, 2.13, 0, 1.96, 0.14, 0.53);
+      source.add(g);
+    } else {
+      const g = house(kind);
+      const lane =
+        side * (kind === 'home' ? 11 : kind === 'hubert' ? 13 : kind === 'grandmother' ? 10.1 : 12.6);
+      orient(g, route, at, lane, (-side * Math.PI) / 2);
+      source.add(g);
+      if (kind === 'home' || kind === 'hubert' || kind === 'grandmother') {
+        const actor = person(kind === 'home' ? 'daughter' : kind === 'hubert' ? 'seller' : 'grandmother');
+        const standingLane = side * (route.halfWidth(at) + 0.94);
+        orient(
+          actor,
+          route,
+          at + (kind === 'home' ? 2 : 0),
+          standingLane,
+          (-side * Math.PI) / 2 + (kind === 'grandmother' || kind === 'hubert' ? -0.28 : 0.2),
+        );
+        actor.name = kind;
+        actor.userData.restYaw = actor.rotation.y;
+        actors.add(actor);
+        focus.set(kind, actor.position.clone().add(new Vector3(0, 1.02, 0)));
+        const paving = new Group();
+        orient(paving, route, at, side * (route.halfWidth(at) + 2.25), (-side * Math.PI) / 2);
+        box(paving, 0xb6ab8e, 0, -0.015, 0, kind === 'hubert' ? 16 : 6.4, 0.15, 3.8);
+        source.add(paving);
+      }
+    }
+  }
+  if (route === pizzaRoute) {
+    for (const entry of [
+      { at: 49, text: 'Dolné Otrokovce', strike: true },
+      { at: 520, text: 'Horné Otrokovce', strike: false },
+    ]) {
+      const marker = new Group();
+      orient(marker, route, entry.at, -route.halfWidth(entry.at) - 1.2);
+      for (const sign of [-1, 1]) box(marker, 0x70716a, sign * 0.91, 1.28, 0, 0.074, 2.56, 0.074);
+      box(marker, 0x555854, 0, 2.28, 0, 3.32, 1.05, 0.1);
+      box(
+        marker,
+        signMaterial(entry.text, { border: true, strike: entry.strike }),
+        0,
+        2.28,
+        -0.056,
+        3.26,
+        1.0,
+        0.035,
+      );
+      source.add(marker);
+    }
+  }
+
+  if (route === eggRoute) {
+    for (const at of [153, 306]) {
+      const driveway = new Group();
+      orient(driveway, route, at, 7.7, 0.16);
+      box(driveway, 0x939587, 0, -0.031, 0, 9, 0.12, 3.8);
+      source.add(driveway);
+    }
+    for (let j = 0; j < 20; j++) {
+      const at = 488 + j * 2.7;
+      const loc = route.coord(at, -route.halfWidth(at) - 1.23);
+      oval(source, j % 3 === 0 ? 0xc1aa39 : 0x9ca145, loc.position.x, 0.63, loc.position.z, 1.02, 0.92, 1.61);
+      oval(source, 0x668045, loc.position.x - 0.49, 0.56, loc.position.z - 0.53, 0.94, 0.9, 1.52);
+    }
+    const roadside = new Group();
+    orient(roadside, route, 624, -route.halfWidth(624) - 2.5);
+    rod(roadside, 0x75624c, [0, 0, 0], [0.15, 7.6, 0.38], 0.45, true);
+    for (const dir of [-1, 1]) {
+      rod(roadside, 0x75624c, [0, 2.5, 0], [dir * 1.05, 5.25, 0.25], 0.21, true);
+      rod(roadside, 0x776551, [dir * 1.05, 5.25, 0.25], [dir * 2.6, 7.55, -0.25], 0.12, true);
+      rod(roadside, 0x776551, [dir * 1.05, 5.25, 0.25], [dir * 0.78, 7.9, 1.27], 0.11, true);
+      rod(roadside, 0x786952, [dir * 0.78, 7.0, 0.95], [dir * 1.4, 8.35, 1.8], 0.068, true);
+    }
+    source.add(roadside);
+  }
+
+  for (let at = 63; at < route.length - 13; at += 33) {
+    if (
+      route.landmarks.some((p) => Math.abs(p.at - at) < 14) ||
+      route.moats.some((p) => Math.abs(p.at - at) < 15)
+    )
+      continue;
+    const side = at % 2 > 0 ? 1 : -1;
+    const loc = route.coord(at, side * (route.halfWidth(at) + 2.48));
+    const pole = box(source, 0x797367, loc.position.x, loc.position.y + 2.9, loc.position.z, 0.157, 6, 0.156);
+    pole.rotation.z = (random() - 0.5) * 0.045;
+    box(source, 0x635c50, loc.position.x, loc.position.y + 5.75, loc.position.z, 1.38, 0.092, 0.1);
+    for (const x of [-0.5, 0.5])
+      drum(source, 0x666d60, loc.position.x + x, loc.position.y + 5.87, loc.position.z, 0.065, 0.16);
+  }
+
+  const trees = Array.from({ length: 10 }, (_, i) =>
+    tree(4.0 + i * 0.38, 1.32 + (i % 3) * 0.29, i, i % 4 === 0),
+  );
+  for (let s = 7; s < route.length - 5; s += 5.8) {
+    for (const sign of [-1, 1]) {
+      const clear =
+        route.landmarks.some((p) => Math.abs(p.at - s) < (p.kind === 'fence' ? 8 : 17)) ||
+        route.moats.some((p) => Math.abs(p.at - s) < 12);
+      if (!clear && random() > 0.3) {
+        const sample = trees[Math.floor(random() * trees.length)].clone();
+        const lane = sign * (route.halfWidth(s) + 3.6 + random() * 11);
+        orient(sample, route, s, lane, random() * 6.28);
+        sample.scale.setScalar(0.66 + random() * 0.72);
+        source.add(sample);
+      }
+      if (random() > 0.13) {
+        const sample = trees[Math.floor(random() * trees.length)].clone();
+        orient(sample, route, s, sign * (22 + random() * 46), random() * 6.28);
+        source.add(sample);
+      }
+      for (let j = 0; j < 3; j++) {
+        const field = route.coord(s + random() * 5, sign * (route.halfWidth(s) + 0.9 + random() * 2), -0.02);
+        const green = [0x8c9a59, 0x6a8147, 0xb6a76c, 0x738a4b][Math.floor(random() * 4)];
+        const leaf = box(
+          source,
+          green,
+          field.position.x,
+          field.position.y + 0.04,
+          field.position.z,
+          0.065 + random() * 0.08,
+          0.14 + random() * 0.18,
+          0.075,
+        );
+        leaf.rotation.z = (random() - 0.5) * 0.8;
+      }
+    }
+  }
+
+  for (let s = 0; s < route.length; s += 13) {
+    const onVillage = route === eggRoute ? s < 215 || s > 470 : s < 77 || s > 507;
+    if (!onVillage || route.landmarks.some((p) => Math.abs(p.at - s) < 20)) continue;
+    if (random() > 0.28) {
+      const sign = random() > 0.47 ? 1 : -1;
+      const g = house('village');
+      orient(g, route, s, sign * (10.3 + random() * 5), -sign * Math.PI * 0.48);
+      g.scale.setScalar(0.79 + random() * 0.2);
+      source.add(g);
+    }
+  }
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i < 20; i++) {
+      const x = sign * (sign < 0 ? 120 : 174) + sign * random() * 100;
+      oval(
+        source,
+        [0x788365, 0x748468, 0x818b6d, 0x829077][i % 4],
+        x,
+        -9,
+        -30 + i * 39,
+        30 + random() * 40,
+        14 + random() * 21,
+        42 + random() * 75,
+      );
+    }
+  }
+  moatAndRamp(source, route);
+  group.add(bake(source), actors);
+  return { group, actors, focus } satisfies SceneScenery;
+}
+
+function eventScenery(leg: Leg) {
+  const stage = new Group();
+  const route = legPlan[leg].route;
+  const holes: Group[] = [];
+  const trees: { log: Group; at: number; side: number }[] = [];
+  for (const hazard of legPlan[leg].hazards) {
+    if (hazard.kind === 'tree') {
+      const base = new Group(),
+        log = tree(5.25, 0.98, 2);
+      const sign = Math.sign(hazard.lane);
+      const baseLane = sign * (Math.abs(hazard.lane) + hazard.width + 0.54);
+      orient(base, route, hazard.at, baseLane);
+      log.rotation.z = 0.023 * sign;
+      base.add(log);
+      stage.add(base);
+      trees.push({ log, at: hazard.at, side: sign });
+    } else {
+      const hole = new Group();
+      orient(hole, route, hazard.at, hazard.lane);
+      const x = hazard.width;
+      oval(hole, 0x56514a, 0, 0.041, 0, x * 1.16, 0.016, 1.04);
+      oval(hole, 0x282e2a, 0, 0.057, 0, x, 0.011, 0.89);
+      oval(hole, 0x363a36, x * 0.09, 0.065, -0.14, x * 0.72, 0.008, 0.52);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const mark = box(
+          hole,
+          0x534e46,
+          Math.cos(a) * x * 0.97,
+          0.06,
+          Math.sin(a) * 0.95,
+          0.11 + (i % 3) * 0.08,
+          0.015,
+          0.11,
+        );
+        mark.rotation.y = -a;
+      }
+      holes.push(hole);
+      stage.add(hole);
+    }
+  }
+  const coins = new Map<string, Group>();
+  if (leg === 'outbound') {
+    const gold = new MeshStandardMaterial({
+      color: 0xffbc41,
+      emissive: 0x6b3511,
+      emissiveIntensity: 0.42,
+      metalness: 0.38,
+      roughness: 0.37,
+    });
+    const edgeGold = new MeshStandardMaterial({
+      color: 0xffe094,
+      emissive: 0x9b5817,
+      emissiveIntensity: 0.44,
+      metalness: 0.28,
+      roughness: 0.3,
+    });
+    for (const coin of pizzaCoins) {
+      const g = new Group();
+      const mesh = drum(g, gold, 0, 0, 0, 0.27, 0.078);
+      mesh.rotation.x = Math.PI / 2;
+      for (const d of [-1, 1]) {
+        const rim = new Mesh(new TorusGeometry(0.221, 0.022, 8, 24), edgeGold);
+        rim.position.z = d * 0.047;
+        g.add(rim);
+        box(g, edgeGold, 0, 0, d * 0.047, 0.073, 0.253, 0.023);
+      }
+      orient(g, route, coin.at, coin.lane);
+      g.position.y = 0.54;
+      stage.add(g);
+      coins.set(coin.id, g);
+    }
+  }
+  return { stage, trees, coins, holes };
+}
+
+export type Shot = 'ride' | 'home' | 'hubert' | 'grandmother' | 'upgrade' | 'gift';
+export class World {
+  readonly renderer: WebGLRenderer;
+  readonly scene = new Scene();
+  readonly camera = new PerspectiveCamera(65, 1, 0.045, 790);
+  private readonly sky = sky();
+  private readonly sunlight = new DirectionalLight(0xffe5b3, 2.5);
+  private readonly ambient = new HemisphereLight(0xc0d9e8, 0xa19976, 2.05);
+  private readonly rig = new Group();
+  private readonly body = new Group();
+  private readonly rider = ridingDriver();
+  private readonly headgear = helmet();
+  private readonly cargo = pizzaBox();
+  private readonly exhaustFlame = new Group();
+  private readonly prize = new Group();
+  private readonly wrappedGift = new Group();
+  private readonly ray = new Raycaster();
+  private projectionShot: Shot | null = null;
+  private readonly scooter: Object3D;
+  private readonly wheels: Object3D[];
+  private readonly steering: Object3D;
+  private readonly handlebar: Object3D;
+  private readonly passenger;
+  private readonly realms: Record<'pizza' | 'eggs', SceneScenery>;
+  private reactions = eventScenery('outbound');
+  private activeLeg: Leg = 'outbound';
+  private active: SceneScenery;
+  private readonly look = new Vector3();
+  private heading = new Quaternion();
+  private ready = false;
+  private clock = 0;
+  private lastShot: Shot | null = null;
+  private orbitAngle = 0;
+  private prizeYaw = 0;
+
+  static async create(canvas: HTMLCanvasElement) {
+    const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    const model = await new GLTFLoader().loadAsync(scooterUrl);
+    return new World(renderer, model.scene);
+  }
+
+  private constructor(renderer: WebGLRenderer, scooter: Object3D) {
+    this.renderer = renderer;
+    this.scooter = scooter;
+    const nodes = new Map<string, Object3D>();
+    scooter.traverse((node) => nodes.set(node.userData.name ?? node.name, node));
+    const named = (name: string) => {
+      const node = nodes.get(name);
+      if (!node) throw new Error(`Scooter asset is missing "${name}"`);
+      return node;
+    };
+    this.steering = named('Steering');
+    this.handlebar = named('Handlebar');
+    this.wheels = ['Front wheel', 'Rear wheel'].map(named);
+    this.passenger = sidecar(named('Sidecar front mount').position, named('Sidecar rear mount').position);
+    this.realmSetup();
+    this.realms = { pizza: scenery(pizzaRoute), eggs: scenery(eggRoute) };
+    this.active = this.realms.pizza;
+    this.scene.add(this.active.group, this.reactions.stage);
+    new ResizeObserver(() => this.resize()).observe(this.renderer.domElement);
+    this.resize();
+  }
+
+  private realmSetup() {
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.1;
+    this.scene.background = new Color(0xbdd2d3);
+    this.scene.fog = new FogExp2(0xbdd2d3, 0.0036);
+    this.scene.add(
+      this.sky,
+      this.ambient,
+      new AmbientLight(0xfff0d7, 0.24),
+      this.sunlight,
+      this.sunlight.target,
+    );
+    this.sunlight.castShadow = true;
+    this.sunlight.shadow.mapSize.set(1024, 1024);
+    Object.assign(this.sunlight.shadow.camera, {
+      left: -14,
+      right: 14,
+      top: 14,
+      bottom: -14,
+      near: 0.5,
+      far: 78,
+    });
+    this.sunlight.shadow.normalBias = 0.035;
+    this.sunlight.shadow.bias = -0.00015;
+    this.scene.add(this.rig);
+    this.rig.add(this.body);
+    this.body.add(this.scooter, this.rider.group, this.headgear, this.passenger.group);
+    this.body.traverse((node) => {
+      if (node instanceof Mesh) {
+        const mat = node.material;
+        node.castShadow = !(mat instanceof MeshStandardMaterial && mat.transparent);
+        node.receiveShadow = true;
+      }
+    });
+    this.cargo.position.set(0, 0.828, -0.687);
+    this.cargo.rotation.x = 0.11;
+    box(this.cargo, 0x595343, -0.13, 0.076, 0, 0.023, 0.007, 0.365);
+    box(this.cargo, 0x595343, 0.13, 0.076, 0, 0.023, 0.007, 0.365);
+    this.cargo.traverse((node) => {
+      if (node instanceof Mesh) node.castShadow = true;
+    });
+    this.body.add(this.cargo, this.exhaustFlame);
+    this.exhaustFlame.position.set(-0.155, 0.342, -1.019);
+    for (const [radius, length, tint, opacity] of [
+      [0.048, 0.44, 0xff4412, 0.55],
+      [0.031, 0.34, 0xff9419, 0.82],
+      [0.016, 0.19, 0xbbefff, 0.9],
+    ]) {
+      const flame = new Mesh(
+        new ConeGeometry(radius, length, 12),
+        new MeshBasicMaterial({
+          color: tint,
+          opacity,
+          transparent: true,
+          depthWrite: false,
+          blending: AdditiveBlending,
+          toneMapped: false,
+        }),
+      );
+      flame.rotation.x = -Math.PI / 2;
+      flame.position.z = -length / 2;
+      this.exhaustFlame.add(flame);
+    }
+
+    const model = exhaust();
+    model.rotation.y = 0.72;
+    model.rotation.z = 0.16;
+    model.position.y = 0.3;
+    this.prize.add(model);
+    drum(this.prize, 0x2d443a, 0, 0, 0, 0.89, 0.34);
+    drum(this.prize, 0xa27b49, 0, 0.17, 0, 0.84, 0.042);
+    const wrapping = 0xb43e42,
+      ribbon = 0xf5c969;
+    box(this.wrappedGift, 0x2d443a, 0, 0.1, 0, 0.84, 0.2, 0.84);
+    box(this.wrappedGift, wrapping, 0, 0.45, 0, 0.58, 0.48, 0.54);
+    box(this.wrappedGift, 0xc84846, 0, 0.676, 0, 0.61, 0.09, 0.57);
+    box(this.wrappedGift, ribbon, 0, 0.727, 0, 0.63, 0.018, 0.116);
+    box(this.wrappedGift, ribbon, 0, 0.729, 0, 0.12, 0.02, 0.59);
+    box(this.wrappedGift, ribbon, 0, 0.46, 0.277, 0.12, 0.46, 0.015);
+    box(this.wrappedGift, ribbon, 0.296, 0.46, 0, 0.014, 0.46, 0.12);
+    for (const dir of [-1, 1]) {
+      const bow = oval(this.wrappedGift, ribbon, dir * 0.088, 0.774, 0, 0.103, 0.045, 0.04);
+      bow.rotation.z = dir * 0.44;
+    }
+    this.scene.add(this.prize, this.wrappedGift);
+    this.prize.visible = false;
+    this.wrappedGift.visible = false;
+  }
+
+  private resize() {
+    const canvas = this.renderer.domElement;
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    if (!w || !h) return;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.fov = w / h < 0.85 ? 73 : 63;
+    this.camera.updateProjectionMatrix();
+    this.projectionShot = null;
+  }
+
+  setLeg(leg: Leg, upgrade: Upgrade | null) {
+    const prepared = leg === 'eggs' ? this.realms.eggs : this.realms.pizza;
+    if (this.active !== prepared) {
+      this.active.group.removeFromParent();
+      this.active = prepared;
+      this.scene.add(prepared.group);
+    }
+    if (this.activeLeg !== leg) {
+      this.reactions.stage.removeFromParent();
+      this.reactions = eventScenery(leg);
+      this.scene.add(this.reactions.stage);
+      this.activeLeg = leg;
+    }
+    this.setUpgrade(upgrade);
+    this.orbitAngle = 0;
+    this.ready = false;
+  }
+
+  setUpgrade(upgrade: Upgrade | null) {
+    this.headgear.visible = upgrade === 'helmet';
+    this.rider.face.visible = upgrade !== 'helmet';
+    this.passenger.group.visible = upgrade === 'sidecar';
+  }
+
+  isGiftAt(x: number, y: number) {
+    if (!this.wrappedGift.visible) return false;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.ray.setFromCamera(
+      new Vector2((2 * (x - rect.left)) / rect.width - 1, 1 - (2 * (y - rect.top)) / rect.height),
+      this.camera,
+    );
+    return this.ray.intersectObject(this.wrappedGift, true).length > 0;
+  }
+
+  render(
+    ride: Ride,
+    shot: Shot,
+    dt: number,
+    {
+      revealed,
+      carryingPizza,
+      driving,
+      cameraTurn,
+    }: {
+      revealed: boolean;
+      carryingPizza: boolean;
+      driving: boolean;
+      cameraTurn: number;
+    },
+  ) {
+    this.clock += Math.min(0.1, dt);
+    this.cargo.visible = carryingPizza;
+    const sellerCargo = this.active.actors.getObjectByName('Krabica s pizzou');
+    if (sellerCargo) sellerCargo.visible = !carryingPizza;
+    this.exhaustFlame.visible = driving && ride.boosting;
+    if (this.exhaustFlame.visible) {
+      this.exhaustFlame.scale.set(
+        0.91 + Math.sin(this.clock * 54) * 0.17,
+        0.94 + Math.sin(this.clock * 46) * 0.14,
+        0.9 + Math.sin(this.clock * 42) * 0.26,
+      );
+    }
+    const momentum = (ride.speed * dt) / 0.28;
+    for (const wheel of this.wheels) wheel.rotation.x += momentum;
+    this.passenger.wheel.rotation.x += momentum;
+    this.steering.rotation.y = -ride.steer * 0.19;
+    this.handlebar.rotation.y = 0;
+    const road = ride.data.route,
+      sign = direction(ride.leg);
+    const routePoint = road.coord(ride.at, ride.lane, ride.height + 0.041);
+    const riderYaw = routePoint.yaw + (sign < 0 ? Math.PI : 0);
+    this.rig.position.copy(routePoint.position);
+    const aimYaw = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), riderYaw - ride.steer * 0.105);
+    if (!this.ready) this.heading.copy(aimYaw);
+    this.heading.slerp(aimYaw, 1 - Math.exp(-7 * dt));
+    this.rig.quaternion.copy(this.heading);
+    this.body.rotation.z = MathUtils.damp(
+      this.body.rotation.z,
+      ride.steer * (this.passenger.group.visible ? 0.08 : 0.22),
+      8,
+      dt,
+    );
+    this.body.rotation.x = MathUtils.damp(this.body.rotation.x, -ride.slope, 10, dt);
+    this.body.position.y = ride.recovery * Math.sin(this.clock * 45) * 0.045;
+    for (const [id, coin] of this.reactions.coins) {
+      coin.visible = !ride.collected.has(id);
+      coin.rotation.y = this.clock * 2.5;
+      coin.position.y = 0.63 + Math.sin(this.clock * 4 + coin.position.z * 0.14) * 0.085;
+    }
+    for (const fall of this.reactions.trees) {
+      const distance = (fall.at - ride.at) * sign;
+      const bend = MathUtils.smoothstep(TREE_FALL_DISTANCE - distance, 0, 31);
+      fall.log.rotation.z = fall.side * (bend * 1.45 + Math.sin(this.clock * 5) * 0.025 * bend);
+    }
+
+    const forward = routePoint.tangent.clone().multiplyScalar(sign);
+    const right = routePoint.side.clone().multiplyScalar(sign);
+    const camera = routePoint.position.clone();
+    const look = routePoint.position.clone();
+    let focusOnScooter = 0;
+    const mobile = this.camera.aspect < 0.87;
+    const roadHeight = routePoint.position.y - ride.height - 0.041;
+    const rewardPlace = routePoint.position
+      .clone()
+      .addScaledVector(right, 1.65)
+      .addScaledVector(forward, 0.48);
+    if (shot === 'ride') {
+      this.orbitAngle = cameraTurn
+        ? MathUtils.euclideanModulo(this.orbitAngle + cameraTurn * 1.85 * dt + Math.PI, 2 * Math.PI) - Math.PI
+        : MathUtils.damp(this.orbitAngle, 0, 4.7, dt);
+      const cosine = Math.cos(this.orbitAngle);
+      const sine = Math.sin(this.orbitAngle);
+      const followDistance = 4.65 + ride.speed * 0.045;
+      const followOffset = carryingPizza ? 0.88 : 0.46;
+      camera
+        .addScaledVector(forward, -followDistance * cosine + followOffset * sine)
+        .addScaledVector(right, followDistance * -sine + followOffset * cosine);
+      camera.y = (carryingPizza ? 2.86 : 2.55) + ride.height * 0.43;
+
+      focusOnScooter = MathUtils.smoothstep(Math.abs(this.orbitAngle), 0.04, 0.72);
+      const lookAhead = (9 + ride.speed * 0.15) * (1 - focusOnScooter);
+      look.addScaledVector(forward, lookAhead);
+      look.y = 1.03 + ride.height * focusOnScooter + road.elevation(ride.at + sign * lookAhead) - roadHeight;
+    } else if (shot === 'upgrade') {
+      camera.addScaledVector(forward, mobile ? 2.45 : 2.35).addScaledVector(right, mobile ? 3.65 : 3.5);
+      camera.y = mobile ? 2.25 : 2.27;
+      look.addScaledVector(right, this.passenger.group.visible ? 0.44 : 0.12);
+      look.y = 0.9;
+    } else if (shot === 'gift') {
+      camera
+        .copy(rewardPlace)
+        .addScaledVector(forward, mobile ? 1.55 : 1.75)
+        .addScaledVector(right, mobile ? 2.55 : 2.86);
+      camera.y = mobile ? 1.66 : 1.83;
+      look.copy(rewardPlace);
+      look.y = 0.49;
+    } else if (shot === 'grandmother') {
+      camera.addScaledVector(forward, mobile ? 4.25 : 3.82).addScaledVector(right, mobile ? 0.33 : 0.95);
+      camera.y = mobile ? 2.22 : 2.47;
+      const actor = this.active.focus.get(shot);
+      if (actor) look.lerp(actor, mobile ? 0.57 : 0.48);
+      look.y = 1.21;
+    } else {
+      const actor = this.active.focus.get(shot);
+      const actorSide = shot === 'hubert' ? -sign : sign;
+      camera
+        .addScaledVector(forward, shot === 'home' ? -5.7 : -4.65)
+        .addScaledVector(right, actorSide * (mobile ? 1.8 : 3.25));
+      camera.y = mobile ? 2.55 : 2.95;
+      if (actor) look.lerp(actor, mobile ? 0.39 : 0.57);
+      look.addScaledVector(forward, mobile ? 2.8 : 3.8);
+      look.y = mobile ? 1.09 : 1.55;
+    }
+    camera.y += roadHeight;
+    look.y += roadHeight;
+    const change = this.lastShot !== shot;
+    const weight = !this.ready || change ? 1 : 1 - Math.exp(-dt * (shot === 'ride' ? 7 : 4));
+    if (this.projectionShot !== shot) {
+      this.camera.clearViewOffset();
+      const width = this.renderer.domElement.clientWidth,
+        height = this.renderer.domElement.clientHeight;
+      if (shot === 'gift' || shot === 'upgrade') {
+        this.camera.setViewOffset(
+          width,
+          height,
+          mobile ? 0 : -width * 0.17,
+          mobile ? height * 0.08 : 0,
+          width,
+          height,
+        );
+      }
+      this.projectionShot = shot;
+    }
+    this.camera.position.lerp(camera, weight);
+    this.look.lerp(look, MathUtils.lerp(weight, 1, focusOnScooter));
+    this.camera.lookAt(this.look);
+    const grandmother = this.active.actors.getObjectByName('grandmother');
+    if (grandmother) {
+      const turnsToCamera = shot === 'grandmother' || shot === 'gift';
+      const target = turnsToCamera
+        ? Math.atan2(
+            this.camera.position.x - grandmother.position.x,
+            this.camera.position.z - grandmother.position.z,
+          )
+        : (grandmother.userData.restYaw as number);
+      const delta = target - grandmother.rotation.y;
+      grandmother.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 8));
+    }
+    this.sky.position.copy(this.camera.position);
+    this.lastShot = shot;
+    this.ready = true;
+    this.wrappedGift.visible = shot === 'grandmother';
+    if (this.wrappedGift.visible) {
+      this.wrappedGift.position.copy(rewardPlace);
+      this.wrappedGift.rotation.y = riderYaw - 0.35;
+    }
+    this.prize.visible = shot === 'gift' && revealed;
+    if (this.prize.visible) {
+      this.prize.position.copy(rewardPlace);
+      this.prizeYaw += dt * 0.32;
+      this.prize.rotation.y = riderYaw + this.prizeYaw - 0.85;
+    }
+    this.sunlight.target.position.copy(this.rig.position);
+    this.sunlight.position.copy(this.rig.position).add(new Vector3(-15, 23, 11));
+    this.renderer.render(this.scene, this.camera);
+  }
+}

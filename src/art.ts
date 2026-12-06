@@ -1,0 +1,702 @@
+import {
+  BoxGeometry,
+  CanvasTexture,
+  CylinderGeometry,
+  DoubleSide,
+  ExtrudeGeometry,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  Shape,
+  SphereGeometry,
+  SRGBColorSpace,
+  TorusGeometry,
+  Vector3,
+} from 'three';
+
+const boxGeometry = new BoxGeometry();
+const sphereGeometry = new SphereGeometry(1, 21, 14);
+const cylinderGeometry = new CylinderGeometry(1, 1, 1, 18);
+const taperGeometry = new CylinderGeometry(0.66, 1, 1, 14);
+const torusGeometry = new TorusGeometry(1, 0.1, 8, 24);
+const materials = new Map<number, MeshStandardMaterial>();
+export function paint(color: number) {
+  let existing = materials.get(color);
+  if (!existing) {
+    existing = new MeshStandardMaterial({ color, roughness: 0.87 });
+    materials.set(color, existing);
+  }
+  return existing;
+}
+type Surface = number | MeshStandardMaterial;
+function surface(color: Surface) {
+  return typeof color === 'number' ? paint(color) : color;
+}
+function part(
+  parent: Group,
+  geometry: BoxGeometry | SphereGeometry | CylinderGeometry | TorusGeometry,
+  color: Surface,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+) {
+  const mesh = new Mesh(geometry, surface(color));
+  mesh.position.set(x, y, z);
+  mesh.scale.set(w, h, d);
+  parent.add(mesh);
+  return mesh;
+}
+export function box(
+  parent: Group,
+  color: Surface,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+) {
+  return part(parent, boxGeometry, color, x, y, z, w, h, d);
+}
+export function oval(
+  parent: Group,
+  color: Surface,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+) {
+  return part(parent, sphereGeometry, color, x, y, z, w, h, d);
+}
+export function drum(
+  parent: Group,
+  color: Surface,
+  x: number,
+  y: number,
+  z: number,
+  radius: number,
+  length: number,
+  taper = false,
+) {
+  return part(parent, taper ? taperGeometry : cylinderGeometry, color, x, y, z, radius, length, radius);
+}
+type XYZ = [number, number, number];
+export function rod(parent: Group, color: Surface, a: XYZ, b: XYZ, radius: number, taper = false) {
+  const start = new Vector3(...a),
+    end = new Vector3(...b);
+  const delta = end.clone().sub(start);
+  const center = start.lerp(end, 0.5);
+  const mesh = drum(parent, color, center.x, center.y, center.z, radius, delta.length(), taper);
+  mesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), delta.normalize());
+  return mesh;
+}
+function ring(parent: Group, color: Surface, x: number, y: number, z: number, width: number, height: number) {
+  return part(parent, torusGeometry, color, x, y, z, width, height, Math.min(width, height));
+}
+function canvasMaterial(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  draw(canvas.getContext('2d')!);
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  map.anisotropy = 4;
+  return new MeshStandardMaterial({ map, roughness: 0.74 });
+}
+export function signMaterial(
+  title: string,
+  options: { color?: string; background?: string; strike?: boolean; border?: boolean } = {},
+) {
+  return canvasMaterial(768, 192, (ctx) => {
+    ctx.fillStyle = options.background ?? '#fbf9ed';
+    ctx.fillRect(0, 0, 768, 192);
+    if (options.border) {
+      ctx.strokeStyle = '#191b17';
+      ctx.lineWidth = 9;
+      ctx.strokeRect(10, 10, 748, 172);
+    }
+    ctx.fillStyle = options.color ?? '#182220';
+    ctx.font = 'bold 76px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(title, 384, 100, 697);
+    if (options.strike) {
+      ctx.strokeStyle = '#c63133';
+      ctx.lineWidth = 15;
+      ctx.beginPath();
+      ctx.moveTo(150, 181);
+      ctx.lineTo(620, 10);
+      ctx.stroke();
+    }
+  });
+}
+
+let camouflage: MeshStandardMaterial;
+function camo() {
+  camouflage ??= canvasMaterial(192, 192, (ctx) => {
+    ctx.fillStyle = '#777a56';
+    ctx.fillRect(0, 0, 192, 192);
+    const colors = ['#414a37', '#948164', '#605946', '#a0a083', '#383d35'];
+    for (let i = 0; i < 38; i++) {
+      const x = (i * 83) % 192,
+        y = (i * 29) % 192;
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.beginPath();
+      ctx.ellipse(x, y, 13 + (i % 6) * 3, 5 + (i % 5) * 2, (i % 7) * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+  return camouflage;
+}
+
+const skin = 0xd7a588,
+  lip = 0x9b6555,
+  black = 0x24282c;
+function head(parent: Group, face: 'driver' | 'daughter' | 'seller', center: XYZ, size = 1) {
+  const [x, y, z] = center;
+  const g = new Group();
+  g.position.set(x, y, z);
+  g.scale.setScalar(size);
+  parent.add(g);
+  const hair = face === 'daughter' ? 0x9a774e : face === 'seller' ? 0x4c3a2f : 0x746d5d;
+  oval(g, skin, 0, 0, 0, 0.094, 0.124, 0.091);
+  oval(g, skin, 0, -0.045, 0.025, 0.077, 0.073, 0.08);
+  oval(g, hair, 0, 0.064, -0.015, 0.099, 0.071, 0.088);
+  oval(g, hair, 0, 0.012, -0.047, 0.096, 0.088, 0.054);
+  if (face === 'daughter') {
+    for (const sign of [-1, 1]) {
+      oval(g, hair, 0.078 * sign, -0.066, -0.025, 0.037, 0.163, 0.065);
+      oval(g, 0xb99968, 0.092 * sign, -0.119, 0.012, 0.026, 0.13, 0.052);
+    }
+    const fringe = oval(g, hair, -0.027, 0.073, 0.052, 0.059, 0.028, 0.045);
+    fringe.rotation.z = -0.37;
+  } else {
+    const fringe = oval(g, hair, -0.024, 0.084, 0.045, 0.065, 0.037, 0.064);
+    fringe.rotation.z = 0.27;
+  }
+  for (const side of [-1, 1]) {
+    oval(g, skin, side * 0.091, -0.008, -0.004, 0.016, 0.027, 0.014);
+    oval(g, 0x684d40, side * 0.034, 0.026, 0.086, 0.022, 0.005, 0.006);
+    oval(g, 0xf5ebda, side * 0.034, 0.012, 0.087, 0.014, 0.006, 0.005);
+    oval(g, 0x354c4a, side * 0.034, 0.012, 0.092, 0.005, 0.006, 0.003);
+    if (face === 'daughter') ring(g, 0x242225, side * 0.041, 0.007, 0.094, 0.025, 0.02);
+  }
+  if (face === 'daughter') box(g, 0x242225, 0, 0.012, 0.096, 0.026, 0.005, 0.006);
+  oval(g, skin, 0, -0.012, 0.094, 0.019, 0.027, 0.022);
+  oval(g, lip, 0, -0.053, 0.091, 0.028, 0.005, 0.006);
+  return g;
+}
+
+export function ridingDriver() {
+  const g = new Group();
+  g.name = 'Seated driver';
+  oval(g, camo(), 0, 0.726, -0.23, 0.158, 0.085, 0.136);
+  const torso = oval(g, 0x32353a, 0, 0.974, -0.158, 0.205, 0.28, 0.126);
+  torso.rotation.x = 0.27;
+  oval(g, 0x3c4047, 0, 1.083, -0.137, 0.212, 0.12, 0.12);
+  drum(g, skin, 0, 1.215, -0.089, 0.061, 0.112);
+  const face = head(g, 'driver', [0, 1.349, -0.079], 1.13);
+  face.rotation.x = -0.025;
+  for (const sign of [-1, 1]) {
+    rod(g, camo(), [sign * 0.09, 0.76, -0.22], [sign * 0.19, 0.65, 0.065], 0.083);
+    rod(g, camo(), [sign * 0.19, 0.65, 0.065], [sign * 0.185, 0.365, 0.13], 0.053, true);
+    oval(g, black, sign * 0.187, 0.366, 0.166, 0.067, 0.041, 0.117);
+    rod(g, 0x33363c, [sign * 0.155, 1.099, -0.155], [sign * 0.235, 0.99, 0.049], 0.066, true);
+    rod(g, skin, [sign * 0.235, 0.99, 0.049], [sign * 0.277, 1.102, 0.405], 0.043, true);
+    oval(g, 0x333536, sign * 0.278, 1.097, 0.414, 0.043, 0.039, 0.037);
+  }
+  return { group: g, face };
+}
+
+export function helmet() {
+  const g = new Group();
+  g.name = 'Teal and white full-face helmet';
+  g.position.set(0, 1.35, -0.078);
+  const dark = 0x14252c,
+    teal = 0x5de0db;
+  oval(g, dark, 0, 0.002, 0, 0.126, 0.147, 0.125);
+  oval(g, 0xe9f4f1, 0, 0.051, -0.017, 0.127, 0.11, 0.117);
+  oval(g, teal, 0, 0.083, -0.027, 0.116, 0.065, 0.111);
+  const mirrored = new MeshStandardMaterial({ color: 0xe6a941, metalness: 0.63, roughness: 0.22 });
+  oval(g, mirrored, 0, 0.019, 0.079, 0.119, 0.071, 0.065);
+  oval(g, 0x5e3a18, -0.045, 0.039, 0.125, 0.014, 0.039, 0.011);
+  oval(g, 0xffd77d, 0.04, 0.034, 0.135, 0.032, 0.049, 0.008);
+  oval(g, teal, 0, -0.072, 0.061, 0.113, 0.048, 0.077);
+  oval(g, dark, 0, -0.066, 0.12, 0.081, 0.017, 0.024);
+  return g;
+}
+
+function grandmotherHead(parent: Group) {
+  const g = new Group();
+  g.position.set(0, 1.53, 0.025);
+  g.scale.setScalar(1.13);
+  g.rotation.z = -0.035;
+  parent.add(g);
+  const complexion = 0xc69b81;
+  const shade = 0xa47560;
+  const hair = 0xb9a68d;
+  oval(g, complexion, 0, 0.01, -0.007, 0.099, 0.124, 0.093);
+  oval(g, complexion, 0, -0.052, 0.024, 0.084, 0.074, 0.07);
+  oval(g, 0xbb8b75, 0, -0.094, 0.047, 0.06, 0.034, 0.052);
+  oval(g, complexion, 0, -0.087, 0.071, 0.062, 0.024, 0.034);
+  oval(g, hair, 0.002, 0.075, -0.026, 0.104, 0.073, 0.097);
+  oval(g, 0x9e8c77, -0.005, 0.019, -0.055, 0.103, 0.089, 0.059);
+  oval(g, 0xac987e, -0.085, 0.045, -0.001, 0.025, 0.069, 0.061).rotation.z = -0.23;
+  oval(g, 0xc9b99c, 0.087, 0.061, 0.016, 0.027, 0.06, 0.052).rotation.z = 0.3;
+  const fringe = [
+    [-0.07, 0.073, 0.051, 0.028, 0.067, -0.38, 0xa3937a],
+    [-0.05, 0.082, 0.067, 0.026, 0.071, -0.62, 0xb5a58b],
+    [-0.024, 0.095, 0.073, 0.027, 0.066, -0.75, 0xc1b094],
+    [0.002, 0.107, 0.07, 0.028, 0.062, -0.8, 0xd0bda0],
+    [0.028, 0.11, 0.061, 0.028, 0.058, -0.74, 0xd3c2a8],
+    [0.054, 0.099, 0.049, 0.024, 0.05, 0.52, 0xbcab91],
+    [0.078, 0.077, 0.038, 0.021, 0.048, 0.35, 0xcbb99c],
+  ];
+  for (const [x, y, z, w, h, angle, color] of fringe) {
+    oval(g, color, x, y, z, w, h, 0.038).rotation.z = angle;
+  }
+  for (const side of [-1, 1]) {
+    const x = side * 0.038;
+    const eyeY = side < 0 ? 0.016 : 0.022;
+    oval(g, complexion, side * 0.094, -0.009, -0.003, 0.016, 0.027, 0.015);
+    oval(g, 0xd1a48e, side * 0.059, -0.03, 0.065, 0.034, 0.028, 0.031);
+    oval(g, shade, x, eyeY - 0.009, 0.085, 0.026, 0.013, 0.012).rotation.z = side * 0.14;
+    oval(g, 0xd7c9b0, x, eyeY, 0.096, 0.018, 0.006, 0.003).rotation.z = side * 0.14;
+    oval(g, 0x586365, x + 0.002, eyeY + 0.001, 0.099, 0.007, 0.006, 0.002);
+    oval(g, 0x4d3e37, x, eyeY + 0.005, 0.097, 0.021, 0.003, 0.003).rotation.z = side * 0.14;
+    oval(g, 0x877363, x, eyeY + 0.02, 0.091, 0.023, 0.0035, 0.002).rotation.z = side * 0.13;
+    rod(g, 0xb5876f, [side * 0.06, eyeY - 0.017, 0.084], [side * 0.073, eyeY - 0.021, 0.072], 0.0017);
+    rod(g, 0xab7b65, [side * 0.023, -0.027, 0.105], [side * 0.046, -0.061, 0.092], 0.003);
+    rod(g, 0xb2826d, [side * 0.047, -0.058, 0.093], [side * 0.057, -0.078, 0.083], 0.002);
+  }
+  oval(g, 0xc99a82, 0, -0.002, 0.091, 0.017, 0.044, 0.027);
+  oval(g, 0xce9b82, -0.002, -0.031, 0.113, 0.023, 0.017, 0.025);
+  oval(g, 0xa77764, 0, -0.043, 0.113, 0.02, 0.006, 0.013);
+  oval(g, 0x9b6d59, 0, -0.066, 0.1, 0.031, 0.007, 0.008);
+  oval(g, 0x704d41, 0, -0.065, 0.107, 0.025, 0.003, 0.002);
+  oval(g, 0xcb9b84, 0, -0.072, 0.105, 0.024, 0.0045, 0.004);
+  rod(g, 0xae816b, [-0.031, -0.089, 0.094], [0.033, -0.091, 0.096], 0.0024);
+}
+
+let starSweater: MeshStandardMaterial;
+function grandmotherSweater() {
+  starSweater ??= canvasMaterial(504, 252, (ctx) => {
+    ctx.fillStyle = '#aaa699';
+    ctx.fillRect(0, 0, 504, 252);
+    ctx.fillStyle = '#c4beb0';
+    ctx.fillRect(0, 131, 504, 63);
+    for (let i = 0; i < 2700; i++) {
+      const x = (i * 93) % 504,
+        y = (i * 131) % 252;
+      ctx.fillStyle = i % 2 ? '#766f642d' : '#fff4da30';
+      ctx.fillRect(x, y, 1 + (i % 3), 2 + (i % 4));
+    }
+    const star = (x: number, y: number, r: number, angle: number, color: string, fill: boolean) => {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5 + angle,
+          k = r * (i % 2 ? 0.42 : 1);
+        const point = [x + Math.cos(a) * k, y + Math.sin(a) * k] as const;
+        if (!i) ctx.moveTo(...point);
+        else ctx.lineTo(...point);
+      }
+      ctx.closePath();
+      ctx.fillStyle = ctx.strokeStyle = color;
+      ctx.lineWidth = 7;
+      if (fill) ctx.fill();
+      else ctx.stroke();
+    };
+    star(88, 86, 44, -1.23, '#bc913f', false);
+    star(160, 93, 43, -1.04, '#eee4c9', true);
+    star(145, 164, 45, -1.5, '#c6906d', false);
+  });
+  return starSweater;
+}
+
+export function pizzaBox() {
+  const g = new Group();
+  g.name = 'Krabica s pizzou';
+  box(g, 0xc4a46f, 0, 0.028, 0, 0.395, 0.054, 0.354);
+  box(g, 0xf0d6a5, 0, 0.062, 0, 0.403, 0.024, 0.359);
+  drum(g, 0xaa4736, 0, 0.075, 0, 0.056, 0.003);
+  drum(g, 0xe7bd87, 0, 0.077, 0, 0.048, 0.003);
+  for (const [x, z] of [
+    [-0.017, -0.011],
+    [0.018, -0.008],
+    [0, 0.023],
+  ]) {
+    drum(g, 0xaa4736, x, 0.079, z, 0.008, 0.003);
+  }
+  box(g, 0xa86643, 0, 0.064, -0.18, 0.18, 0.015, 0.001);
+  return g;
+}
+
+export function person(kind: 'daughter' | 'seller' | 'grandmother') {
+  const g = new Group();
+  const top = kind === 'daughter' ? 0xa82d3b : kind === 'grandmother' ? 0xaaa79c : 0x394b48;
+  const trousers = kind === 'daughter' ? 0x30374c : 0x545450;
+  const shorter = kind === 'grandmother' ? 0.92 : 1;
+  if (kind === 'grandmother') oval(g, grandmotherSweater(), 0, 1.105, 0.018, 0.235, 0.294, 0.167);
+  else oval(g, top, 0, 1.13, 0, 0.203, 0.287, 0.121);
+  oval(g, trousers, 0, 0.838, 0, 0.169, 0.103, 0.101);
+  drum(g, skin, 0, 1.4, 0, 0.05, 0.108);
+  if (kind === 'grandmother') grandmotherHead(g);
+  else head(g, kind, [0, 1.55, 0], 1.04);
+  for (const sign of [-1, 1]) {
+    const wristZ = kind === 'daughter' ? 0.054 : 0.34;
+    const wristY = kind === 'daughter' ? 0.88 : 1.04;
+    rod(g, trousers, [sign * 0.095, 0.83, 0], [sign * 0.106, 0.43, 0.014], 0.08, true);
+    rod(g, trousers, [sign * 0.106, 0.43, 0.014], [sign * 0.104, 0.102, 0.016], 0.057, true);
+    oval(g, 0x29302f, sign * 0.105, 0.078, 0.073, 0.061, 0.058, 0.116);
+    rod(g, top, [sign * 0.155, 1.3, 0], [sign * 0.21, 1.111, 0.039], 0.068, true);
+    rod(g, top, [sign * 0.21, 1.111, 0.039], [sign * 0.17, wristY, wristZ], 0.057, true);
+    oval(g, skin, sign * 0.161, wristY - 0.015, wristZ + 0.029, 0.039, 0.04, 0.037);
+  }
+  if (kind === 'daughter') {
+    oval(g, 0xf4eee4, 0, 1.135, 0.112, 0.1, 0.063, 0.013);
+    oval(g, 0xf4eee4, 0, 1.218, 0.108, 0.053, 0.041, 0.013);
+    oval(g, 0xd69b49, 0.039, 1.217, 0.124, 0.02, 0.013, 0.012);
+    for (let i = 0; i < 9; i++)
+      oval(g, 0xe8c2ad, ((i % 3) - 1) * 0.083, 1.035 + Math.floor(i / 3) * 0.1, 0.119, 0.009, 0.009, 0.007);
+  }
+  if (kind === 'grandmother') g.add(eggBasket());
+  if (kind === 'seller') {
+    const takeaway = pizzaBox();
+    takeaway.position.set(0, 1.033, 0.297);
+    g.add(takeaway);
+  }
+  g.scale.setScalar(shorter);
+  g.traverse((object) => {
+    if (object instanceof Mesh) object.castShadow = true;
+  });
+  return g;
+}
+
+export function eggBasket() {
+  const g = new Group();
+  oval(g, 0x8e5c34, 0, 1.015, 0.36, 0.158, 0.083, 0.115);
+  oval(g, 0x563e28, 0, 1.049, 0.36, 0.144, 0.035, 0.102);
+  for (let i = 0; i < 7; i++) {
+    const x = ((i % 3) - 1) * 0.068,
+      z = 0.307 + Math.floor(i / 3) * 0.053;
+    const egg = oval(g, [0xf2e5cf, 0xdcc3a1, 0xf5ead4][i % 3], x, 1.07, z, 0.032, 0.046, 0.03);
+    egg.rotation.z = ((i % 3) - 1) * 0.24;
+  }
+  ring(g, 0xa77341, 0, 1.083, 0.35, 0.139, 0.11).rotation.y = 0.02;
+  return g;
+}
+
+export function sidecar(frontMount: Vector3, rearMount: Vector3) {
+  const g = new Group();
+  g.name = 'Sidecar and dog';
+  rod(g, 0x343b3c, [frontMount.x, frontMount.y, frontMount.z], [0.81, 0.28, 0.24], 0.036);
+  rod(g, 0x343b3c, [rearMount.x, rearMount.y, rearMount.z], [0.88, 0.26, -0.46], 0.035);
+  const silver = new MeshStandardMaterial({ color: 0xaeb9bb, metalness: 0.29, roughness: 0.42 });
+  oval(g, silver, 0.795, 0.333, -0.12, 0.326, 0.219, 0.66);
+  oval(g, silver, 0.795, 0.405, 0.315, 0.309, 0.163, 0.273);
+  oval(g, 0x252c31, 0.797, 0.507, -0.22, 0.26, 0.084, 0.406);
+  oval(g, 0x30383c, 0.796, 0.58, -0.544, 0.235, 0.109, 0.115);
+  oval(g, 0x454947, 0.8, 0.514, -0.24, 0.205, 0.04, 0.27);
+  oval(g, 0x575e61, 1.077, 0.374, -0.285, 0.148, 0.176, 0.261);
+  const wheel = new Group();
+  wheel.position.set(1.089, 0.241, -0.26);
+  g.add(wheel);
+  drum(wheel, 0x22242a, 0, 0, 0, 0.235, 0.111).rotation.z = Math.PI / 2;
+  drum(wheel, 0x3357a6, 0.06, 0, 0, 0.155, 0.018).rotation.z = Math.PI / 2;
+  drum(wheel, 0xacb9bc, 0.073, 0, 0, 0.082, 0.022).rotation.z = Math.PI / 2;
+  oval(g, 0xeaecdc, 0.804, 0.386, 0.522, 0.103, 0.034, 0.033);
+  oval(g, 0xac3431, 0.813, 0.395, -0.733, 0.085, 0.035, 0.023);
+  const dog = new Group();
+  dog.position.set(0.785, 0.548, -0.21);
+  const coat = 0x262b2c,
+    white = 0xf5eee0;
+  oval(dog, coat, 0, 0.116, -0.076, 0.134, 0.18, 0.166);
+  oval(dog, white, 0, 0.197, 0.038, 0.112, 0.151, 0.117);
+  oval(dog, coat, 0, 0.352, 0.062, 0.117, 0.123, 0.119);
+  oval(dog, white, 0.008, 0.342, 0.143, 0.042, 0.092, 0.055);
+  oval(dog, white, 0, 0.31, 0.173, 0.077, 0.062, 0.073);
+  oval(dog, 0x222328, 0, 0.324, 0.236, 0.043, 0.028, 0.019);
+  oval(dog, 0x35262c, 0, 0.277, 0.174, 0.059, 0.027, 0.051);
+  oval(dog, 0xd89091, 0, 0.259, 0.195, 0.024, 0.024, 0.032);
+  for (const sign of [-1, 1]) {
+    oval(dog, 0x503b28, sign * 0.059, 0.366, 0.148, 0.022, 0.016, 0.013);
+    oval(dog, 0x191b1d, sign * 0.059, 0.369, 0.156, 0.013, 0.013, 0.007);
+    oval(dog, 0xc5c4ad, sign * 0.055, 0.374, 0.161, 0.004, 0.004, 0.002);
+    const ear = oval(dog, coat, sign * 0.107, 0.351, 0.052, 0.04, 0.082, 0.063);
+    ear.rotation.z = sign * 0.29;
+    rod(dog, white, [sign * 0.073, 0.149, 0.061], [sign * 0.078, 0.035, 0.156], 0.033);
+    oval(dog, white, sign * 0.078, 0.026, 0.177, 0.04, 0.028, 0.053);
+  }
+  rod(dog, coat, [0.059, 0.105, -0.206], [0.184, 0.152, -0.302], 0.035);
+  oval(dog, white, 0.177, 0.154, -0.307, 0.064, 0.03, 0.031).rotation.y = 0.32;
+  g.add(dog);
+  g.visible = false;
+  return { group: g, wheel, dog };
+}
+
+export function exhaust() {
+  const g = new Group();
+  const steel = new MeshStandardMaterial({ color: 0xb4bdc8, metalness: 0.68, roughness: 0.24 });
+  const titanium = new MeshStandardMaterial({ color: 0x858f9c, metalness: 0.56, roughness: 0.33 });
+  const carbon = 0x24252a;
+  rod(g, steel, [0, 0, -0.72], [0, 0, 0.37], 0.176);
+  rod(g, titanium, [0, 0, -0.76], [0, 0, -0.61], 0.182);
+  rod(g, titanium, [0, 0, 0.29], [0, 0, 0.45], 0.182);
+  rod(g, carbon, [0, 0, -0.82], [0, 0, -0.73], 0.144, true);
+  rod(g, 0x15181c, [0, 0, -0.826], [0, 0, -0.81], 0.101);
+  rod(g, titanium, [0, 0, 0.4], [0, -0.025, 0.66], 0.095);
+  rod(g, steel, [0, -0.025, 0.65], [0, -0.13, 0.91], 0.082);
+  box(g, 0x24282c, 0.143, 0.054, -0.16, 0.077, 0.097, 0.4);
+  box(g, 0xaa4733, 0.18, 0.051, -0.16, 0.006, 0.028, 0.27);
+  return g;
+}
+
+const facade = 0xb9ac91,
+  mortar = 0x999486,
+  roofRed = 0xa96040,
+  glass = 0x6a8a93;
+function windowUnit(g: Group, x: number, y: number, z: number, w: number, h: number, shutters = false) {
+  box(g, 0xe9e5d7, x, y, z, w + 0.14, h + 0.14, 0.12);
+  box(g, glass, x, y, z + 0.065, w, h, 0.027);
+  box(g, 0xb8c9c6, x + w * 0.22, y + 0.07, z + 0.082, w * 0.39, h * 0.81, 0.01);
+  box(g, 0xf3ebd9, x, y, z + 0.092, 0.075, h, 0.026);
+  box(g, 0xc8c3b4, x, y - h / 2 - 0.07, z + 0.09, w + 0.26, 0.089, 0.2);
+  if (shutters) {
+    for (const sign of [-1, 1]) {
+      box(g, 0x45443a, x + sign * (w * 0.5 + 0.26), y, z + 0.077, 0.36, h + 0.06, 0.106);
+      for (let j = 0; j < 7; j++)
+        box(
+          g,
+          0x56554b,
+          x + sign * (w * 0.5 + 0.26),
+          y - h * 0.4 + j * h * 0.13,
+          z + 0.131,
+          0.31,
+          0.033,
+          0.014,
+        );
+    }
+  }
+}
+
+function hipRoof(
+  g: Group,
+  w: number,
+  d: number,
+  base: number,
+  height: number,
+  color = roofRed,
+  ridge = 0.45,
+) {
+  const eaves: XYZ[] = [
+    [-w / 2, base, -d / 2],
+    [w / 2, base, -d / 2],
+    [w / 2, base, d / 2],
+    [-w / 2, base, d / 2],
+  ];
+  const peakL: XYZ = [(-w * ridge) / 2, base + height, 0],
+    peakR: XYZ = [(w * ridge) / 2, base + height, 0];
+  // Four pitched tile surfaces meet on the ridge.
+  for (const [a, b, c, e] of [
+    [eaves[0], eaves[1], peakR, peakL],
+    [eaves[1], eaves[2], peakR, peakR],
+    [eaves[2], eaves[3], peakL, peakR],
+    [eaves[3], eaves[0], peakL, peakL],
+  ]) {
+    const shape = new Shape();
+    const A = new Vector3(...a),
+      B = new Vector3(...b),
+      C = new Vector3(...c),
+      E = new Vector3(...e);
+    const u = B.clone().sub(A).normalize();
+    const n = u.clone().cross(C.clone().sub(A)).normalize();
+    const v = n.clone().cross(u);
+    const coords = [A, B, C, E].map((p) => {
+      const off = p.clone().sub(A);
+      return [off.dot(u), off.dot(v)];
+    });
+    shape.moveTo(...(coords[0] as [number, number]));
+    for (const [x, y] of coords.slice(1)) shape.lineTo(x, y);
+    shape.closePath();
+    const roof = new Mesh(new ExtrudeGeometry(shape, { depth: 0.085, bevelEnabled: false }), surface(color));
+    roof.matrix.makeBasis(u, v, n).setPosition(A);
+    roof.matrixAutoUpdate = false;
+    g.add(roof);
+    for (let row = 1; row <= 10; row++) {
+      const t = row / 11;
+      const start = A.clone().lerp(E, t),
+        end = B.clone().lerp(C, t);
+      start.y += 0.045;
+      end.y += 0.045;
+      const tile = rod(
+        g,
+        row % 3 === 0 ? color : color === roofRed ? 0xaf6849 : color,
+        start.toArray(),
+        end.toArray(),
+        0.026,
+      );
+      tile.castShadow = false;
+    }
+  }
+  rod(g, 0x6c4a37, peakL, peakR, 0.08);
+  for (let i = 0; i < 4; i++) rod(g, 0x514b3d, eaves[i], eaves[(i + 1) % 4], 0.075);
+}
+
+export function house(kind: 'home' | 'hubert' | 'grandmother' | 'church' | 'hall' | 'village') {
+  const g = new Group();
+  g.name = kind;
+  if (kind === 'home') {
+    box(g, mortar, 0, 0.32, 0, 10.45, 0.64, 6.6);
+    box(g, facade, 0, 1.92, 0, 10.3, 3.13, 6.45);
+    hipRoof(g, 11.44, 7.56, 3.49, 2.52, roofRed, 0.2);
+    box(g, 0x846b51, -0.65, 5.25, -0.72, 0.47, 1.34, 0.53);
+    windowUnit(g, -0.62, 2.02, 3.24, 2.02, 1.15, true);
+    windowUnit(g, 2.76, 2.02, 3.24, 1.94, 1.15, true);
+    box(g, 0xe9e5d9, -3.96, 1.53, 3.25, 0.84, 2.13, 0.14);
+    box(g, 0xa7a69b, -3.95, 1.69, 3.34, 0.36, 1.31, 0.019);
+    box(g, 0x9a9890, -3.96, 0.29, 3.67, 1.49, 0.33, 0.74);
+    fence(g, 10.95, 5.45, 'home');
+    box(g, 0xc6b5a0, -4.1, 0.035, 4.38, 1.4, 0.07, 2.5);
+  } else if (kind === 'hubert') {
+    const green = 0x76a65a,
+      darkGreen = 0x3d5d3b;
+    box(g, 0x6c7761, 0, 0.45, 0, 13.2, 0.9, 7.15);
+    box(g, green, 0, 2.12, 0, 13.1, 3.77, 7.02);
+    hipRoof(g, 14.1, 8.65, 4.05, 3.3, 0x825c50, 0.87);
+    box(g, green, -0.38, 4.59, 2.35, 2.37, 1.11, 2.51);
+    hipRoof(g, 2.9, 3.0, 5.02, 1.16, 0x825c50, 0.24);
+    windowUnit(g, -0.38, 4.56, 3.65, 1.21, 0.7);
+    windowUnit(g, -3.6, 2.43, 3.54, 2.15, 1.29);
+    windowUnit(g, 3.96, 2.43, 3.54, 2.1, 1.25);
+    box(g, darkGreen, 0, 1.33, 3.58, 1.34, 2.27, 0.14);
+    box(g, glass, 0, 1.63, 3.66, 1.08, 1.42, 0.035);
+    box(
+      g,
+      signMaterial('HUBERT', { background: '#233c2b', color: '#f9e6a8' }),
+      0,
+      3.39,
+      3.61,
+      4.44,
+      0.95,
+      0.15,
+    );
+    box(g, 0x8d7465, 0, 0.145, 5.23, 9.5, 0.29, 3.4);
+    for (const x of [-4.6, 4.6]) {
+      oval(g, 0x4c743d, x, 0.59, 6.58, 0.72, 0.69, 0.78);
+      oval(g, 0x659449, x + 0.33, 0.63, 6.41, 0.63, 0.74, 0.58);
+    }
+  } else if (kind === 'grandmother') {
+    box(g, 0x8a8680, -0.06, 0.53, 0, 7.77, 1.06, 5.65);
+    box(g, 0xbcb7aa, 0, 3.25, 0, 7.7, 5.1, 5.59);
+    hipRoof(g, 8.34, 6.15, 5.86, 0.97, 0x63554b, 0.1);
+    for (const x of [0.55, 2.5]) {
+      windowUnit(g, x, 2.59, 2.82, 1.04, 1.09);
+      windowUnit(g, x, 4.61, 2.82, 1.05, 1.05);
+    }
+    box(g, 0x5c4235, -2.36, 1.63, 2.85, 0.94, 2.03, 0.15);
+    box(g, 0x7f6a58, -2.36, 1.85, 2.933, 0.59, 1.34, 0.025);
+    for (let i = 0; i < 5; i++)
+      box(g, 0x9f9b8c, -2.41, 0.1 + i * 0.092, 4.08 - i * 0.239, 1.45, 0.2 + i * 0.18, 0.29);
+    fence(g, 8.56, 4.81, 'wood');
+  } else if (kind === 'church') {
+    box(g, 0xe1c7a6, 0, 2.3, 0, 9.7, 4.6, 6.18);
+    hipRoof(g, 10.24, 6.8, 4.55, 2.4);
+    box(g, 0xdcbd98, 3.95, 4.68, 0.78, 3.12, 9.36, 3.38);
+    hipRoof(g, 3.7, 4, 9.46, 0.75, 0x974f36, 0.2);
+    box(g, 0x7a7764, 3.95, 7.52, 2.5, 1.56, 1.16, 0.08);
+    for (const x of [-2.7, -0.15]) windowUnit(g, x, 2.52, 3.13, 0.92, 1.77);
+  } else if (kind === 'hall') {
+    box(g, 0xcdcebd, 0, 2.65, 0, 13.1, 5.3, 7.7);
+    box(g, 0x8c9185, 0, 5.26, 0, 13.5, 0.29, 8);
+    for (let i = 0; i < 3; i++) windowUnit(g, -4 + i * 3.86, 1.9, 3.89, 1.63, 0.88);
+  } else {
+    box(g, facade, 0, 1.81, 0, 7.6, 3.62, 5.85);
+    hipRoof(g, 8.45, 6.4, 3.57, 2.25, 0x746253);
+    windowUnit(g, -2.1, 1.87, 2.94, 1.22, 1.1);
+    windowUnit(g, 1.95, 1.87, 2.94, 1.22, 1.1);
+    box(g, 0x6f5848, 0, 1.09, 2.99, 1.08, 2.14, 0.15);
+  }
+  g.traverse((object) => {
+    if (object instanceof Mesh) object.receiveShadow = true;
+  });
+  return g;
+}
+
+export function fence(g: Group, width: number, z: number, kind: 'home' | 'wood') {
+  if (kind === 'home') {
+    for (let i = 0; i < 4; i++) {
+      const x = -2.6 + i * 2.52;
+      box(g, 0x98958a, x, 0.58, z, 0.35, 1.16, 0.39);
+      if (i < 3) {
+        box(g, 0x96948a, x + 1.26, 0.205, z, 2.26, 0.41, 0.29);
+        for (let j = 0; j < 3; j++) box(g, 0x5c624d, x + 1.26, 0.5 + j * 0.19, z, 2.22, 0.077, 0.13);
+      }
+    }
+    for (let j = 0; j < 4; j++) box(g, 0x4b7754, -width / 2 + 0.83, 0.25 + j * 0.195, z, 1.6, 0.085, 0.14);
+  } else {
+    for (let i = 0; i < 20; i++) {
+      const x = -width / 2 + (i * width) / 19;
+      if (x < -2.9 || x > -1.6)
+        box(g, i % 3 === 0 ? 0x786856 : 0x8b7b68, x, 0.52 + (i % 3) * 0.023, z, 0.31, 1.06, 0.14);
+    }
+  }
+}
+
+const canopyGeometry = new SphereGeometry(1, 10, 7);
+
+export function tree(height: number, width: number, seed: number, pine = false) {
+  const g = new Group();
+  const trunk = 0x72604a;
+  rod(g, trunk, [0, 0, 0], [0.09, height * 0.79, -0.08], width * 0.12, true);
+  const hues = [0x476c45, 0x557c45, 0x678743, 0x527346, 0x627f4d, 0x3e6545];
+  if (pine) {
+    for (let i = 0; i < 4; i++) {
+      drum(
+        g,
+        hues[(i + seed) % hues.length],
+        0,
+        height * (0.42 + 0.14 * i),
+        0,
+        width * (1 - 0.18 * i),
+        height * 0.35,
+        true,
+      );
+    }
+  } else {
+    for (let i = 0; i < 7; i++) {
+      const angle = (i * Math.PI * 2) / 7;
+      const x = Math.cos(angle) * width * 0.59,
+        z = Math.sin(angle) * width * 0.62;
+      const y = height * (0.63 + ((i * 3) % 7) * 0.043);
+      rod(g, trunk, [0, height * 0.4, 0], [x, y, z], width * 0.052, true);
+      part(
+        g,
+        canopyGeometry,
+        hues[(i + seed) % hues.length],
+        x,
+        y,
+        z,
+        width * (0.61 + (i % 2) * 0.08),
+        height * 0.21,
+        width * 0.63,
+      );
+    }
+    part(
+      g,
+      canopyGeometry,
+      hues[(seed + 2) % hues.length],
+      0,
+      height * 0.91,
+      0,
+      width * 0.67,
+      height * 0.175,
+      width * 0.69,
+    );
+  }
+  return g;
+}

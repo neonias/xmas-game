@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="sk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#172720" />
+    <meta name="description" content="Dve vianočné jazdy po slovenských dedinách na skútri Yamaha XMAX." />
+    <title>Vianočná jazda na skútri</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231c332a'/%3E%3Cpath d='M13 30h38v9H13zm6 10h26v14H19zm11-11h4v25h-4z' fill='%23f2c56d'/%3E%3Cpath d='M32 30c-19 0-19-15-9-13 5 1 9 13 9 13s4-12 9-13c10-2 10 13-9 13' fill='none' stroke='%23f2c56d' stroke-width='4'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <main id="game" aria-label="Vianočná jazda na skútri">
+      <canvas id="scene" aria-label="Skúter a krajina v 3D"></canvas>
+      <div class="vignette"></div>
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">❋</span><span>Vianočná jazda<br />na skútri</span>
+        </div>
+        <div id="mission" class="mission" hidden>
+          <span id="level" class="eyebrow"></span>
+          <span id="objective"></span>
+          <div class="route-track" aria-hidden="true"><div id="route-progress"></div></div>
+        </div>
+        <div class="top-actions">
+          <div id="metric" class="metric" hidden>
+            <span class="coin-icon" aria-hidden="true">●</span><span id="metric-value"></span>
+          </div>
+          <button
+            id="sound"
+            class="pause"
+            type="button"
+            aria-label="Stíšiť zvuk hry"
+            title="Stíšiť zvuk hry"
+            aria-pressed="false"
+            hidden
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="21"
+              height="21"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M4 10v4h4l4 4V6l-4 4H4z" />
+              <path class="sound-waves" d="M15 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10" />
+              <path class="sound-slash" d="m15 9 5 6m0-6-5 6" />
+            </svg>
+          </button>
+          <button
+            id="pause"
+            class="pause"
+            type="button"
+            aria-label="Pozastaviť hru"
+            title="Pozastaviť hru (Esc)"
+            hidden
+          >
+            <span aria-hidden="true">Ⅱ</span>
+          </button>
+        </div>
+        <div id="stopwatch" class="stopwatch" role="timer" aria-label="Zostávajúci čas" hidden>
+          <span class="stopwatch-dial" aria-hidden="true"><span id="stopwatch-hand"></span></span>
+          <span class="stopwatch-readout">
+            <span class="stopwatch-label">Zostáva</span>
+            <strong id="stopwatch-value">00:00</strong>
+          </span>
+        </div>
+      </header>
+      <section id="panel" class="panel" aria-labelledby="panel-title">
+        <div id="panel-content">
+          <p class="eyebrow"><span class="dot"></span> Dolné Otrokovce</p>
+          <h1 id="panel-title">Vianočná jazda<br />na skútri</h1>
+          <p>Pripravujeme skúter XMAX…</p>
+        </div>
+      </section>
+      <p id="notification" class="notification" role="status" hidden></p>
+      <div id="speed" class="speed" hidden><strong id="speed-value">0</strong><span>km/h</span></div>
+      <div id="nitro" class="nitro" hidden>
+        <span>Nitro</span>
+        <progress id="nitro-charge" aria-label="Zásoba nitra" max="1" value="1"></progress>
+      </div>
+      <aside id="keyboard" class="keyboard" aria-label="Ovládanie klávesnicou" hidden>
+        <span><kbd>←</kbd> <kbd>→</kbd> Smer</span>
+        <span><kbd>↑</kbd> Plyn</span>
+        <span><kbd>↓</kbd> Brzda</span>
+        <span><kbd>A</kbd> <kbd>D</kbd> Kamera</span>
+        <span><kbd>Medzerník</kbd> Nitro</span>
+      </aside>
+      <div id="touch" class="touch" aria-label="Dotykové ovládanie" hidden>
+        <div>
+          <button type="button" data-drive="left" aria-label="Zabočiť doľava">←</button>
+          <button type="button" data-drive="right" aria-label="Zabočiť doprava">→</button>
+        </div>
+        <div>
+          <button type="button" data-drive="nitro" aria-label="Zapnúť nitro">Nitro</button>
+          <button type="button" data-drive="brake" aria-label="Brzdiť">↓</button>
+          <button type="button" data-drive="throttle" aria-label="Pridať plyn">↑</button>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
