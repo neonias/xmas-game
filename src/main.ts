@@ -2,11 +2,13 @@ import './style.css';
 import { ScooterAudio } from './audio';
 import { ExhaustPreview } from './exhaust-preview';
 import { loadRecords, recordFinish, type RecordLeg } from './records';
-import { World, type Shot } from './world';
+import { EGG_HANDOFF_DURATION, World, type Shot } from './world';
 import {
   RIDE_LIMITS,
   loadCheckpoint,
   PRICE,
+  REQUIRED_EGGS,
+  STARTING_EGGS,
   Ride,
   saveCheckpoint,
   type Checkpoint,
@@ -67,7 +69,7 @@ const labels = {
   outbound: ['1. úroveň · Pizza', 'Zájdi do hostinca Hubert'],
   delivery: ['1. úroveň · Pizza', 'Dovez pizzu domov'],
   eggs: ['2. úroveň · Vajcia', 'Zájdi k starej mame'],
-  'eggs-return': ['2. úroveň · Vajcia', 'Dovez vajíčka domov'],
+  'eggs-return': ['2. úroveň · Vajcia', `Dovez aspoň ${REQUIRED_EGGS} vajíčka`],
 } as const;
 
 type Screen =
@@ -78,10 +80,12 @@ type Screen =
   | 'cold'
   | 'pizza-home'
   | 'eggs-timeout'
+  | 'eggs-short'
   | 'choose'
   | 'equipped'
   | 'eggs'
   | 'eggs-pickup'
+  | 'eggs-handoff'
   | 'gift'
   | 'revealed'
   | 'paused';
@@ -107,6 +111,8 @@ let lastFrame = 0;
 let remainder = 0;
 let noticeTime = 0;
 let noticePriority = false;
+let handoffTime = 0;
+let handoffRecord = false;
 let selectedTool: Tool | null = null;
 const keys = new Set<string>();
 const fingers = new Map<string, HTMLButtonElement>();
@@ -161,11 +167,13 @@ function visual(next: Screen, camera: Shot) {
   screen = next;
   shot = camera;
   const riding = next === 'riding';
-  game.dataset.screen = riding ? 'ride' : 'panel';
+  const cutscene = next === 'eggs-handoff';
+  game.dataset.screen = riding || cutscene ? 'ride' : 'panel';
   game.dataset.state = next;
-  panel.hidden = riding;
+  panel.hidden = riding || cutscene;
   mission.hidden = !riding;
-  metric.hidden = !riding || ride.leg !== 'outbound';
+  metric.hidden = !riding || (ride.leg !== 'outbound' && ride.leg !== 'eggs-return');
+  metric.dataset.kind = ride.leg === 'eggs-return' ? 'eggs' : 'coins';
   stopwatch.hidden =
     ride.timeLimit === null || !(riding || next === 'paused' || next === 'cold' || next === 'eggs-timeout');
   if (!stopwatch.hidden) refreshStopwatch();
@@ -337,7 +345,8 @@ function rideFrom(leg: Leg, reset = true) {
   if (reset && leg === 'outbound') message('Cestou k Hubertovi pozbieraj 10 mincí.');
   if (reset && leg === 'delivery') message('Pizza je horúca! Vráť sa do Dolných Otrokoviec.');
   if (reset && leg === 'eggs') message('Choď po ceste k starej mame.');
-  if (reset && leg === 'eggs-return') message('Vajíčka vezieš domov. Dávaj pozor na výmole!');
+  if (reset && leg === 'eggs-return')
+    message(`V košíku máš ${STARTING_EGGS} vajíčok. Domov dovez aspoň ${REQUIRED_EGGS}.`);
 }
 function welcome() {
   setRide('outbound');
@@ -437,7 +446,7 @@ function prepareEggs() {
     'home',
     '2. úroveň · Vajcia',
     'Hurá k starej mame!',
-    'Stará mama má pre teba vajíčka. Prejdi cez most s modrým zábradlím, vyjdi hore kopcom a potom dovez vajíčka domov.',
+    `Stará mama má pre teba vajíčka. Prejdi cez most s modrým zábradlím, vyjdi hore kopcom a dovez domov aspoň ${REQUIRED_EGGS} vajíčka.`,
     [{ label: 'Vyraziť po vajíčka', handler: () => rideFrom('eggs') }],
     { hint: `Máš ${RIDE_LIMITS.eggs} sekúnd tam a ďalších ${RIDE_LIMITS['eggs-return']} sekúnd naspäť.` },
   );
@@ -450,7 +459,7 @@ function pickupEggs() {
     'grandmother',
     'U starej mamy',
     'Vajíčka sú pripravené!',
-    'Nalož košík a dovez vajíčka domov.',
+    `V košíku je ${STARTING_EGGS} vajíčok. Domov dovez aspoň ${REQUIRED_EGGS}. Pri náraze do stromu alebo prejazde výmoľom jedno vypadne.`,
     [{ label: 'Vziať vajíčka domov', handler: () => rideFrom('eggs-return') }],
     { hint: `Na cestu domov máš ${RIDE_LIMITS['eggs-return']} sekúnd.` },
   );
@@ -563,6 +572,17 @@ function arrived() {
     });
     pickupEggs();
   } else if (ride.leg === 'eggs-return' && checkpoint.phase === 'eggs-return') {
+    if (ride.eggs < REQUIRED_EGGS) {
+      overlay(
+        'eggs-short',
+        'home-handoff',
+        '2. úroveň · Vajcia',
+        'Chýbajú vajíčka',
+        `Domov si doviezol ${ride.eggs} z ${STARTING_EGGS}. Potrebuješ aspoň ${REQUIRED_EGGS}.`,
+        [{ label: 'Skúsiť znova od starej mamy', handler: pickupEggs }],
+      );
+      return;
+    }
     const result = recordFinish(
       records,
       'eggs',
@@ -571,7 +591,10 @@ function arrived() {
     );
     records = result.records;
     commit({ phase: 'gift', upgrade: checkpoint.upgrade });
-    gift(result.improved);
+    ride.lane = -1.6;
+    handoffTime = 0;
+    handoffRecord = result.improved;
+    visual('eggs-handoff', 'eggs-handoff');
   }
 }
 function message(text: string, priority = false) {
@@ -740,6 +763,11 @@ function tick() {
         );
       }
     }
+    if (event === 'egg-lost') {
+      world.dropEgg(ride);
+      if (ride.upgrade !== 'sidecar')
+        message(`Vypadlo vajíčko. V košíku je ${ride.eggs} z ${STARTING_EGGS}.`, true);
+    }
     if (event === 'repaired') message('Opravené. Nasadni a pokračuj.', true);
     if (event === 'coin') {
       audio.coin();
@@ -808,6 +836,14 @@ function refreshHud() {
     metricValue.textContent = `${ride.collected.size} / ${PRICE}`;
     metric.setAttribute('aria-label', `Nazbierané mince: ${ride.collected.size} z ${PRICE}`);
   } else {
+    if (ride.leg === 'eggs-return') {
+      metricValue.textContent = `${ride.eggs} / ${STARTING_EGGS}`;
+      metric.setAttribute(
+        'aria-label',
+        `Vajíčka v košíku: ${ride.eggs} z ${STARTING_EGGS}. Cieľ: aspoň ${REQUIRED_EGGS}.`,
+      );
+      metric.dataset.low = String(ride.eggs < REQUIRED_EGGS);
+    }
     refreshStopwatch();
   }
   const fuelAction = ride.fuelAction;
@@ -840,6 +876,10 @@ function frame(now: number) {
     }
   }
   const driving = screen === 'riding' && !document.hidden;
+  if (screen === 'eggs-handoff' && !document.hidden) {
+    handoffTime += dt;
+    if (handoffTime >= EGG_HANDOFF_DURATION) gift(handoffRecord);
+  }
   const carryingPizza = checkpoint.phase === 'delivery' && ride.leg === 'delivery' && screen !== 'hubert';
   audio.update(
     dt,
@@ -848,9 +888,16 @@ function frame(now: number) {
     !pressed('brake') && (pressed('throttle') || ride.boosting),
   );
   const cameraTurn = driving ? Number(pressed('camera-right')) - Number(pressed('camera-left')) : 0;
-  const carryingEggs = checkpoint.phase === 'eggs-return' && ride.leg === 'eggs-return';
+  const carryingEggs =
+    (checkpoint.phase === 'eggs-return' || screen === 'eggs-handoff') && ride.leg === 'eggs-return';
   if (!exhaustPreview || paintBackdrop) {
-    world.render(ride, shot, dt, { carryingPizza, carryingEggs, driving, cameraTurn });
+    world.render(ride, shot, dt, {
+      carryingPizza,
+      carryingEggs,
+      driving,
+      cameraTurn,
+      handoffTime: screen === 'eggs-handoff' ? handoffTime : null,
+    });
     paintBackdrop = false;
   }
   exhaustPreview?.render(dt);

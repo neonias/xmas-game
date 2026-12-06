@@ -33,6 +33,7 @@ export type Repair = {
 export type RideEvent =
   | 'coin'
   | 'hit'
+  | 'egg-lost'
   | 'splash'
   | 'jump'
   | 'arrived'
@@ -42,6 +43,8 @@ export type RideEvent =
   | 'fuel-empty'
   | 'repaired';
 export const PRICE = 10;
+export const STARTING_EGGS = 5;
+export const REQUIRED_EGGS = 3;
 type TimedLeg = Exclude<Leg, 'outbound'>;
 export const RIDE_LIMITS: Record<TimedLeg, number> = { delivery: 40, eggs: 45, 'eggs-return': 45 };
 const DOG_FALL_REACTION_DISTANCE = TREE_FALL_DISTANCE - 5;
@@ -124,6 +127,7 @@ export class Ride {
   damage: Damage | null = null;
   repair: Repair | null = null;
   glassPatched = false;
+  eggs: number;
   carryingFuel = false;
   private fuelFillAt: number | null = null;
   readonly collected = new Set<string>();
@@ -138,6 +142,7 @@ export class Ride {
     this.timeLimit = leg === 'outbound' ? null : RIDE_LIMITS[leg];
     this.sign = direction(leg);
     this.at = this.data.start;
+    this.eggs = leg === 'eggs-return' ? STARTING_EGGS : 0;
   }
   get time() {
     return Math.max(0, (this.timeLimit ?? 0) - this.elapsed);
@@ -410,7 +415,12 @@ export class Ride {
         this.at = hazard.at + this.sign * 1.6;
         this.recovery = 0.48;
         this.impacts.add(index);
-        return [...events, 'hit'];
+        events.push('hit');
+        if (this.eggs > 0) {
+          this.eggs--;
+          events.push('egg-lost');
+        }
+        return events;
       }
     }
     if (this.leg === 'outbound') {

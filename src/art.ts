@@ -307,10 +307,102 @@ export function pizzaBox() {
   return g;
 }
 
-export function person(kind: 'daughter' | 'seller' | 'grandmother') {
+export class Daughter extends Group {
+  private readonly blouse = new Group();
+  private readonly hips = new Group();
+  private readonly face = head(this, 'daughter', [0, 1.55, 0], 1.04);
+  private readonly arms;
+  private readonly legs;
+
+  constructor() {
+    super();
+    const top = 0xa82d3b;
+    const trousers = 0x30374c;
+    this.blouse.position.set(0, 1.13, 0);
+    this.hips.position.set(0, 0.838, 0);
+    this.add(this.blouse, this.hips);
+    oval(this.blouse, top, 0, 0, 0, 0.203, 0.287, 0.121);
+    for (const side of [-1, 1]) oval(this.blouse, top, side * 0.075, 0.067, 0.054, 0.101, 0.116, 0.091);
+    oval(this.hips, trousers, 0, 0, 0, 0.174, 0.112, 0.119);
+    drum(this, skin, 0, 1.4, 0, 0.05, 0.108);
+    oval(this.blouse, 0xf4eee4, 0, 0.005, 0.129, 0.1, 0.063, 0.016);
+    oval(this.blouse, 0xf4eee4, 0, 0.088, 0.139, 0.053, 0.041, 0.016);
+    oval(this.blouse, 0xd69b49, 0.039, 0.087, 0.158, 0.02, 0.013, 0.012);
+    for (let i = 0; i < 9; i++)
+      oval(
+        this.blouse,
+        0xe8c2ad,
+        ((i % 3) - 1) * 0.083,
+        -0.095 + Math.floor(i / 3) * 0.1,
+        0.122,
+        0.009,
+        0.009,
+        0.007,
+      );
+    this.arms = [-1, 1].map((side) => ({
+      side,
+      upper: rod(this, top, [0, 0, 0], [0, 1, 0], 0.065, true),
+      lower: rod(this, top, [0, 0, 0], [0, 1, 0], 0.055, true),
+      hand: oval(this, skin, 0, 0, 0, 0.039, 0.044, 0.037),
+    }));
+    this.legs = [-1, 1].map((side) => {
+      const thigh = new Group();
+      thigh.position.set(side * 0.105, 0.83, 0);
+      const shin = new Group();
+      shin.position.y = -0.4;
+      this.add(thigh);
+      thigh.add(shin);
+      rod(thigh, trousers, [0, 0, 0], [0, -0.4, 0], 0.079, true);
+      rod(shin, trousers, [0, 0, 0], [0, -0.33, 0.016], 0.057, true);
+      oval(shin, 0x29302f, 0, -0.373, 0.065, 0.061, 0.055, 0.11);
+      return { thigh, shin, side };
+    });
+    this.pose();
+    this.traverse((object) => {
+      if (object instanceof Mesh) object.castShadow = true;
+    });
+  }
+
+  pose(stride = 0, pace = 0, basket?: Vector3, reach = 0, bite = 0, chew = 0, growth = 0) {
+    this.blouse.scale.set(1 + growth * 0.2, 1 + growth * 0.055, 1 + growth * 0.63);
+    this.hips.scale.set(1 + growth * 0.32, 1 + growth * 0.12, 1 + growth * 0.65);
+    this.hips.position.z = -growth * 0.037;
+    this.face.rotation.x = bite * 0.1 + chew * 0.045;
+    for (const { thigh, shin, side } of this.legs) {
+      const swing = Math.sin(stride + (side < 0 ? Math.PI : 0)) * pace;
+      thigh.rotation.x = swing * 0.42;
+      shin.rotation.x = Math.max(0, -swing) * 0.66;
+    }
+    for (const { side, upper, lower, hand } of this.arms) {
+      const shoulder = new Vector3(side * 0.155, 1.3, 0);
+      const down = new Vector3(side * 0.17, 0.865, 0.073 + Math.sin(stride) * pace * side * 0.13);
+      if (basket) down.lerp(basket.clone().add(new Vector3(side * 0.125, 0.036, 0.002)), reach);
+      if (side > 0) down.lerp(new Vector3(0.013, 1.465, 0.125), bite);
+      const elbow = shoulder.clone().lerp(down, 0.46);
+      elbow.x += side * (0.047 + bite * 0.018);
+      elbow.z -= Math.max(0, (down.y - 0.9) * 0.37);
+      for (const [mesh, from, to] of [
+        [upper, shoulder, elbow],
+        [lower, elbow, down],
+      ] as const) {
+        const axis = to.clone().sub(from);
+        mesh.position.copy(from).lerp(to, 0.5);
+        mesh.scale.y = axis.length();
+        mesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), axis.normalize());
+      }
+      hand.position.copy(down);
+    }
+  }
+
+  eggGrip(target: Vector3) {
+    return target.copy(this.arms[1].hand.position).add(new Vector3(-0.02, 0.031, 0.015));
+  }
+}
+
+export function person(kind: 'seller' | 'grandmother') {
   const g = new Group();
-  const top = kind === 'daughter' ? 0xa82d3b : kind === 'grandmother' ? 0xaaa79c : 0x394b48;
-  const trousers = kind === 'daughter' ? 0x30374c : 0x545450;
+  const top = kind === 'grandmother' ? 0xaaa79c : 0x394b48;
+  const trousers = 0x545450;
   const shorter = kind === 'grandmother' ? 0.92 : 1;
   if (kind === 'grandmother') oval(g, grandmotherSweater(), 0, 1.105, 0.018, 0.235, 0.294, 0.167);
   else oval(g, top, 0, 1.13, 0, 0.203, 0.287, 0.121);
@@ -319,8 +411,8 @@ export function person(kind: 'daughter' | 'seller' | 'grandmother') {
   if (kind === 'grandmother') grandmotherHead(g);
   else head(g, kind, [0, 1.55, 0], 1.04);
   for (const sign of [-1, 1]) {
-    const wristZ = kind === 'daughter' ? 0.054 : 0.34;
-    const wristY = kind === 'daughter' ? 0.88 : 1.04;
+    const wristZ = 0.34;
+    const wristY = 1.04;
     rod(g, trousers, [sign * 0.095, 0.83, 0], [sign * 0.106, 0.43, 0.014], 0.08, true);
     rod(g, trousers, [sign * 0.106, 0.43, 0.014], [sign * 0.104, 0.102, 0.016], 0.057, true);
     oval(g, 0x29302f, sign * 0.105, 0.078, 0.073, 0.061, 0.058, 0.116);
@@ -328,15 +420,8 @@ export function person(kind: 'daughter' | 'seller' | 'grandmother') {
     rod(g, top, [sign * 0.21, 1.111, 0.039], [sign * 0.17, wristY, wristZ], 0.057, true);
     oval(g, skin, sign * 0.161, wristY - 0.015, wristZ + 0.029, 0.039, 0.04, 0.037);
   }
-  if (kind === 'daughter') {
-    oval(g, 0xf4eee4, 0, 1.135, 0.112, 0.1, 0.063, 0.013);
-    oval(g, 0xf4eee4, 0, 1.218, 0.108, 0.053, 0.041, 0.013);
-    oval(g, 0xd69b49, 0.039, 1.217, 0.124, 0.02, 0.013, 0.012);
-    for (let i = 0; i < 9; i++)
-      oval(g, 0xe8c2ad, ((i % 3) - 1) * 0.083, 1.035 + Math.floor(i / 3) * 0.1, 0.119, 0.009, 0.009, 0.007);
-  }
   if (kind === 'grandmother') {
-    const basket = eggBasket();
+    const basket = new EggBasket();
     basket.position.set(0, 1.015, 0.36);
     g.add(basket);
   }
@@ -352,19 +437,40 @@ export function person(kind: 'daughter' | 'seller' | 'grandmother') {
   return g;
 }
 
-export function eggBasket() {
-  const g = new Group();
-  g.name = 'Košík s vajíčkami';
-  oval(g, 0x8e5c34, 0, 0, 0, 0.158, 0.083, 0.115);
-  oval(g, 0x563e28, 0, 0.034, 0, 0.144, 0.035, 0.102);
-  for (let i = 0; i < 7; i++) {
-    const x = ((i % 3) - 1) * 0.068;
-    const z = -0.053 + Math.floor(i / 3) * 0.053;
-    const egg = oval(g, [0xf2e5cf, 0xdcc3a1, 0xf5ead4][i % 3], x, 0.055, z, 0.032, 0.046, 0.03);
-    egg.rotation.z = ((i % 3) - 1) * 0.24;
+export function eggMesh(color = 0xf2e5cf) {
+  const egg = new Mesh(sphereGeometry, surface(color));
+  egg.scale.set(0.032, 0.046, 0.03);
+  egg.castShadow = true;
+  return egg;
+}
+
+export class EggBasket extends Group {
+  private readonly eggs: Mesh[] = [];
+
+  constructor() {
+    super();
+    this.name = 'Košík s vajíčkami';
+    oval(this, 0x8e5c34, 0, 0, 0, 0.158, 0.083, 0.115);
+    oval(this, 0x563e28, 0, 0.034, 0, 0.144, 0.035, 0.102);
+    for (const [i, [x, z]] of [
+      [0, 0],
+      [-0.071, 0.034],
+      [0.07, 0.03],
+      [-0.045, -0.048],
+      [0.046, -0.05],
+    ].entries()) {
+      const egg = eggMesh([0xf2e5cf, 0xdcc3a1, 0xf5ead4][i % 3]);
+      egg.position.set(x, 0.055, z);
+      egg.rotation.z = x * 3;
+      this.eggs.push(egg);
+      this.add(egg);
+    }
+    ring(this, 0xa77341, 0, 0.068, -0.01, 0.139, 0.11).rotation.y = 0.02;
   }
-  ring(g, 0xa77341, 0, 0.068, -0.01, 0.139, 0.11).rotation.y = 0.02;
-  return g;
+
+  setCount(count: number) {
+    for (const [i, egg] of this.eggs.entries()) egg.visible = i < count;
+  }
 }
 
 export function sidecar(frontMount: Vector3, rearMount: Vector3) {

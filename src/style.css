@@ -170,6 +170,24 @@ button:focus-visible {
 .coin-icon {
   color: var(--gold);
 }
+.egg-icon {
+  display: none;
+  width: 0.68em;
+  height: 0.88em;
+  border-radius: 50% 50% 46% 46% / 65% 65% 35% 35%;
+  background: #fae5cb;
+  transform: rotate(12deg);
+}
+.metric[data-kind='eggs'] .coin-icon {
+  display: none;
+}
+.metric[data-kind='eggs'] .egg-icon {
+  display: block;
+}
+.metric[data-kind='eggs'][data-low='true'] {
+  border-color: #e89a6b;
+  background: #693e30f5;
+}
 .stopwatch {
   --timer-accent: #f5cb79;
   --timer-face: #263d32;
