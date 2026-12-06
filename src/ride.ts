@@ -2,8 +2,11 @@ import { MathUtils } from 'three';
 import {
   type Leg,
   direction,
+  fuelStation,
+  fuelTurnout,
   legPlan,
   pizzaCoins,
+  pizzaRoute,
   RAMP_HALF_WIDTH,
   RAMP_HEIGHT,
   rampProgress,
@@ -17,7 +20,8 @@ export type Checkpoint =
   | { phase: 'eggs' | 'gift' | 'revealed'; upgrade: Upgrade }
   | { phase: 'eggs-return'; upgrade: Upgrade; pickup: EggPickup };
 export type DriveInput = { throttle: boolean; brake: boolean; nitro: boolean; steer: number };
-export type RideEvent = 'coin' | 'hit' | 'splash' | 'jump' | 'arrived' | 'timeout' | 'bark';
+export type RideEvent =
+  'coin' | 'hit' | 'splash' | 'jump' | 'arrived' | 'timeout' | 'bark' | 'fuel-low' | 'fuel-empty';
 export const PRICE = 10;
 type TimedLeg = Exclude<Leg, 'outbound'>;
 export const RIDE_LIMITS: Record<TimedLeg, number> = { delivery: 40, eggs: 45, 'eggs-return': 45 };
@@ -63,9 +67,11 @@ const WALK_SPEED = 2.45;
 const WALK_WIDTH = 13;
 const MOUNT_DISTANCE = 1.55;
 const STEP_DURATION = 0.42;
+const FUEL_WARNING = 0.3;
 
 type FootMode = 'dismounting' | 'walking' | 'mounting';
 type MountResult = 'dismounted' | 'mounting' | 'moving' | 'unsafe' | 'too-far' | 'busy';
+type FuelAction = 'take' | 'fill';
 export type OnFoot = {
   mode: FootMode;
   at: number;
@@ -96,6 +102,8 @@ export class Ride {
   nitroCharge = 1;
   boosting = false;
   foot: OnFoot | null = null;
+  carryingFuel = false;
+  private fuelFillAt: number | null = null;
   readonly collected = new Set<string>();
   private readonly impacts = new Set<number>();
   private readonly warnedTrees = new Set<number>();
@@ -124,6 +132,40 @@ export class Ride {
     const parked = route.coord(this.at, this.lane).position;
     const person = route.coord(this.foot.at, this.foot.lane).position;
     return parked.distanceTo(person);
+  }
+
+  get needsFuel() {
+    return this.leg === 'outbound' && this.fuelFillAt === null;
+  }
+
+  get fuel() {
+    if (this.leg !== 'outbound') return 1;
+    if (this.fuelFillAt !== null) return Math.max(0, 1 - (this.at - this.fuelFillAt) / 600);
+    return Math.max(0, (fuelStation.reserveEnd - this.at) / (fuelStation.reserveEnd - this.data.start));
+  }
+
+  get lowFuel() {
+    return this.needsFuel && this.fuel <= FUEL_WARNING;
+  }
+
+  get fuelAction(): FuelAction | null {
+    const foot = this.foot;
+    if (!this.needsFuel || foot?.mode !== 'walking') return null;
+    if (this.carryingFuel) return this.scooterDistance <= MOUNT_DISTANCE ? 'fill' : null;
+    // The accessible side is the driveway in front of the pump.
+    return Math.hypot(foot.at - fuelStation.at, foot.lane - (fuelStation.lane + 0.85)) <= 1.65
+      ? 'take'
+      : null;
+  }
+
+  useFuelAction() {
+    const action = this.fuelAction;
+    if (action === 'take') this.carryingFuel = true;
+    if (action === 'fill') {
+      this.carryingFuel = false;
+      this.fuelFillAt = this.at;
+    }
+    return action;
   }
 
   toggleMount(): MountResult {
@@ -214,22 +256,33 @@ export class Ride {
       return events;
     }
     this.steer = MathUtils.damp(this.steer, input.steer, 8, dt);
-    this.boosting = input.nitro && !input.brake && this.nitroCharge > 0;
+    const fuel = this.fuel;
+    const wasLow = this.lowFuel;
+    this.boosting = input.nitro && !input.brake && this.nitroCharge > 0 && !wasLow;
     if (this.boosting) this.nitroCharge = Math.max(0, this.nitroCharge - dt / 2.4);
     else if (!input.nitro) this.nitroCharge = Math.min(1, this.nitroCharge + dt / 6);
 
     const throttle = input.throttle || this.boosting;
-    const topSpeed = (this.upgrade === 'sidecar' ? 23.5 : 25) + (this.boosting ? 7.5 : 0);
+    const topSpeed = wasLow
+      ? MathUtils.lerp(8, 24, MathUtils.smoothstep(fuel, 0.04, FUEL_WARNING))
+      : (this.upgrade === 'sidecar' ? 23.5 : 25) + (this.boosting ? 7.5 : 0);
     const targetSpeed = input.brake ? 0 : throttle ? topSpeed : 0;
     const rate = input.brake ? 27 : this.boosting ? 20 : throttle ? 12 : 4.4;
-    this.speed += MathUtils.clamp(targetSpeed - this.speed, -rate * dt, rate * dt);
+    this.speed = fuel > 0 ? this.speed + MathUtils.clamp(targetSpeed - this.speed, -rate * dt, rate * dt) : 0;
     const previous = this.at;
     this.at += this.sign * this.speed * dt;
+    if (this.needsFuel && this.at >= fuelStation.reserveEnd) {
+      this.at = fuelStation.reserveEnd;
+      this.speed = 0;
+      if (fuel > 0) events.push('fuel-empty');
+    }
+    if (!wasLow && this.lowFuel) events.push('fuel-low');
     const halfWidth = this.data.route.halfWidth(this.at);
     const rightMargin = this.upgrade === 'sidecar' ? 1.28 : 0.46;
     const steerSpeed = Math.min(7.7, this.speed * 0.43);
     const side = this.lane * this.sign - this.steer * steerSpeed * dt * (this.airborne ? 0.5 : 1);
-    this.lane = this.sign * MathUtils.clamp(side, -halfWidth + 0.42, halfWidth - rightMargin);
+    const turnout = this.data.route === pizzaRoute && this.sign > 0 ? fuelTurnout(this.at) * 0.57 : 0;
+    this.lane = this.sign * MathUtils.clamp(side, -halfWidth - turnout + 0.42, halfWidth - rightMargin);
 
     let rampHeight = 0;
     let rampSlope = 0;

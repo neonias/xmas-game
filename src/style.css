@@ -670,10 +670,14 @@ kbd {
   }
 }
 
-.nitro {
+.gauges {
   position: absolute;
   bottom: max(84px, calc(env(safe-area-inset-bottom) + 52px));
   left: max(25px, env(safe-area-inset-left));
+  display: flex;
+  gap: 6px;
+}
+.gauge {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -688,7 +692,7 @@ kbd {
   font-size: 0.64rem;
   font-weight: 780;
 }
-.nitro progress {
+.gauge progress {
   appearance: none;
   border: 0;
   width: 64px;
@@ -698,20 +702,43 @@ kbd {
   background: #f6e1aa32;
   color: #f5cb79;
 }
-.nitro progress::-webkit-progress-bar {
+.gauge progress::-webkit-progress-bar {
   background: #f6e1aa32;
 }
-.nitro progress::-webkit-progress-value {
-  background: #f5cb79;
+.gauge progress::-webkit-progress-value {
+  background: currentColor;
   border-radius: 5px;
 }
-.nitro progress::-moz-progress-bar {
-  background: #f5cb79;
+.gauge progress::-moz-progress-bar {
+  background: currentColor;
   border-radius: 5px;
 }
-.nitro[data-active='true'] {
+#nitro[data-active='true'] {
   border-color: #ff955d;
   box-shadow: 0 0 15px #fd713452;
+}
+#fuel progress {
+  color: #a9d084;
+}
+#fuel[data-low='true'] progress {
+  color: #ffa466;
+}
+#fuel[data-low='true'] {
+  border-color: #ffa466;
+}
+.refuel {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: max(93px, calc(env(safe-area-inset-bottom) + 65px));
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.refuel kbd {
+  border-color: #25312766;
+}
+#game[data-refuel='true'] .notification {
+  bottom: max(150px, calc(env(safe-area-inset-bottom) + 122px));
 }
 #sound {
   display: grid;
@@ -726,9 +753,24 @@ kbd {
   padding-inline: 3px;
 }
 @media (any-pointer: coarse) {
-  .nitro {
-    left: 14px;
+  .gauges {
+    left: max(14px, calc(env(safe-area-inset-left) + 8px));
     bottom: max(133px, calc(env(safe-area-inset-bottom) + 115px));
+  }
+  .gauge progress {
+    width: 42px;
+  }
+  #game[data-mode='walking'] .gauges {
+    bottom: max(86px, calc(env(safe-area-inset-bottom) + 67px));
+  }
+  .refuel {
+    bottom: max(170px, calc(env(safe-area-inset-bottom) + 151px));
+  }
+  .refuel kbd {
+    display: none;
+  }
+  #game[data-refuel='true'] .notification {
+    bottom: max(224px, calc(env(safe-area-inset-bottom) + 206px));
   }
   .touch button[data-drive='nitro'] {
     width: 46px;

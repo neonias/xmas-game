@@ -79,6 +79,13 @@ export const pizzaRoute = new Route(
   [{ at: 302, gap: 7.6 }],
 );
 
+export const fuelStation = { at: 213, lane: -9.35, reserveEnd: 231, entry: 189, exit: 239 };
+
+export function fuelTurnout(at: number) {
+  const { entry, exit } = fuelStation;
+  return 5.3 * MathUtils.smoothstep(at, entry, 205) * (1 - MathUtils.smoothstep(at, 224, exit));
+}
+
 // The second route compresses the ten reference views into connected drivable sections.
 export const eggRoute = new Route(
   [

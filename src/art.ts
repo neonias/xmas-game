@@ -174,6 +174,16 @@ function head(parent: Group, face: 'daughter' | 'seller', center: XYZ, size = 1)
   return g;
 }
 
+export function fuelCanister() {
+  const can = new Group();
+  box(can, 0xbc993d, 0, 0.095, 0, 0.116, 0.17, 0.155);
+  box(can, 0xddb64d, 0, 0.095, 0, 0.124, 0.125, 0.136);
+  box(can, 0xe9c362, 0, 0.214, 0, 0.063, 0.022, 0.082);
+  for (const z of [-0.031, 0.031]) box(can, 0xe9c362, 0, 0.196, z, 0.055, 0.031, 0.023);
+  drum(can, 0x39362b, 0, 0.185, 0.057, 0.026, 0.031);
+  return can;
+}
+
 export function helmet() {
   const g = new Group();
   g.name = 'Teal and white full-face helmet';

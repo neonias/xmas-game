@@ -83,10 +83,19 @@
       <p id="notification" class="notification" role="status" hidden></p>
       <div id="speed" class="speed" hidden><strong id="speed-value">0</strong><span>km/h</span></div>
       <div id="foot-status" class="foot-status" hidden></div>
-      <div id="nitro" class="nitro" hidden>
-        <span>Nitro</span>
-        <progress id="nitro-charge" aria-label="Zásoba nitra" max="1" value="1"></progress>
+      <div class="gauges">
+        <div id="nitro" class="gauge" hidden>
+          <span>Nitro</span>
+          <progress id="nitro-charge" aria-label="Zásoba nitra" max="1" value="1"></progress>
+        </div>
+        <div id="fuel" class="gauge" hidden>
+          <span>Palivo</span>
+          <progress id="fuel-level" aria-label="Stav paliva" max="1" value="1"></progress>
+        </div>
       </div>
+      <button id="refuel" class="action refuel" type="button" aria-keyshortcuts="F" hidden>
+        <kbd aria-hidden="true">F</kbd> <span id="refuel-label">Vziať kanister</span>
+      </button>
       <aside id="keyboard" class="keyboard" aria-label="Ovládanie klávesnicou" hidden>
         <span><kbd>←</kbd> <kbd>→</kbd> Smer</span>
         <span><kbd>↑</kbd> <span id="up-label">Plyn</span></span>

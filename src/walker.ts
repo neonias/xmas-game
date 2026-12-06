@@ -1,5 +1,5 @@
 import { CanvasTexture, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D, SRGBColorSpace } from 'three';
-import { helmet, oval, rod } from './art';
+import { fuelCanister, helmet, oval, rod } from './art';
 import type { OnFoot } from './ride';
 
 function camouflage() {
@@ -32,6 +32,7 @@ export class Walker {
   private readonly body = new Group();
   private readonly head: Object3D;
   private readonly headgear = helmet();
+  private readonly canister = fuelCanister();
   private readonly limbs;
 
   constructor(riderHead: Object3D) {
@@ -70,6 +71,10 @@ export class Walker {
       oval(elbow, skin, 0, -0.285, 0.01, 0.041, 0.064, 0.034);
       rod(elbow, skin, [side * -0.025, -0.25, 0.018], [side * -0.034, -0.293, 0.032], 0.014);
       shoulder.rotation.z = side * 0.12;
+      if (side < 0) {
+        this.canister.position.set(-0.027, -0.5, 0.02);
+        elbow.add(this.canister);
+      }
       return { thigh, shin, shoe, shoulder, elbow, side };
     });
     this.root.traverse((object) => {
@@ -85,7 +90,8 @@ export class Walker {
     this.headgear.visible = wearingHelmet;
   }
 
-  pose(foot: OnFoot) {
+  pose(foot: OnFoot, carryingFuel: boolean) {
+    this.canister.visible = carryingFuel;
     const step = MathUtils.smoothstep(foot.transition, 0, 1);
     const rise = foot.mode === 'dismounting' ? step : foot.mode === 'mounting' ? 1 - step : 1;
     this.body.scale.y = MathUtils.lerp(0.82, 1, rise);
@@ -99,6 +105,10 @@ export class Walker {
       shoe.rotation.x = -(thigh.rotation.x + shin.rotation.x) * 0.62;
       shoulder.rotation.x = -swing * 0.34 - (1 - rise) * 0.18;
       elbow.rotation.x = -0.1 - Math.max(0, swing) * 0.4;
+      if (carryingFuel && side < 0) {
+        shoulder.rotation.x = -0.1 - swing * 0.1;
+        elbow.rotation.x = -0.06;
+      }
     }
   }
 }

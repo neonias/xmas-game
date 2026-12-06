@@ -42,6 +42,7 @@ import {
   box,
   drum,
   eggBasket,
+  fuelCanister,
   helmet,
   house,
   oval,
@@ -55,6 +56,8 @@ import {
 import {
   direction,
   eggRoute,
+  fuelStation,
+  fuelTurnout,
   type Leg,
   legPlan,
   pizzaCoins,
@@ -133,6 +136,7 @@ function surfaceStrip(
   material: MeshStandardMaterial,
   width: (s: number) => number,
   y: number,
+  turnout?: (s: number) => number,
 ) {
   const vertices: number[] = [],
     indices: number[] = [],
@@ -144,9 +148,10 @@ function surfaceStrip(
     const half = width(s);
     for (let j = 0; j <= sides; j++) {
       const t = j / sides;
-      const { position } = route.coord(s, (t * 2 - 1) * half, y);
+      const lane = MathUtils.lerp(-half - (turnout?.(s) ?? 0), half, t);
+      const { position } = route.coord(s, lane, y);
       vertices.push(...position.toArray());
-      uvs.push((t * 2 - 1) * half * 0.19, s * 0.19);
+      uvs.push(lane * 0.19, s * 0.19);
       const a = i * (sides + 1) + j;
       if (i < rows && j < sides) indices.push(a, a + sides + 1, a + 1, a + 1, a + sides + 1, a + sides + 2);
     }
@@ -299,7 +304,81 @@ function orient(group: Group, route: Route, at: number, lane: number, angle = 0)
   group.rotation.y = loc.yaw + angle;
 }
 
-type SceneScenery = { group: Group; actors: Group; focus: Map<string, Vector3> };
+function addFuelStation(source: Group, actors: Group, route: Route) {
+  const station = new Group();
+  orient(station, route, fuelStation.at, fuelStation.lane);
+  const blue = 0x21635e;
+  const gold = 0xefbd60;
+  const ivory = 0xf2eed9;
+  box(station, 0xbeb9a3, 0, 0.08, 0, 1.28, 0.18, 5.3);
+  box(station, ivory, 0, 0.83, 0, 0.58, 1.45, 0.93);
+  box(station, blue, 0.308, 0.64, 0, 0.088, 0.89, 0.84);
+  box(station, 0x344c49, 0.317, 1.25, 0, 0.067, 0.36, 0.74);
+  const display = signMaterial('95', { background: '#293f3c', color: '#fff3bb' });
+  const screen = new Mesh(new PlaneGeometry(0.65, 0.23), display);
+  screen.position.set(0.356, 1.26, 0);
+  screen.rotation.y = Math.PI / 2;
+  station.add(screen);
+  const hose: [number, number, number][] = [
+    [0.08, 1.18, -0.45],
+    [0.2, 0.38, -0.67],
+    [0.33, 0.39, -0.65],
+    [0.38, 0.95, -0.51],
+  ];
+  for (let i = 1; i < hose.length; i++) rod(station, 0x242b2a, hose[i - 1], hose[i], 0.026);
+  box(station, gold, 0.39, 0.98, -0.49, 0.1, 0.17, 0.08);
+  const can = fuelCanister();
+  can.position.set(0.34, 0.17, 0.62);
+  station.add(can);
+  actors.attach(can);
+  can.traverse((part) => {
+    if (part instanceof Mesh) part.castShadow = true;
+  });
+  for (const z of [-2.15, 2.15]) box(station, ivory, -0.41, 1.48, z, 0.2, 2.9, 0.2);
+  box(station, ivory, 0.22, 2.97, 0, 4.55, 0.2, 7.3);
+  box(station, blue, 0.22, 3.17, 0, 4.66, 0.28, 7.4);
+  box(station, gold, 0.22, 3.33, 0, 4.69, 0.075, 7.43);
+  const brand = signMaterial('PALIVO', { background: '#21635e', color: '#fff7da' });
+  for (const [x, z, angle] of [
+    [2.56, 0, Math.PI / 2],
+    [0.22, -3.72, Math.PI],
+  ]) {
+    const fascia = new Mesh(new PlaneGeometry(2.2, 0.28), brand);
+    fascia.position.set(x, 3.17, z);
+    fascia.rotation.y = angle;
+    station.add(fascia);
+  }
+  box(station, 0xc3b297, -4.55, 0.74, 0.55, 2.8, 2.05, 4.65);
+  box(station, 0x3c5a51, -4.55, 1.82, 0.55, 3.07, 0.2, 4.95);
+  box(station, 0x6a9185, -3.136, 1.03, -0.44, 0.05, 0.93, 1.38);
+  box(station, 0x344c49, -3.137, 0.65, 1.48, 0.06, 1.58, 0.84);
+  source.add(station);
+  for (const at of [157, 189]) {
+    const sign = new Group();
+    orient(sign, route, at, -route.halfWidth(at) - 0.9);
+    box(sign, 0x7d8477, 0, 0.83, 0, 0.09, 2.26, 0.09);
+    box(
+      sign,
+      signMaterial('PALIVO  →', { background: '#21635e', color: '#fff7da' }),
+      0,
+      1.82,
+      -0.06,
+      1.9,
+      0.53,
+      0.08,
+    );
+    source.add(sign);
+  }
+  for (let at = fuelStation.entry + 7; at <= fuelStation.exit - 7; at += 4) {
+    const mark = new Group();
+    orient(mark, route, at, -route.halfWidth(at) - 0.1);
+    box(mark, gold, 0, 0.041, 0, 0.1, 0.02, 1.6);
+    source.add(mark);
+  }
+  return can;
+}
+
+type SceneScenery = { group: Group; actors: Group; focus: Map<string, Vector3>; fuelCan?: Group };
 function scenery(route: Route) {
   const group = new Group(),
     actors = new Group(),
@@ -319,14 +398,16 @@ function scenery(route: Route) {
   ground.receiveShadow = true;
   group.add(ground);
   let edge = 0;
+  const turnout = route === pizzaRoute ? fuelTurnout : undefined;
   for (const moat of route.moats) {
     const bank = moat.at - moat.gap / 2;
-    surfaceStrip(route, group, edge, bank, asphalt, (s) => route.halfWidth(s), 0.027);
-    surfaceStrip(route, group, edge, bank, shoulder, (s) => route.halfWidth(s) + 0.72, -0.035);
+    surfaceStrip(route, group, edge, bank, asphalt, (s) => route.halfWidth(s), 0.027, turnout);
+    surfaceStrip(route, group, edge, bank, shoulder, (s) => route.halfWidth(s) + 0.72, -0.035, turnout);
     edge = moat.at + moat.gap / 2;
   }
   surfaceStrip(route, group, edge, route.length, asphalt, (s) => route.halfWidth(s), 0.027);
   surfaceStrip(route, group, edge, route.length, shoulder, (s) => route.halfWidth(s) + 0.72, -0.035);
+  const fuelCan = turnout ? addFuelStation(source, actors, route) : undefined;
   const random = rng(route === pizzaRoute ? 583 : 1277);
   const dashGeometry = new BoxGeometry(0.125, 0.01, 2.4);
   for (let s = 5; s < route.length - 3; s += 7.8) {
@@ -458,6 +539,7 @@ function scenery(route: Route) {
     )
       continue;
     const side = at % 2 > 0 ? 1 : -1;
+    if (turnout && side < 0 && at >= fuelStation.entry - 8 && at <= fuelStation.exit + 4) continue;
     const loc = route.coord(at, side * (route.halfWidth(at) + 2.48));
     const pole = box(source, 0x797367, loc.position.x, loc.position.y + 2.9, loc.position.z, 0.157, 6, 0.156);
     pole.rotation.z = (random() - 0.5) * 0.045;
@@ -471,6 +553,7 @@ function scenery(route: Route) {
   );
   for (let s = 7; s < route.length - 5; s += 5.8) {
     for (const sign of [-1, 1]) {
+      if (turnout && sign < 0 && s >= fuelStation.entry - 5 && s <= fuelStation.exit + 4) continue;
       const clear =
         route.landmarks.some((p) => Math.abs(p.at - s) < (p.kind === 'fence' ? 8 : 17)) ||
         route.moats.some((p) => Math.abs(p.at - s) < 12);
@@ -532,7 +615,7 @@ function scenery(route: Route) {
   }
   moatAndRamp(source, route);
   group.add(bake(source), actors);
-  return { group, actors, focus } satisfies SceneScenery;
+  return { group, actors, focus, fuelCan } satisfies SceneScenery;
 }
 
 function eventScenery(leg: Leg) {
@@ -841,6 +924,9 @@ export class World {
     this.clock += Math.min(0.1, dt);
     this.cargo.visible = carryingPizza;
     this.eggs.visible = carryingEggs;
+    if (this.active.fuelCan) {
+      this.active.fuelCan.visible = ride.leg !== 'outbound' || (ride.needsFuel && !ride.carryingFuel);
+    }
     const grandmotherBasket = this.active.actors.getObjectByName(this.eggs.name);
     if (grandmotherBasket) grandmotherBasket.visible = !carryingEggs;
     const sellerCargo = this.active.actors.getObjectByName('Krabica s pizzou');
@@ -868,7 +954,8 @@ export class World {
     this.walker.root.visible = !!foot;
     let walkingPoint: typeof routePoint | undefined;
     if (foot) {
-      const verge = Math.abs(foot.lane) - road.halfWidth(foot.at);
+      const turnout = road === pizzaRoute && foot.lane < 0 ? fuelTurnout(foot.at) : 0;
+      const verge = Math.abs(foot.lane) - road.halfWidth(foot.at) - turnout;
       const floor =
         0.027 -
         0.062 * MathUtils.smoothstep(verge, -0.07, 0.18) -
@@ -876,7 +963,7 @@ export class World {
       walkingPoint = road.coord(foot.at, foot.lane, floor);
       this.walker.root.position.copy(walkingPoint.position);
       this.walker.root.rotation.y = walkingPoint.yaw + (sign < 0 ? Math.PI : 0) + foot.facing;
-      this.walker.pose(foot);
+      this.walker.pose(foot, ride.carryingFuel);
     }
     this.rig.position.copy(routePoint.position);
     const aimYaw = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), riderYaw - ride.steer * 0.105);

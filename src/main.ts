@@ -48,6 +48,10 @@ const touchDirections = touch.querySelectorAll<HTMLButtonElement>('button[data-d
 const touchNitro = touch.querySelector<HTMLButtonElement>('[data-drive="nitro"]')!;
 const nitro = element('nitro');
 const nitroCharge = element<HTMLProgressElement>('nitro-charge');
+const fuel = element('fuel');
+const fuelLevel = element<HTMLProgressElement>('fuel-level');
+const refuelButton = element<HTMLButtonElement>('refuel');
+const refuelLabel = element('refuel-label');
 const soundButton = element<HTMLButtonElement>('sound');
 const audio = new ScooterAudio();
 
@@ -158,6 +162,9 @@ function visual(next: Screen, camera: Shot) {
   pauseButton.hidden = !riding;
   soundButton.hidden = !riding && next !== 'paused';
   nitro.hidden = !riding || !!ride.foot;
+  fuel.hidden = !riding || ride.leg !== 'outbound';
+  refuelButton.hidden = true;
+  delete game.dataset.refuel;
   speed.hidden = !riding || !!ride.foot;
   footStatus.hidden = !riding || !ride.foot;
   keyboard.hidden = !riding;
@@ -565,7 +572,9 @@ function message(text: string, priority = false) {
 }
 function toggleMount() {
   if (screen !== 'riding') return;
-  switch (ride.toggleMount()) {
+  const fueled = ride.fuelAction === 'fill' && ride.useFuelAction() === 'fill';
+  const result = ride.toggleMount();
+  switch (result) {
     case 'moving':
       message('Najprv zabrzdi a zastav.');
       return;
@@ -580,7 +589,17 @@ function toggleMount() {
   }
   clearInput();
   noticeTime = 0;
+  noticePriority = false;
   notice.hidden = true;
+  if (fueled) message('Natankované! Môžeš pokračovať do Huberta.');
+  else if (result === 'dismounted' && ride.lowFuel) message('Pri stojane vezmi kanister a vráť sa k skútru.');
+  refreshHud();
+}
+function useFuel() {
+  if (screen !== 'riding') return;
+  const action = ride.useFuelAction();
+  if (action === 'take') message('Máš kanister. Vráť sa k skútru a doplň palivo.');
+  if (action === 'fill') message('Natankované! Nasadni a pokračuj do Huberta.');
   refreshHud();
 }
 function timeout() {
@@ -637,6 +656,8 @@ function tick() {
       message('Hav! Padá strom!', true);
     }
     if (event === 'splash') message('Rozbehni sa a prejdi stredom rampy.', true);
+    if (event === 'fuel-low') message('Dochádza palivo. Odboč doprava k čerpacej stanici.', true);
+    if (event === 'fuel-empty') message('Palivo sa minulo. Zosadni a choď k stojanu.', true);
     if (event === 'hit') {
       if (ride.upgrade === 'sidecar') {
         audio.bark();
@@ -691,16 +712,32 @@ function refreshHud() {
     if (footStatus.textContent !== status) footStatus.textContent = status;
   }
   level.textContent = labels[ride.leg][0];
-  objective.textContent = labels[ride.leg][1];
+  const task = ride.lowFuel
+    ? walking
+      ? ride.carryingFuel
+        ? 'Vráť sa ku skútru'
+        : 'Vezmi kanister'
+      : 'Natankuj'
+    : labels[ride.leg][1];
+  if (objective.textContent !== task) objective.textContent = task;
   speedValue.textContent = String(Math.round(ride.speed * 3.6));
   progress.style.width = `${ride.progress * 100}%`;
   nitroCharge.value = ride.nitroCharge;
   nitro.dataset.active = String(ride.boosting);
   if (ride.leg === 'outbound') {
+    fuelLevel.value = ride.fuel;
+    fuel.dataset.low = String(ride.lowFuel);
     metricValue.textContent = `${ride.collected.size} / ${PRICE}`;
     metric.setAttribute('aria-label', `Nazbierané mince: ${ride.collected.size} z ${PRICE}`);
   } else {
     refreshStopwatch();
+  }
+  const fuelAction = ride.fuelAction;
+  const fuelTask = fuelAction === 'fill' ? 'Doplniť palivo' : 'Vziať kanister';
+  if (refuelLabel.textContent !== fuelTask) refuelLabel.textContent = fuelTask;
+  if (refuelButton.hidden === !!fuelAction) {
+    refuelButton.hidden = !fuelAction;
+    game.dataset.refuel = String(!!fuelAction);
   }
 }
 
@@ -723,7 +760,7 @@ function frame(now: number) {
   const carryingPizza = checkpoint.phase === 'delivery' && ride.leg === 'delivery' && screen !== 'hubert';
   audio.update(
     dt,
-    driving && !ride.foot,
+    driving && !ride.foot && ride.fuel > 0,
     ride.speed,
     !pressed('brake') && (pressed('throttle') || ride.boosting),
   );
@@ -762,6 +799,7 @@ canvas.addEventListener('click', (event) => {
 });
 pauseButton.addEventListener('click', pause);
 touchMount.addEventListener('click', toggleMount);
+refuelButton.addEventListener('click', useFuel);
 function labelSound() {
   const title = audio.muted ? 'Zapnúť zvuk hry' : 'Stíšiť zvuk hry';
   soundButton.title = title;
@@ -781,6 +819,10 @@ window.addEventListener('keydown', (event) => {
   if (screen === 'riding' && event.code === 'KeyE') {
     event.preventDefault();
     if (!event.repeat) toggleMount();
+  }
+  if (screen === 'riding' && event.code === 'KeyF' && ride.fuelAction) {
+    event.preventDefault();
+    if (!event.repeat) useFuel();
   }
   if (screen === 'riding' && bindings[event.code]) {
     event.preventDefault();
