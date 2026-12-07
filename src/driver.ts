@@ -13,16 +13,11 @@ import {
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { box, fuelCanister, helmet } from './art';
+import { aimArm, type ArmBones } from './arm-pose';
 import { rucksack, tapeRoll, wrench } from './repair-art';
 import type { OnFoot, Repair } from './ride';
 
-type Arm = {
-  upper: Bone;
-  lower: Bone;
-  hand: Bone;
-  fingers: Vector3;
-  side: number;
-};
+type Arm = ArmBones & { side: number };
 
 const down = new Vector3(0, -1, 0);
 const forward = new Vector3(0, 0, 1);
@@ -115,40 +110,13 @@ export class Driver extends Group {
     for (const mesh of this.face) mesh.visible = !wearingHelmet;
   }
 
-  private aimArm(arm: Arm, wrist: Vector3, pole: Vector3, palm?: Vector3) {
-    const { upper, lower, hand } = arm;
-    const frame = upper.parent!;
-    const goal = frame.worldToLocal(wrist.clone()).sub(upper.position);
-    const axis = goal.clone().normalize();
-    const length1 = lower.position.length();
-    const length2 = hand.position.length();
-    const distance = MathUtils.clamp(goal.length(), 0.1, length1 + length2 - 0.004);
-    const bend = frame.worldToLocal(pole.clone()).sub(upper.position);
-    bend.addScaledVector(axis, -bend.dot(axis)).normalize();
-    const along = (length1 ** 2 + distance ** 2 - length2 ** 2) / (2 * distance);
-    const elbow = axis
-      .clone()
-      .multiplyScalar(along)
-      .addScaledVector(bend, Math.sqrt(length1 ** 2 - along ** 2));
-    upper.quaternion.setFromUnitVectors(lower.position.clone().normalize(), elbow.clone().normalize());
-    const forearm = axis
-      .multiplyScalar(distance)
-      .sub(elbow)
-      .applyQuaternion(upper.quaternion.clone().invert());
-    lower.quaternion.setFromUnitVectors(hand.position.clone().normalize(), forearm.normalize());
-    const parentRotation = lower.getWorldQuaternion(new Quaternion()).invert();
-    if (palm) {
-      hand.quaternion.setFromUnitVectors(arm.fingers, palm.clone().applyQuaternion(parentRotation));
-    }
-  }
-
   private grip(arm: Arm, center: Vector3, fingers = down) {
     const wrist = center.clone().addScaledVector(fingers, -0.08);
     const pole = new Vector3(arm.side * 0.53, 0.93, -0.14);
     const direction = this.localToWorld(center.clone().add(fingers))
       .sub(this.localToWorld(center.clone()))
       .normalize();
-    this.aimArm(arm, this.localToWorld(wrist), this.localToWorld(pole), direction);
+    aimArm(arm, this.localToWorld(wrist), this.localToWorld(pole), direction);
     return this.worldToLocal(arm.hand.localToWorld(arm.fingers.clone().multiplyScalar(0.08)));
   }
 
@@ -156,7 +124,7 @@ export class Driver extends Group {
     for (const arm of this.arms) {
       const palm = arm.hand.getWorldQuaternion(new Quaternion());
       const target = handlebar.localToWorld(new Vector3(arm.side * 0.272, 0.005, -0.105));
-      this.aimArm(arm, target, this.localToWorld(new Vector3(arm.side * 0.7, 0.85, -0.25)));
+      aimArm(arm, target, this.localToWorld(new Vector3(arm.side * 0.7, 0.85, -0.25)));
       arm.hand.quaternion.copy(arm.lower.getWorldQuaternion(new Quaternion()).invert().multiply(palm));
     }
   }

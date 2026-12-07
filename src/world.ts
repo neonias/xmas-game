@@ -35,13 +35,13 @@ import {
   MathUtils,
   ACESFilmicToneMapping,
 } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import scooterUrl from '../assets/yamaha-xmax.glb?url';
 import driverUrl from '../assets/driver-2.glb?url';
 import neighborUrl from '../assets/neighbor.glb?url';
+import sisterUrl from '../assets/sister.glb?url';
 import {
   box,
-  Daughter,
   drum,
   EggBasket,
   eggMesh,
@@ -58,6 +58,7 @@ import {
 } from './art';
 import { Neighbor } from './neighbor';
 import { Driver } from './driver';
+import { Sister } from './sister';
 import {
   direction,
   eggRoute,
@@ -74,7 +75,7 @@ import {
   TREE_FALL_DISTANCE,
   type Route,
 } from './route';
-import { type Ride, type Upgrade } from './ride';
+import { REQUIRED_EGGS, type Ride, type Upgrade } from './ride';
 import { windscreenDamage } from './repair-art';
 
 function rng(seed: number) {
@@ -454,7 +455,7 @@ type SceneScenery = {
   fuelCan?: Group;
   neighbor?: ReturnType<typeof addNeighbor>;
 };
-function scenery(route: Route, neighborModel?: Neighbor) {
+function scenery(route: Route, sister: Sister, neighborModel?: Neighbor) {
   const group = new Group(),
     actors = new Group(),
     source = new Group(),
@@ -540,7 +541,7 @@ function scenery(route: Route, neighborModel?: Neighbor) {
       orient(g, route, at, lane, (-side * Math.PI) / 2);
       source.add(g);
       if (kind === 'home' || kind === 'hubert' || kind === 'grandmother') {
-        const actor = kind === 'home' ? new Daughter() : person(kind === 'hubert' ? 'seller' : 'grandmother');
+        const actor = kind === 'home' ? sister : person(kind === 'hubert' ? 'seller' : 'grandmother');
         const standingLane = side * (route.halfWidth(at) + (kind === 'home' ? -0.46 : 0.94));
         orient(
           actor,
@@ -551,7 +552,7 @@ function scenery(route: Route, neighborModel?: Neighbor) {
         );
         actor.name = kind;
         actor.userData.restYaw = actor.rotation.y;
-        if (actor instanceof Daughter) actor.userData.homePosition = actor.position.clone();
+        if (actor instanceof Sister) actor.homePosition.copy(actor.position);
         actors.add(actor);
         focus.set(kind, actor.position.clone().add(new Vector3(0, 1.02, 0)));
         const paving = new Group();
@@ -828,15 +829,22 @@ export class World {
   static async create(canvas: HTMLCanvasElement) {
     const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     const loader = new GLTFLoader();
-    const [scooter, driver, neighbor] = await Promise.all([
+    const [scooter, driver, neighbor, sister] = await Promise.all([
       loader.loadAsync(scooterUrl),
       loader.loadAsync(driverUrl),
       loader.loadAsync(neighborUrl),
+      loader.loadAsync(sisterUrl),
     ]);
-    return new World(renderer, scooter.scene, new Driver(driver), new Neighbor(neighbor));
+    return new World(renderer, scooter.scene, new Driver(driver), new Neighbor(neighbor), sister);
   }
 
-  private constructor(renderer: WebGLRenderer, scooter: Object3D, driver: Driver, neighbor: Neighbor) {
+  private constructor(
+    renderer: WebGLRenderer,
+    scooter: Object3D,
+    driver: Driver,
+    neighbor: Neighbor,
+    sister: GLTF,
+  ) {
     this.renderer = renderer;
     this.scooter = scooter;
     this.driver = driver;
@@ -853,7 +861,10 @@ export class World {
     this.rearWheel = named('Rear wheel');
     this.passenger = sidecar(named('Sidecar front mount').position, named('Sidecar rear mount').position);
     this.realmSetup();
-    this.realms = { pizza: scenery(pizzaRoute), eggs: scenery(eggRoute, neighbor) };
+    this.realms = {
+      pizza: scenery(pizzaRoute, new Sister(sister)),
+      eggs: scenery(eggRoute, new Sister(sister), neighbor),
+    };
     this.active = this.realms.pizza;
     this.scene.add(this.active.group, this.reactions.stage);
     new ResizeObserver(() => this.resize()).observe(this.renderer.domElement);
@@ -1024,17 +1035,16 @@ export class World {
     this.dropTime = 0;
   }
 
-  private animateHandoff(daughter: Daughter, ride: Ride, time: number, camera: Vector3) {
-    const home = daughter.userData.homePosition as Vector3;
+  private animateHandoff(daughter: Sister, ride: Ride, time: number, camera: Vector3, dt: number) {
+    const home = daughter.homePosition;
     const source = this.eggs.getWorldPosition(new Vector3());
     const side = ride.data.route.coord(ride.at).side;
-    const destination = source.clone().addScaledVector(side, -0.59);
-    destination.z += 0.16;
+    const destination = source.clone().addScaledVector(side, -0.51);
+    destination.z += 0.11;
     destination.y = home.y + 0.026;
     const walk = MathUtils.smoothstep(time, 0.05, 2.45);
     daughter.position.copy(home).lerp(destination, walk);
     const walking = walk > 0 && walk < 1;
-    if (walking) daughter.position.y += Math.abs(Math.sin(walk * 28)) * 0.031;
     const path = destination.clone().sub(home);
     const walkYaw = Math.atan2(path.x, path.z);
     const pickYaw = Math.atan2(source.x - destination.x, source.z - destination.z);
@@ -1060,7 +1070,10 @@ export class World {
         MathUtils.smoothstep(time, 5.15, 5.35) *
         (1 - MathUtils.smoothstep(time, 5.38, 6.35)) *
         0.14;
-    daughter.pose(walk * 28, walking ? 1 : 0, handBasket, reach, bite, chew, growth);
+    const pace = walking
+      ? MathUtils.smoothstep(time, 0.05, 0.36) * (1 - MathUtils.smoothstep(time, 2.06, 2.45))
+      : 0;
+    daughter.pose(dt, walk * 28, pace, growth, { basket: handBasket, reach, lift, bite, chew });
     this.eggs.visible = time < 2.92;
     this.heldBasket.visible = time >= 2.92;
     this.heldBasket.position.copy(daughter.localToWorld(handBasket));
@@ -1291,8 +1304,8 @@ export class World {
       camera.addScaledVector(routePoint.tangent, mobile ? 3.85 - focus * 0.6 : 3.1 - focus * 0.4);
       camera.y = 1.98 - focus * 0.24;
       const daughter = this.active.actors.getObjectByName('home');
-      if (daughter instanceof Daughter && handoffTime !== null) {
-        this.animateHandoff(daughter, ride, handoffTime, camera);
+      if (daughter instanceof Sister && handoffTime !== null) {
+        this.animateHandoff(daughter, ride, handoffTime, camera, dt);
         look.lerp(daughter.position, mobile ? MathUtils.lerp(0.49, 0.63, focus) : 0.56);
       }
       look.y = 0.88 + focus * 0.18;
@@ -1348,17 +1361,16 @@ export class World {
     for (const speaker of ['home', 'grandmother'] as const) {
       const actor = this.active.actors.getObjectByName(speaker);
       if (!actor) continue;
-      if (actor instanceof Daughter) {
+      if (actor instanceof Sister) {
         if (shot === 'eggs-handoff') continue;
-        actor.position.copy(actor.userData.homePosition);
+        actor.position.copy(actor.homePosition);
         actor.pose(
+          dt,
           0,
           0,
-          undefined,
-          0,
-          0,
-          0,
-          (ride.leg === 'eggs-return' && (shot === 'home-gift' || shot === 'home-handoff')) ||
+          (ride.leg === 'eggs-return' &&
+            ride.eggs >= REQUIRED_EGGS &&
+            (shot === 'home-gift' || shot === 'home-handoff')) ||
             ride.leg === 'neighbor'
             ? 1
             : 0,

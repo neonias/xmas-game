@@ -139,36 +139,25 @@ export function signMaterial(
 const skin = 0xd7a588,
   lip = 0x9b6555,
   black = 0x24282c;
-function head(parent: Group, face: 'daughter' | 'seller', center: XYZ, size = 1) {
+function sellerHead(parent: Group, center: XYZ, size = 1) {
   const [x, y, z] = center;
   const g = new Group();
   g.position.set(x, y, z);
   g.scale.setScalar(size);
   parent.add(g);
-  const hair = face === 'daughter' ? 0x9a774e : face === 'seller' ? 0x4c3a2f : 0x746d5d;
+  const hair = 0x4c3a2f;
   oval(g, skin, 0, 0, 0, 0.094, 0.124, 0.091);
   oval(g, skin, 0, -0.045, 0.025, 0.077, 0.073, 0.08);
   oval(g, hair, 0, 0.064, -0.015, 0.099, 0.071, 0.088);
   oval(g, hair, 0, 0.012, -0.047, 0.096, 0.088, 0.054);
-  if (face === 'daughter') {
-    for (const sign of [-1, 1]) {
-      oval(g, hair, 0.078 * sign, -0.066, -0.025, 0.037, 0.163, 0.065);
-      oval(g, 0xb99968, 0.092 * sign, -0.119, 0.012, 0.026, 0.13, 0.052);
-    }
-    const fringe = oval(g, hair, -0.027, 0.073, 0.052, 0.059, 0.028, 0.045);
-    fringe.rotation.z = -0.37;
-  } else {
-    const fringe = oval(g, hair, -0.024, 0.084, 0.045, 0.065, 0.037, 0.064);
-    fringe.rotation.z = 0.27;
-  }
+  const fringe = oval(g, hair, -0.024, 0.084, 0.045, 0.065, 0.037, 0.064);
+  fringe.rotation.z = 0.27;
   for (const side of [-1, 1]) {
     oval(g, skin, side * 0.091, -0.008, -0.004, 0.016, 0.027, 0.014);
     oval(g, 0x684d40, side * 0.034, 0.026, 0.086, 0.022, 0.005, 0.006);
     oval(g, 0xf5ebda, side * 0.034, 0.012, 0.087, 0.014, 0.006, 0.005);
     oval(g, 0x354c4a, side * 0.034, 0.012, 0.092, 0.005, 0.006, 0.003);
-    if (face === 'daughter') ring(g, 0x242225, side * 0.041, 0.007, 0.094, 0.025, 0.02);
   }
-  if (face === 'daughter') box(g, 0x242225, 0, 0.012, 0.096, 0.026, 0.005, 0.006);
   oval(g, skin, 0, -0.012, 0.094, 0.019, 0.027, 0.022);
   oval(g, lip, 0, -0.053, 0.091, 0.028, 0.005, 0.006);
   return g;
@@ -307,98 +296,6 @@ export function pizzaBox() {
   return g;
 }
 
-export class Daughter extends Group {
-  private readonly blouse = new Group();
-  private readonly hips = new Group();
-  private readonly face = head(this, 'daughter', [0, 1.55, 0], 1.04);
-  private readonly arms;
-  private readonly legs;
-
-  constructor() {
-    super();
-    const top = 0xa82d3b;
-    const trousers = 0x30374c;
-    this.blouse.position.set(0, 1.13, 0);
-    this.hips.position.set(0, 0.838, 0);
-    this.add(this.blouse, this.hips);
-    oval(this.blouse, top, 0, 0, 0, 0.203, 0.287, 0.121);
-    for (const side of [-1, 1]) oval(this.blouse, top, side * 0.075, 0.067, 0.054, 0.101, 0.116, 0.091);
-    oval(this.hips, trousers, 0, 0, 0, 0.174, 0.112, 0.119);
-    drum(this, skin, 0, 1.4, 0, 0.05, 0.108);
-    oval(this.blouse, 0xf4eee4, 0, 0.005, 0.129, 0.1, 0.063, 0.016);
-    oval(this.blouse, 0xf4eee4, 0, 0.088, 0.139, 0.053, 0.041, 0.016);
-    oval(this.blouse, 0xd69b49, 0.039, 0.087, 0.158, 0.02, 0.013, 0.012);
-    for (let i = 0; i < 9; i++)
-      oval(
-        this.blouse,
-        0xe8c2ad,
-        ((i % 3) - 1) * 0.083,
-        -0.095 + Math.floor(i / 3) * 0.1,
-        0.122,
-        0.009,
-        0.009,
-        0.007,
-      );
-    this.arms = [-1, 1].map((side) => ({
-      side,
-      upper: rod(this, top, [0, 0, 0], [0, 1, 0], 0.065, true),
-      lower: rod(this, top, [0, 0, 0], [0, 1, 0], 0.055, true),
-      hand: oval(this, skin, 0, 0, 0, 0.039, 0.044, 0.037),
-    }));
-    this.legs = [-1, 1].map((side) => {
-      const thigh = new Group();
-      thigh.position.set(side * 0.105, 0.83, 0);
-      const shin = new Group();
-      shin.position.y = -0.4;
-      this.add(thigh);
-      thigh.add(shin);
-      rod(thigh, trousers, [0, 0, 0], [0, -0.4, 0], 0.079, true);
-      rod(shin, trousers, [0, 0, 0], [0, -0.33, 0.016], 0.057, true);
-      oval(shin, 0x29302f, 0, -0.373, 0.065, 0.061, 0.055, 0.11);
-      return { thigh, shin, side };
-    });
-    this.pose();
-    this.traverse((object) => {
-      if (object instanceof Mesh) object.castShadow = true;
-    });
-  }
-
-  pose(stride = 0, pace = 0, basket?: Vector3, reach = 0, bite = 0, chew = 0, growth = 0) {
-    this.blouse.scale.set(1 + growth * 0.2, 1 + growth * 0.055, 1 + growth * 0.63);
-    this.hips.scale.set(1 + growth * 0.32, 1 + growth * 0.12, 1 + growth * 0.65);
-    this.hips.position.z = -growth * 0.037;
-    this.face.rotation.x = bite * 0.1 + chew * 0.045;
-    for (const { thigh, shin, side } of this.legs) {
-      const swing = Math.sin(stride + (side < 0 ? Math.PI : 0)) * pace;
-      thigh.rotation.x = swing * 0.42;
-      shin.rotation.x = Math.max(0, -swing) * 0.66;
-    }
-    for (const { side, upper, lower, hand } of this.arms) {
-      const shoulder = new Vector3(side * 0.155, 1.3, 0);
-      const down = new Vector3(side * 0.17, 0.865, 0.073 + Math.sin(stride) * pace * side * 0.13);
-      if (basket) down.lerp(basket.clone().add(new Vector3(side * 0.125, 0.036, 0.002)), reach);
-      if (side > 0) down.lerp(new Vector3(0.013, 1.465, 0.125), bite);
-      const elbow = shoulder.clone().lerp(down, 0.46);
-      elbow.x += side * (0.047 + bite * 0.018);
-      elbow.z -= Math.max(0, (down.y - 0.9) * 0.37);
-      for (const [mesh, from, to] of [
-        [upper, shoulder, elbow],
-        [lower, elbow, down],
-      ] as const) {
-        const axis = to.clone().sub(from);
-        mesh.position.copy(from).lerp(to, 0.5);
-        mesh.scale.y = axis.length();
-        mesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), axis.normalize());
-      }
-      hand.position.copy(down);
-    }
-  }
-
-  eggGrip(target: Vector3) {
-    return target.copy(this.arms[1].hand.position).add(new Vector3(-0.02, 0.031, 0.015));
-  }
-}
-
 export function person(kind: 'seller' | 'grandmother') {
   const g = new Group();
   const top = kind === 'grandmother' ? 0xaaa79c : 0x394b48;
@@ -409,7 +306,7 @@ export function person(kind: 'seller' | 'grandmother') {
   oval(g, trousers, 0, 0.838, 0, 0.169, 0.103, 0.101);
   drum(g, skin, 0, 1.4, 0, 0.05, 0.108);
   if (kind === 'grandmother') grandmotherHead(g);
-  else head(g, 'seller', [0, 1.55, 0], 1.04);
+  else sellerHead(g, [0, 1.55, 0], 1.04);
   for (const sign of [-1, 1]) {
     const wristZ = 0.34;
     const wristY = 1.04;

@@ -196,8 +196,8 @@ const boneLayout = [
   ['Spine', 'Hips', [0, 1.03, -0.006]],
   ['Chest', 'Spine', [0, 1.19, -0.012]],
   ['Neck', 'Chest', [0, 1.385, -0.02]],
-  ['Head', 'Neck', [0, 1.462, -0.012]],
-  ['HeadEnd', 'Head', [0, 1.66, 0.0]],
+  ['Head', 'Neck', [0, 1.452, -0.012]],
+  ['HeadEnd', 'Head', [0, 1.65, 0.0]],
 ];
 const WRIST = [0.228, 0.825, -0.018];
 const KNUCKLE_Y = 0.742,
@@ -353,7 +353,9 @@ function tubeEvaluator(nodes, { forward = [0, 0, 1], shape = 2, roll = 0 } = {})
       rz = lerp(a.rz ?? a.rx, b.rz ?? b.rx, ts);
     const center = curve.getPoint(u);
     const tangent = curve.getTangent(u).normalize();
-    const normal = fwd
+    // Nodes may carry their own facing direction `n` (e.g. the surface a hair lock lies on).
+    const facing = a.n && b.n ? new Vector3(...a.n).lerp(new Vector3(...b.n), ts).normalize() : fwd;
+    const normal = facing
       .clone()
       .sub(tangent.clone().multiplyScalar(fwd.dot(tangent)))
       .normalize();
@@ -463,7 +465,7 @@ function hairSrgb(t, streak = 1) {
 }
 
 // ---------------------------------------------------------------- Head
-const HEAD_ORIGIN = new Vector3(0, 1.552, 0.006);
+const HEAD_ORIGIN = new Vector3(0, 1.54, 0.006);
 // Horizontal head sections from under the chin to the crown: height, half-width, back, front.
 const profile = [
   [-0.09, 0.004, -0.028, 0.03],
@@ -646,11 +648,11 @@ const faceOutline = [
   [108, 0],
   [218, 0],
   [214, 45],
-  [208, 62],
-  [210, 85],
-  [209, 100],
-  [203, 117],
-  [192, 132],
+  [203, 62],
+  [199, 85],
+  [195, 100],
+  [189, 117],
+  [181, 132],
   [170, 139],
   [150, 134],
   [133, 121],
@@ -778,9 +780,28 @@ const earTone = skinColor(-2, -12, -10);
 const neckTone = skinColor(-6, -8, -6);
 const handTone = skinColor(-4, -6, -4);
 console.log(`Skin tone from photo: rgb(${skinSrgb.map(Math.round).join(', ')})`);
-/** Photo colour with the glasses frames replaced by surrounding skin. */
+// Her face is lit from her right; fit a luminance plane over the skin and divide part of it out.
+const plane = (() => {
+  const ATA = Array.from({ length: 3 }, () => [0, 0, 0]),
+    ATb = [0, 0, 0];
+  for (let py = 0; py < 150; py++) {
+    for (let px = 100; px < 230; px++) {
+      if (skinMask(px, py) < 0.99) continue;
+      const row = [1, px, py],
+        l = lumOf(samplePhoto(px, py));
+      for (let r = 0; r < 3; r++) {
+        ATb[r] += row[r] * l;
+        for (let c = 0; c < 3; c++) ATA[r][c] += row[r] * row[c];
+      }
+    }
+  }
+  const [a, b, c] = solveLinear(ATA, ATb);
+  return { a, b, c, mean: a + b * 168 + c * 100 };
+})();
+const lightGain = (px, py) => clamp((plane.mean / (plane.a + plane.b * px + plane.c * py)) ** 0.6, 0.8, 1.35);
+/** Photo colour with the glasses frames replaced by surrounding skin, and the side lighting evened out. */
 function photoColor(px, py) {
-  const c = samplePhoto(px, py);
+  const c = samplePhoto(px, py).map((x) => x * lightGain(px, py));
   const m = frameMask(px, py);
   if (m < 0.05) return c;
   const skin = blurredSkin(px, py);
@@ -961,8 +982,10 @@ const bodyFit = fitSimilarity(
 );
 console.log(`Body fit: rms ${Math.sqrt(bodyFit.error / 4).toFixed(1)} px`);
 const penguinOutline = [
-  [112, 225],
-  [150, 216],
+  [112, 270],
+  [140, 252],
+  [155, 226],
+  [190, 216],
   [215, 214],
   [250, 238],
   [262, 300],
@@ -972,6 +995,52 @@ const penguinOutline = [
   [104, 335],
   [116, 290],
 ];
+// The photo's hair falls over the penguin: find hair-coloured pixels and fill them from their surroundings.
+const PENGUIN_BOX = [100, 205, 280, 398];
+const penguinPixels = (() => {
+  const [x0, y0, x1, y1] = PENGUIN_BOX,
+    w = x1 - x0,
+    h = y1 - y0;
+  const color = new Float32Array(w * h * 3),
+    known = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const c = samplePhoto(x0 + x, y0 + y);
+      const [r, g, b] = c;
+      // Hair: warm beige/blonde, distinct from the white, black, orange, pink and purple of the design.
+      const hair = r > 60 && g > 45 && g >= b && r - b > 15 && r - b < 95 && lumOf(c) < 222 && r - g < 50;
+      known[y * w + x] = hair ? 0 : 1;
+      color.set(c, (y * w + x) * 3);
+    }
+  }
+  for (let pass = 0; pass < 60; pass++) {
+    const next = known.slice();
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (known[y * w + x]) continue;
+        const sum = [0, 0, 0];
+        let n = 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+          const xx = x + dx,
+            yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h || !known[yy * w + xx]) continue;
+          for (let k = 0; k < 3; k++) sum[k] += color[(yy * w + xx) * 3 + k];
+          n++;
+        }
+        if (n >= 2) {
+          color.set(sum.map((v) => v / n), (y * w + x) * 3);
+          next[y * w + x] = 1;
+        }
+      }
+    }
+    known.set(next);
+  }
+  return (px, py) => {
+    const x = clamp(Math.round(px - x0), 0, w - 1),
+      y = clamp(Math.round(py - y0), 0, h - 1);
+    return [0, 1, 2].map((k) => color[(y * w + x) * 3 + k]);
+  };
+})();
 const sweaterUv = (angle, r) => [angle / TAU + 0.5, (HEAD_ROWS + r * SWEATER_ROWS) / ATLAS_H];
 for (let row = 0; row < SWEATER_ROWS; row++) {
   const r = (row + 0.5) / SWEATER_ROWS;
@@ -986,7 +1055,7 @@ for (let row = 0; row < SWEATER_ROWS; row++) {
     const [px, py] = bodyFit.project(p);
     const weight = smoothstep(facing, 0.45, 0.7) * smoothstep(polygonDistance(penguinOutline, px, py), 0, 4);
     if (weight > 0) {
-      const sample = samplePhoto(px, py).map((c) => c * 1.06);
+      const sample = penguinPixels(px, py).map((c) => c * 1.06);
       color = color.map((c, i) => lerp(c, sample[i], weight));
     }
     atlas.set([...color.map((c) => clamp(Math.round(c), 0, 255)), 255], ((HEAD_ROWS + row) * ATLAS_W + col) * 4);
@@ -998,6 +1067,15 @@ const atlasPng = encodePng(ATLAS_W, ATLAS_H, atlas);
 const headToWorld = (local) => local.clone().add(HEAD_ORIGIN);
 const headUv = (angle, y) => [angle / TAU + 0.5, ((HEAD_TOP - y) / (HEAD_TOP - HEAD_BOTTOM)) * (HEAD_ROWS / ATLAS_H)];
 const headPointWorld = (angle, y, lift) => headToWorld(headLocal(angle, y).addScaledVector(headNormal(angle, y), lift));
+/** A point on the head or jumper together with its outward normal, for laying hair on it. */
+const onHead = (angle, y, lift) => [headPointWorld(angle, y, lift), headNormal(angle, y)];
+function onSweater(angle, y, lift) {
+  const yy = Math.min(y, YOKE_Y);
+  const n = sectionPoint(angle + 0.01, yy).sub(sectionPoint(angle - 0.01, yy)).cross(new Vector3(0, 1, 0)).normalize();
+  // Near the top of the shoulders the hair lies on the sloping yoke, so tilt the normal upward.
+  n.y += smoothstep(y, YOKE_Y - 0.03, YOKE_Y) * 0.8;
+  return [sweaterSurface(angle, y, lift), n.normalize()];
+}
 function makeHead() {
   const headWeights = { Head: 1 };
   surface(faceMaterial, 92, 128, (r, c) => {
@@ -1086,26 +1164,32 @@ function hairWeights(p) {
   return mixWeights({ Spine: 0.4, Chest: 0.6 }, { Chest: 1 }, smoothstep(p.y, 1.05, 1.15));
 }
 /** One wavy lock: a flat ribbon through the given points, wider in the middle, tapering to the tip. */
-function lock(points, forward, seed, width = 0.026) {
-  const fwd = new Vector3(...forward).normalize();
-  const side = new Vector3(0, 1, 0).cross(fwd).normalize();
+function lock(points, normals, seed, width = 0.026, colorRange = [0, 1]) {
   const n = points.length;
   const nodes = points.map((p, i) => {
     const t = i / (n - 1);
+    const normal = normals[i].clone().normalize();
+    const tangent = (points[Math.min(n - 1, i + 1)].clone().sub(points[Math.max(0, i - 1)])).normalize();
+    const side = tangent.clone().cross(normal).normalize();
     const wave = Math.sin(t * Math.PI * 4.5 + seed * 3) * 0.009 * smoothstep(t, 0.3, 0.7);
     const q = p.clone().addScaledVector(side, wave);
     const rx = width * (0.8 + 0.4 * Math.sin(Math.PI * Math.min(1, t * 1.6))) * (1 - 0.55 * smoothstep(t, 0.7, 1));
-    return { p: q.toArray(), rx: i === n - 1 ? 0.003 : rx, rz: 0.0055 * (1 - 0.4 * t), w: hairWeights(q) };
+    return {
+      p: q.toArray(),
+      n: normal.toArray(),
+      rx: i === n - 1 ? 0.003 : rx,
+      rz: 0.0055 * (1 - 0.4 * t),
+      w: hairWeights(q),
+    };
   });
-  const streak = 0.92 + 0.16 * hash(seed, 2);
+  const streak = 0.96 + 0.08 * hash(seed, 2);
   tube(hairMaterial, nodes, {
     columns: 10,
-    segments: 6,
-    forward: fwd.toArray(),
+    segments: 4,
     shape: 2.6,
     color: (u, v) => {
-      const fine = 0.94 + 0.12 * valueNoise(v * 14 + seed * 5, u * 4);
-      return srgb(...hairSrgb(u, streak * fine));
+      const fine = 0.96 + 0.08 * valueNoise(v * 14 + seed * 5, u * 4);
+      return srgb(...hairSrgb(lerp(colorRange[0], colorRange[1], u), streak * fine));
     },
   });
 }
@@ -1117,35 +1201,53 @@ function makeHair() {
     const a = Math.PI + (f - 0.5) * 2 * 1.65;
     const ta = Math.PI + (f - 0.5) * 2 * 1.2;
     const endY = 1.08 + 0.05 * hash(i, 5);
-    const points = [
-      headPointWorld(a, 0.118, 0.014),
-      headPointWorld(a, 0.07, 0.017),
-      headPointWorld(a, 0.01, 0.019),
-      headPointWorld(a, -0.05, 0.022),
-      sweaterSurface(ta, YOKE_Y - 0.005, 0.018),
-      sweaterSurface(ta, 1.27, 0.017),
-      sweaterSurface(ta, 1.18, 0.016),
-      sweaterSurface(ta, endY, 0.015),
+    const lift = 0.0015 * (i % 3);
+    const path = [
+      onHead(a * 0.15 + Math.PI * 0.85, 0.128, 0.012),
+      onHead(a, 0.1, 0.014),
+      onHead(a, 0.05, 0.016),
+      onHead(a, 0.0, 0.018),
+      onHead(a, -0.05, 0.021),
+      onSweater(ta, YOKE_Y - 0.005, 0.018),
+      onSweater(ta, 1.27, 0.017),
+      onSweater(ta, 1.18, 0.016),
+      onSweater(ta, endY, 0.015),
     ];
-    lock(points, [Math.sin(ta), 0, Math.cos(ta)], i, 0.03);
+    lock(path.map(([p, n]) => p.addScaledVector(n, lift)), path.map(([, n]) => n), i, 0.03);
   }
   // Front locks on both sides: from the parting over the temples and falling in front of the shoulders.
   for (const s of [-1, 1]) {
     for (let k = 0; k < 5; k++) {
-      const ta = s * (0.72 + k * 0.13);
+      const ta = s * (0.42 + k * 0.13);
       const endY = 1.11 + 0.05 * hash(k, s + 7);
-      const points = [
-        headPointWorld(s * (0.22 + k * 0.15), 0.119, 0.014),
-        headPointWorld(s * (0.62 + k * 0.13), 0.075, 0.017),
-        headPointWorld(s * (0.98 + k * 0.1), 0.02, 0.021),
-        headPointWorld(s * (1.12 + k * 0.08), -0.045, 0.026),
-        sweaterSurface(ta, YOKE_Y - 0.01, 0.022),
-        sweaterSurface(ta - s * 0.05, 1.27, 0.019),
-        sweaterSurface(ta - s * 0.08, 1.19, 0.017),
-        sweaterSurface(ta - s * 0.1, endY, 0.016),
+      const path = [
+        onHead(s * (0.08 + k * 0.08), 0.128, 0.012),
+        onHead(s * (0.45 + k * 0.14), 0.1, 0.014),
+        onHead(s * (0.85 + k * 0.12), 0.06, 0.017),
+        onHead(s * (1.05 + k * 0.1), 0.015, 0.02),
+        onHead(s * (1.18 + k * 0.08), -0.045, 0.025),
+        onSweater(ta, YOKE_Y - 0.01, 0.022),
+        onSweater(ta - s * 0.03, 1.27, 0.019),
+        onSweater(ta - s * 0.05, 1.19, 0.017),
+        onSweater(ta - s * 0.06, endY - 0.03, 0.016),
       ];
-      lock(points, [Math.sin(ta), 0, Math.cos(ta)], 20 + k + (s > 0 ? 10 : 0), 0.024);
+      const lift = 0.004 + 0.0018 * k;
+      lock(path.map(([p, n]) => p.addScaledVector(n, lift)), path.map(([, n]) => n), 20 + k + (s > 0 ? 10 : 0), 0.024);
     }
+  }
+  // Curtain bangs: short locks from the parting sweeping across the forehead to the sides.
+  for (let k = 0; k < 8; k++) {
+    const f = k / 7;
+    const s = f < 0.5 ? -1 : 1;
+    const end = lerp(-0.62, 0.62, f);
+    const path = [
+      onHead(s * 0.05, 0.127, 0.012),
+      onHead(lerp(s * 0.08, end, 0.35), 0.105, 0.012),
+      onHead(lerp(s * 0.08, end, 0.7), 0.075, 0.011),
+      onHead(end, 0.05 - 0.012 * Math.abs(end), 0.01),
+    ];
+    const lift = 0.0012 * (k % 2);
+    lock(path.map(([p, n]) => p.addScaledVector(n, lift)), path.map(([, n]) => n), 60 + k, 0.017, [0.1, 0.38]);
   }
 }
 
@@ -1182,8 +1284,8 @@ function makeNeck() {
       { p: [0, 1.33, -0.02], rx: 0.066, rz: 0.06, w: { Chest: 1 } },
       { p: [0, 1.4, -0.02], rx: 0.05, rz: 0.048, w: { Chest: 0.5, Neck: 0.5 } },
       { p: [0, 1.44, -0.016], rx: 0.046, rz: 0.047, w: { Neck: 1 } },
-      { p: [0, 1.475, -0.01], rx: 0.045, rz: 0.047, w: { Neck: 0.5, Head: 0.5 } },
-      { p: [0, 1.51, -0.004], rx: 0.042, rz: 0.045, w: { Head: 1 } },
+      { p: [0, 1.465, -0.01], rx: 0.045, rz: 0.047, w: { Neck: 0.5, Head: 0.5 } },
+      { p: [0, 1.5, -0.004], rx: 0.042, rz: 0.045, w: { Head: 1 } },
     ],
     { columns: 24, segments: 5, color: neckTone },
   );
@@ -1288,9 +1390,9 @@ function joggerColor(p, extra = 0) {
   return joggerTone.clone().lerp(joggerShade, clamp(0.3 - heather * 2 + extra, 0, 1));
 }
 const pelvisProfile = [
-  [0.95, 0.15, 0.09, 0.092],
-  [0.9, 0.155, 0.092, 0.098],
-  [0.86, 0.155, 0.09, 0.1],
+  [0.95, 0.15, 0.078, 0.084],
+  [0.9, 0.155, 0.08, 0.088],
+  [0.86, 0.155, 0.082, 0.096],
   [0.83, 0.135, 0.08, 0.098],
   [0.805, 0.08, 0.055, 0.07],
   [0.795, 0.03, 0.022, 0.028],
@@ -1515,7 +1617,7 @@ function fingerCurl(rotate, side, s, amount1, amount2, thumb = 0) {
 const SIT = {
   hips: new Vector3(0, 0.53, -0.12),
   ankle: (s) => new Vector3(s * 0.11, 0.08, 0.3),
-  wrist: (s) => new Vector3(s * 0.135, 0.62, 0.1),
+  wrist: (s) => new Vector3(s * 0.13, 0.598, 0.11),
 };
 let sitReach = 0;
 function sitPose(phase) {
