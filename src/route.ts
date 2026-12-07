@@ -1,6 +1,6 @@
 import { CatmullRomCurve3, MathUtils, Vector3 } from 'three';
 
-export type Leg = 'outbound' | 'delivery' | 'eggs' | 'eggs-return';
+export type Leg = 'outbound' | 'delivery' | 'eggs' | 'eggs-return' | 'neighbor';
 export type Hazard = { kind: 'pothole' | 'tree'; at: number; lane: number; width: number };
 export type Moat = { at: number; gap: number };
 export type Coin = { id: string; at: number; lane: number };
@@ -80,6 +80,8 @@ export const pizzaRoute = new Route(
 );
 
 export const fuelStation = { at: 213, lane: -9.35, reserveEnd: 231, entry: 189, exit: 239 };
+export const neighborStop = { at: 18.5, lane: 5.38 };
+export const sisterStop = { at: 20, lane: -4.24 };
 
 export function fuelTurnout(at: number) {
   const { entry, exit } = fuelStation;
@@ -154,6 +156,7 @@ export const pizzaCoins: Coin[] = [
 ].map(([at, lane], index) => ({ id: `pizza-${index}`, at, lane }));
 
 export const legPlan: Record<Leg, { route: Route; start: number; finish: number; hazards: Hazard[] }> = {
+  neighbor: { route: eggRoute, start: 18, finish: neighborStop.at, hazards: [] },
   outbound: {
     route: pizzaRoute,
     start: 18,

@@ -5,6 +5,8 @@ import {
   fuelStation,
   fuelTurnout,
   legPlan,
+  neighborStop,
+  sisterStop,
   pizzaCoins,
   pizzaRoute,
   RAMP_HALF_WIDTH,
@@ -17,7 +19,7 @@ export type Upgrade = 'helmet' | 'sidecar';
 type EggPickup = { elapsed: number; clean: boolean };
 export type Checkpoint =
   | { phase: 'outbound' | 'delivery' | 'pizza-home' | 'choose'; upgrade: null }
-  | { phase: 'eggs' | 'gift' | 'revealed'; upgrade: Upgrade }
+  | { phase: 'eggs' | 'neighbor' | 'cake' | 'neighbor-return' | 'gift' | 'revealed'; upgrade: Upgrade }
   | { phase: 'eggs-return'; upgrade: Upgrade; pickup: EggPickup };
 export type DriveInput = { throttle: boolean; brake: boolean; nitro: boolean; steer: number };
 export type Tool = 'wrench' | 'tape';
@@ -45,7 +47,7 @@ export type RideEvent =
 export const PRICE = 10;
 export const STARTING_EGGS = 5;
 export const REQUIRED_EGGS = 3;
-type TimedLeg = Exclude<Leg, 'outbound'>;
+type TimedLeg = Exclude<Leg, 'outbound' | 'neighbor'>;
 export const RIDE_LIMITS: Record<TimedLeg, number> = { delivery: 40, eggs: 45, 'eggs-return': 45 };
 const DOG_FALL_REACTION_DISTANCE = TREE_FALL_DISTANCE - 5;
 const SAVE_KEY = 'xmas-scooter.checkpoint';
@@ -55,7 +57,7 @@ export function loadCheckpoint(): Checkpoint | null {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const save = JSON.parse(raw);
-    if (save?.version !== 1) return null;
+    if (save?.version !== 1 && save?.version !== 2 && save?.version !== 3) return null;
     const { phase, upgrade, pickup } = save;
     if (phase === 'outbound' || phase === 'delivery' || phase === 'pizza-home' || phase === 'choose') {
       return upgrade === null ? { phase, upgrade } : null;
@@ -70,7 +72,17 @@ export function loadCheckpoint(): Checkpoint | null {
         return null;
       return { phase, upgrade, pickup: { elapsed: pickup.elapsed, clean: pickup.clean } };
     }
-    if (phase === 'eggs' || phase === 'gift' || phase === 'revealed') return { phase, upgrade };
+    if (phase === 'gift' && save.version === 1) return { phase: 'neighbor', upgrade };
+    if (phase === 'gift' && save.version === 2) return { phase: 'neighbor-return', upgrade };
+    if (
+      phase === 'eggs' ||
+      phase === 'neighbor' ||
+      phase === 'cake' ||
+      phase === 'neighbor-return' ||
+      phase === 'gift' ||
+      phase === 'revealed'
+    )
+      return { phase, upgrade };
     return null;
   } catch {
     return null;
@@ -79,7 +91,7 @@ export function loadCheckpoint(): Checkpoint | null {
 
 export function saveCheckpoint(checkpoint: Checkpoint) {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 1, ...checkpoint }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 3, ...checkpoint }));
   } catch {
     // A blocked browser storage setting still permits play in this tab.
   }
@@ -129,6 +141,7 @@ export class Ride {
   glassPatched = false;
   eggs: number;
   carryingFuel = false;
+  streetReturning = false;
   private fuelFillAt: number | null = null;
   readonly collected = new Set<string>();
   private readonly impacts = new Set<number>();
@@ -139,10 +152,25 @@ export class Ride {
     readonly upgrade: Upgrade | null,
   ) {
     this.data = legPlan[leg];
-    this.timeLimit = leg === 'outbound' ? null : RIDE_LIMITS[leg];
+    this.timeLimit = leg === 'outbound' || leg === 'neighbor' ? null : RIDE_LIMITS[leg];
     this.sign = direction(leg);
     this.at = this.data.start;
     this.eggs = leg === 'eggs-return' ? STARTING_EGGS : 0;
+    if (leg === 'neighbor') {
+      this.lane = -1.6;
+      this.foot = {
+        mode: 'walking',
+        at: 18.5,
+        lane: -4.1,
+        facing: Math.PI / 2,
+        pace: 0,
+        stride: 0,
+        transition: 1,
+        fromAt: 18.5,
+        fromLane: -4.1,
+        fromFacing: Math.PI / 2,
+      };
+    }
   }
   get time() {
     return Math.max(0, (this.timeLimit ?? 0) - this.elapsed);
@@ -151,7 +179,25 @@ export class Ride {
     return this.impacts.size === 0 && this.splashes === 0;
   }
   get progress() {
+    if (this.leg === 'neighbor' && this.foot) {
+      const { lane } = this.foot;
+      const span = neighborStop.lane - sisterStop.lane;
+      return MathUtils.clamp(
+        (this.streetReturning ? neighborStop.lane - lane : lane - sisterStop.lane) / span,
+        0,
+        1,
+      );
+    }
     return MathUtils.clamp((this.at - this.data.start) / (this.data.finish - this.data.start), 0, 1);
+  }
+
+  startStreetReturn() {
+    if (this.leg !== 'neighbor' || !this.foot) return;
+    this.streetReturning = true;
+    this.foot.at = neighborStop.at + 0.55;
+    this.foot.lane = neighborStop.lane - 1.15;
+    this.foot.facing = -Math.PI / 2;
+    this.foot.pace = 0;
   }
   get scooterDistance() {
     if (!this.foot) return 0;
@@ -234,6 +280,7 @@ export class Ride {
   }
 
   toggleMount(): MountResult {
+    if (this.leg === 'neighbor') return 'busy';
     const foot = this.foot;
     if (foot) {
       if (this.repair || foot.mode !== 'walking') return 'busy';
@@ -284,11 +331,18 @@ export class Ride {
       return;
     }
 
-    const forward = Number(input.throttle) - Number(input.brake);
-    const across = -input.steer;
+    const advance = Number(input.throttle) - Number(input.brake);
+    const crossing = this.leg === 'neighbor';
+    const heading = this.streetReturning ? -1 : 1;
+    const forward = crossing ? input.steer * heading : advance;
+    const across = crossing ? advance * heading : -input.steer;
     const inputLength = Math.hypot(forward, across);
     const distance = inputLength ? (WALK_SPEED * dt) / inputLength : 0;
-    let ahead = MathUtils.clamp(foot.at + this.sign * forward * distance, 0, route.length);
+    let ahead = MathUtils.clamp(
+      foot.at + this.sign * forward * distance,
+      crossing ? 10 : 0,
+      crossing ? 28 : route.length,
+    );
     // The ramps have no footbridge across the water. Stay on the current bank.
     for (const moat of route.moats) {
       const near = moat.at - moat.gap / 2 - 0.23;
@@ -299,7 +353,11 @@ export class Ride {
         ahead = foot.at <= moat.at ? Math.min(ahead, foot.at) : Math.max(ahead, foot.at);
       }
     }
-    const lane = MathUtils.clamp(foot.lane + this.sign * across * distance, -WALK_WIDTH, WALK_WIDTH);
+    const lane = MathUtils.clamp(
+      foot.lane + this.sign * across * distance,
+      crossing ? -4.7 : -WALK_WIDTH,
+      crossing ? 6.05 : WALK_WIDTH,
+    );
     const moved = Math.hypot(ahead - foot.at, lane - foot.lane);
     foot.at = ahead;
     foot.lane = lane;
@@ -322,6 +380,12 @@ export class Ride {
         if (this.repairScooter(dt, this.repair, this.foot)) events.push('repaired');
       } else {
         this.walk(dt, input, this.foot);
+        const destination = this.streetReturning ? sisterStop : neighborStop;
+        if (
+          this.leg === 'neighbor' &&
+          Math.hypot(this.foot.at - destination.at, this.foot.lane - destination.lane) < 1.65
+        )
+          events.push('arrived');
       }
       return events;
     }

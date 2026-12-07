@@ -1035,3 +1035,134 @@ kbd {
     margin-bottom: 15px;
   }
 }
+
+.cake-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 14px;
+  background: #101f1cbb;
+}
+.cake-card {
+  width: min(94vw, 660px);
+  display: grid;
+  justify-items: center;
+  gap: clamp(8px, 2.4vmin, 18px);
+  text-align: center;
+  padding: clamp(16px, 4vw, 34px);
+  border: 1px solid #e4c487a6;
+  border-radius: 22px;
+  background: linear-gradient(160deg, #324737, #192f27 78%);
+  box-shadow: 0 24px 80px #0b1814c4;
+}
+.cake-card h1 {
+  margin: 0;
+  font-size: clamp(1.55rem, 5vw, 2.7rem);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+.cake-card p {
+  min-height: 2.65em;
+  max-width: 39ch;
+  margin: 0;
+  color: #efdebc;
+  font-size: clamp(0.9rem, 3.9vw, 1.08rem);
+  line-height: 1.35;
+}
+.cake-table {
+  position: relative;
+  width: 100%;
+  height: clamp(158px, 33vw, 273px);
+  border: 5px solid #8e623c;
+  border-radius: 46% / 25%;
+  background:
+    linear-gradient(0deg, #582d1c67, #fcce8529 82%, #ffe1a93b),
+    repeating-linear-gradient(3deg, #96643e 0 2px, #a87345 2px 6px, #986339 7px 8px, #9f6b42 8px 13px);
+  box-shadow:
+    inset 0 0 0 2px #e4ae665c,
+    inset 0 0 32px #4d2a1887,
+    0 7px 0 #4d331f;
+}
+.cake-plate {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: clamp(68px, 24%, 128px);
+  aspect-ratio: 1;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 2px solid #d5c6a9;
+  border-radius: 50%;
+  opacity: 1;
+  background: radial-gradient(circle, #f3ead3 56%, #f9f1dc 57% 65%, #a48f72 66% 69%, #fbedd1 70%);
+  box-shadow: 0 6px 11px #3c23175e;
+}
+.cake-plate[data-slot='0'] {
+  left: 17.5%;
+}
+.cake-plate[data-slot='2'] {
+  left: 82.5%;
+}
+.cake-plate:enabled:hover,
+.cake-plate:focus-visible,
+.cake-plate[data-revealed='true'] {
+  outline: 3px solid #ffe2a1;
+  outline-offset: 4px;
+}
+.cake-pastry,
+.cake-cover {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.cake-pastry {
+  inset: -2%;
+  width: 104%;
+  height: 104%;
+  filter: drop-shadow(1px 5px 3px #442414a8);
+}
+.cake-cover {
+  inset: 4%;
+  opacity: 0;
+  transform: translateY(-11%);
+  background:
+    radial-gradient(circle at 44% 42%, #f4eed7 0 5%, #b4a079 7% 9%, #867455 12%, transparent 14%),
+    radial-gradient(ellipse at 34% 26%, #ffefcfcf, transparent 53%),
+    radial-gradient(circle, #cfb890 22%, #a58c64 68%, #755732 71%);
+  border: 1px solid #81674a;
+  box-shadow:
+    0 4px 8px #2c20177a,
+    inset 0 0 0 4px #fff0c345;
+  transition:
+    opacity 220ms,
+    transform 220ms;
+}
+.cake-table[data-covered='true'] .cake-plate:not([data-revealed='true']) .cake-pastry {
+  visibility: hidden;
+}
+.cake-table[data-covered='true'] .cake-plate:not([data-revealed='true']) .cake-cover {
+  opacity: 1;
+  transform: none;
+}
+.cake-action {
+  margin-top: 5px;
+  min-width: 132px;
+}
+.cake-action:disabled {
+  visibility: hidden;
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .cake-table {
+    height: min(39dvh, 185px);
+  }
+  .cake-plate {
+    width: min(22%, 26dvh);
+  }
+  .cake-card {
+    padding: 10px 24px;
+    gap: 7px;
+  }
+}

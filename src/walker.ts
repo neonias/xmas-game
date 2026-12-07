@@ -1,4 +1,5 @@
 import {
+  BoxGeometry,
   CanvasTexture,
   Group,
   MathUtils,
@@ -69,12 +70,17 @@ export class Walker {
   private readonly wrench = wrench();
   private readonly tape = tapeRoll();
   private readonly strip = box(this.body, 0xc3cbd1, 0, 0, 0, 1, 1, 1);
+  private readonly cake = new Group();
   private readonly limbs;
 
   constructor(riderHead: Object3D) {
     this.root.name = 'Driver on foot';
     this.root.visible = false;
     this.root.add(this.body);
+    this.body.add(this.cake);
+    this.cake.add(
+      new Mesh(new BoxGeometry(0.11, 0.063, 0.08), new MeshStandardMaterial({ color: 0xbf7c3b })),
+    );
 
     const skin = 0xc79578;
     const shirt = 0x333237;
@@ -135,6 +141,9 @@ export class Walker {
   }
 
   pose(foot: OnFoot, carryingFuel: boolean, repair: Repair | null) {
+    this.cake.visible = false;
+    this.body.rotation.x = 0;
+    this.body.position.z = 0;
     const p = repair?.progress ?? 0;
     const working = p > 0.17 && p < 0.94;
     this.canister.visible = carryingFuel && !repair;
@@ -194,5 +203,37 @@ export class Walker {
       this.strip.quaternion.setFromUnitVectors(down, span.clone().normalize());
       this.strip.scale.set(0.039, span.length(), 0.007);
     }
+  }
+
+  eatCake(time: number, homemade: boolean) {
+    const bite = MathUtils.smoothstep(time, 0.1, 0.74);
+    const reaction = MathUtils.smoothstep(time, 0.94, 1.48) * (1 - MathUtils.smoothstep(time, 2.57, 3.04));
+    const [left, right] = this.limbs;
+    const mouth = new Vector3(0.035, 1.46, 0.14);
+    const belly = new Vector3(
+      0.018 + Math.sin(time * 10) * 0.048,
+      1.072 + Math.cos(time * 10) * 0.033,
+      0.135,
+    );
+    const wrist = new Vector3(0.175, 0.811, 0.035);
+    const grip = new Vector3(0.22, 1.11, 0.26).lerp(mouth, bite);
+    grip.lerp(wrist, MathUtils.smoothstep(time, 0.93, 1.3));
+    grip.lerp(homemade ? mouth : belly, reaction);
+    reach(right.shoulder, right.elbow, grip);
+    const brace = new Vector3(-0.2, 0.88, 0.03);
+    if (homemade) {
+      const bow = reaction * (0.33 + Math.sin(time * 13) * 0.046);
+      this.body.rotation.x = bow;
+      this.body.position.z = -bow * 0.63;
+      this.body.position.y -= reaction * 0.06;
+      left.thigh.rotation.x -= reaction * 0.24;
+      right.thigh.rotation.x -= reaction * 0.24;
+      brace.lerp(new Vector3(-0.135, 0.86, 0.17), reaction);
+    }
+    reach(left.shoulder, left.elbow, brace);
+    this.cake.visible = time < 0.91;
+    this.cake.position.copy(grip).add(new Vector3(-0.02, 0.05, 0.041));
+    const slice = this.cake.children[0] as Mesh<BoxGeometry, MeshStandardMaterial>;
+    slice.material.color.setHex(homemade ? 0x86a24d : 0xbf7c3b);
   }
 }

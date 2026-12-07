@@ -1,0 +1,131 @@
+import {
+  AmbientLight,
+  BufferGeometry,
+  Color,
+  DirectionalLight,
+  Float32BufferAttribute,
+  Mesh,
+  MeshStandardMaterial,
+  OrthographicCamera,
+  Scene,
+  SRGBColorSpace,
+  Vector3,
+  WebGLRenderer,
+  WebGLRenderTarget,
+} from 'three';
+
+export type Cake = 'vanilla' | 'cocoa' | 'homemade';
+
+const crusts = {
+  vanilla: [0x9d4b1d, 0xd89043, 0xffe6bc],
+  cocoa: [0x532c20, 0xa2623b, 0xe9bc89],
+  homemade: [0x4b5025, 0x929858, 0xb8a979],
+} satisfies Record<Cake, number[]>;
+
+// The profile crosses the bottom, rises over the flutes and folds into the center chimney.
+const profile = [
+  [0.26, 0.02, 0.01],
+  [0.7, 0.02, 0.066],
+  [0.77, 0.055, 0.1],
+  [0.795, 0.12, 0.115],
+  [0.78, 0.2, 0.112],
+  [0.755, 0.29, 0.104],
+  [0.72, 0.4, 0.093],
+  [0.668, 0.5, 0.075],
+  [0.613, 0.56, 0.058],
+  [0.547, 0.584, 0.043],
+  [0.477, 0.59, 0.029],
+  [0.411, 0.576, 0.022],
+  [0.345, 0.545, 0.01],
+  [0.293, 0.5, 0.004],
+  [0.26, 0.435, 0.003],
+  [0.252, 0.23, 0],
+  [0.25, 0.08, 0],
+];
+
+function babovka(cake: Cake) {
+  const segments = 192;
+  const vertices: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  const [base, gold, dust] = crusts[cake].map((hex) => new Color(hex));
+  const color = new Color();
+  for (const [ring, [radius, height, depth]] of profile.entries()) {
+    for (let i = 0; i < segments; i++) {
+      const t = (i / segments) * Math.PI * 2;
+      const flutes = Math.cos(12 * t + height * 2.4);
+      const ripples = Math.sin(t * 3 - height * 5) * 0.009;
+      const raised = Math.max(0, flutes);
+      const r = radius + flutes * depth + ripples;
+      vertices.push(Math.cos(t) * r, height + raised * depth * 0.15, Math.sin(t) * r);
+      const grain = 0.5 + 0.5 * Math.sin(i * 42.741 + ring * 71.19);
+      color.copy(base).lerp(gold, Math.min(1, 0.16 + height * 0.77 + raised * 0.16 + grain * 0.26));
+      const bloom =
+        cake === 'homemade'
+          ? Math.max(0, Math.sin(t * 7 + ring * 0.84) * Math.cos(t * 3.2 - ring * 0.43))
+          : Math.max(0, (raised * 0.3 + grain * 0.44) * (1 - Math.abs(ring - 9) / 5));
+      color.lerp(dust, bloom * (cake === 'homemade' ? 0.32 : cake === 'vanilla' ? 0.85 : 0.36));
+      colors.push(color.r, color.g, color.b);
+      const a = ring * segments + i;
+      const b = ring * segments + ((i + 1) % segments);
+      const c = (a + segments) % (segments * profile.length);
+      const d = (b + segments) % (segments * profile.length);
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: 0.93 }));
+}
+
+export function renderCakes(renderer: WebGLRenderer): Record<Cake, string> {
+  const size = 240;
+  const stage = new Scene();
+  const camera = new OrthographicCamera(-1.04, 1.04, 1.04, -1.04, 0.05, 12);
+  camera.position.set(0.0, 3.15, 1.83);
+  camera.lookAt(new Vector3(0, 0.24, 0));
+  const key = new DirectionalLight(0xffe5c4, 2.5);
+  key.position.set(-2.2, 4, -1.7);
+  const fill = new DirectionalLight(0xf4f8ff, 0.56);
+  fill.position.set(2, 2, 3);
+  stage.add(new AmbientLight(0xfff0ce, 0.94), key, fill);
+  const target = new WebGLRenderTarget(size, size);
+  target.texture.colorSpace = SRGBColorSpace;
+  const previous = renderer.getRenderTarget();
+  const clearColor = renderer.getClearColor(new Color());
+  const clearAlpha = renderer.getClearAlpha();
+  const pixels = new Uint8Array(size * size * 4);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext('2d')!;
+  const image = context.createImageData(size, size);
+
+  function render(cake: Cake) {
+    const mesh = babovka(cake);
+    stage.add(mesh);
+    renderer.render(stage, camera);
+    renderer.readRenderTargetPixels(target, 0, 0, size, size, pixels);
+    for (let y = 0; y < size; y++) {
+      const start = (size - y - 1) * size * 4;
+      image.data.set(pixels.subarray(start, start + size * 4), y * size * 4);
+    }
+    context.putImageData(image, 0, 0);
+    mesh.removeFromParent();
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+    return canvas.toDataURL();
+  }
+
+  renderer.setRenderTarget(target);
+  renderer.setClearColor(0, 0);
+  try {
+    return { vanilla: render('vanilla'), cocoa: render('cocoa'), homemade: render('homemade') };
+  } finally {
+    renderer.setRenderTarget(previous);
+    renderer.setClearColor(clearColor, clearAlpha);
+    target.dispose();
+  }
+}

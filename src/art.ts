@@ -399,6 +399,69 @@ export class Daughter extends Group {
   }
 }
 
+export class Neighbor extends Group {
+  private readonly legs;
+  private readonly arms;
+
+  constructor() {
+    super();
+    const top = 0x536273;
+    const trousers = 0x545450;
+    head(this, 'seller', [0, 1.55, 0], 1.04);
+    drum(this, skin, 0, 1.4, 0, 0.05, 0.108);
+    oval(this, top, 0, 1.13, 0, 0.202, 0.287, 0.123);
+    oval(this, trousers, 0, 0.842, 0, 0.171, 0.105, 0.107);
+    this.legs = [-1, 1].map((side) => {
+      const thigh = new Group();
+      const shin = new Group();
+      thigh.position.set(side * 0.094, 0.83, 0);
+      shin.position.y = -0.4;
+      thigh.add(shin);
+      this.add(thigh);
+      rod(thigh, trousers, [0, 0, 0], [0, -0.4, 0], 0.077, true);
+      rod(shin, trousers, [0, 0, 0], [0, -0.33, 0.014], 0.056, true);
+      oval(shin, 0x29302f, 0, -0.352, 0.065, 0.061, 0.051, 0.103);
+      return { thigh, shin, side };
+    });
+    this.arms = [-1, 1].map((side) => ({
+      side,
+      upper: rod(this, top, [0, 0, 0], [0, 1, 0], 0.067, true),
+      lower: rod(this, top, [0, 0, 0], [0, 1, 0], 0.056, true),
+      hand: oval(this, skin, 0, 0, 0, 0.039, 0.042, 0.035),
+    }));
+    this.pose(0, 0);
+    this.traverse((object) => {
+      if (object instanceof Mesh) object.castShadow = true;
+    });
+  }
+
+  pose(stride: number, pace: number, control?: Vector3, press = 0) {
+    for (const { thigh, shin, side } of this.legs) {
+      const swing = Math.sin(stride) * side * pace;
+      thigh.rotation.x = swing * 0.45;
+      shin.rotation.x = Math.max(0, -swing) * 0.61;
+    }
+    for (const { side, upper, lower, hand } of this.arms) {
+      const shoulder = new Vector3(side * 0.151, 1.3, 0);
+      const end = new Vector3(side * 0.171, 0.87, 0.055 - Math.sin(stride) * side * pace * 0.12);
+      if (side > 0 && control) end.lerp(control, press);
+      const elbow = shoulder.clone().lerp(end, 0.45);
+      elbow.x += side * 0.05;
+      elbow.y -= side > 0 ? 0.052 * press : 0;
+      for (const [mesh, from, to] of [
+        [upper, shoulder, elbow],
+        [lower, elbow, end],
+      ] as const) {
+        const axis = to.clone().sub(from);
+        mesh.position.copy(from).lerp(to, 0.5);
+        mesh.scale.y = axis.length();
+        mesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), axis.normalize());
+      }
+      hand.position.copy(end);
+    }
+  }
+}
+
 export function person(kind: 'seller' | 'grandmother') {
   const g = new Group();
   const top = kind === 'grandmother' ? 0xaaa79c : 0x394b48;
@@ -409,7 +472,7 @@ export function person(kind: 'seller' | 'grandmother') {
   oval(g, trousers, 0, 0.838, 0, 0.169, 0.103, 0.101);
   drum(g, skin, 0, 1.4, 0, 0.05, 0.108);
   if (kind === 'grandmother') grandmotherHead(g);
-  else head(g, kind, [0, 1.55, 0], 1.04);
+  else head(g, 'seller', [0, 1.55, 0], 1.04);
   for (const sign of [-1, 1]) {
     const wristZ = 0.34;
     const wristY = 1.04;
@@ -627,6 +690,71 @@ function hipRoof(
   }
   rod(g, 0x6c4a37, peakL, peakR, 0.08);
   for (let i = 0; i < 4; i++) rod(g, 0x514b3d, eaves[i], eaves[(i + 1) % 4], 0.075);
+}
+
+export function neighborHouse() {
+  const g = new Group();
+  const wall = 0xd4cbb9;
+  const blue = 0x224b84;
+  box(g, 0xa39e92, 0, 0.24, 0, 9.2, 0.55, 6.4);
+  box(g, wall, 0, 1.52, 0, 9.15, 2.6, 6.35);
+  hipRoof(g, 10.02, 7.24, 2.88, 2.34, roofRed, 0.32);
+  const wing = new Group();
+  wing.position.set(3.75, 0, -2.72);
+  box(wing, 0xcac1b2, 0, 1.33, 0, 6.05, 2.64, 5.3);
+  hipRoof(wing, 6.65, 6.05, 2.72, 1.66, roofRed, 0.37);
+  g.add(wing);
+  for (const x of [-2.7, -0.31]) {
+    windowUnit(g, x, 1.64, 3.18, 1.32, 1.08);
+    box(g, 0xe9e9df, x, 1.68, 3.29, 1.28, 1.025, 0.065);
+    for (let i = 0; i < 13; i++) box(g, 0xbbbbb2, x, 1.21 + i * 0.076, 3.329, 1.25, 0.011, 0.01);
+  }
+  windowUnit(g, 3.1, 1.59, 3.18, 0.73, 1.04);
+  rod(g, 0x926653, [-4.47, 2.85, 3.41], [4.67, 2.85, 3.41], 0.069);
+  rod(g, 0x986951, [4.45, 2.86, 3.38], [4.45, 2.53, 3.25], 0.053);
+  rod(g, 0x986951, [4.45, 2.53, 3.25], [4.45, 0.08, 3.25], 0.052);
+  const dish = oval(g, 0xe1dfd4, -3.64, 2.07, 3.43, 0.23, 0.29, 0.06);
+  dish.rotation.set(-0.2, -0.55, 0.12);
+  rod(g, 0xbfb8ab, [-3.62, 1.97, 3.39], [-3.69, 2.02, 3.65], 0.023);
+
+  const front = 5.98;
+  for (const x of [-1.6, 0, 1.6]) box(g, blue, x, 0.68, front, 0.082, 1.6, 0.102);
+  for (const side of [-1, 1]) {
+    const x = side * 0.8;
+    box(g, blue, x, 0.22, front, 1.53, 0.44, 0.087);
+    box(g, blue, x, 1.34, front, 1.6, 0.075, 0.084);
+    for (let i = 1; i < 14; i++) box(g, 0x858b83, x - 0.8 + i * 0.111, 0.89, front, 0.009, 0.87, 0.009);
+    for (let i = 1; i < 8; i++) box(g, 0x858b83, x, 0.45 + i * 0.116, front, 1.52, 0.009, 0.009);
+    for (let i = 0; i < 35; i++) {
+      const hedgeX = side * (1.84 + i * 0.117);
+      const z = front - 0.1 + Math.sin(i * 3.6) * 0.25;
+      const height = 0.78 + (i % 5) * 0.065;
+      rod(
+        g,
+        i % 2 ? 0x877960 : 0x736750,
+        [hedgeX, -0.12, z],
+        [hedgeX + 0.11 * Math.sin(i * 5), height, z + Math.sin(i) * 0.21],
+        0.027,
+      );
+      rod(g, 0x948469, [hedgeX, 0.27, z], [hedgeX - 0.22, height * 0.83, z + 0.17], 0.019);
+      rod(g, 0x756851, [hedgeX, 0.12, z], [hedgeX + 0.24, height * 0.75, z - 0.19], 0.014);
+      oval(g, 0x817854, hedgeX, 0.14, z, 0.14, 0.21, 0.19);
+    }
+  }
+  box(g, 0xab9d80, 0, -0.122, 6.47, 3.39, 0.13, 2.65);
+  const drain = drum(g, 0x514c38, -1.72, -0.126, 7.36, 0.18, 0.09);
+  drain.rotation.z = Math.PI / 2;
+  for (const [x, color] of [
+    [-2.0, 0x305b99],
+    [-2.43, 0xb7a675],
+  ]) {
+    box(g, color, x, 0.32, 6.24, 0.36, 0.81, 0.39);
+    box(g, color, x, 0.752, 6.27, 0.41, 0.07, 0.43);
+  }
+  box(g, 0x98968a, 4.55, 2.64, 7.15, 0.19, 5.61, 0.24);
+  box(g, 0xcac7b7, 4.43, 3.4, 7.27, 0.22, 0.3, 0.14);
+  rod(g, 0x625e55, [4.52, 5.35, 7.23], [4.52, 3.51, 7.23], 0.015);
+  return g;
 }
 
 export function house(kind: 'home' | 'hubert' | 'grandmother' | 'church' | 'hall' | 'village') {

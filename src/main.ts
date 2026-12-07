@@ -1,8 +1,10 @@
 import './style.css';
 import { ScooterAudio } from './audio';
+import { CakeGame } from './cake-game';
+import { renderCakes, type Cake } from './cake-art';
 import { ExhaustPreview } from './exhaust-preview';
 import { loadRecords, recordFinish, type RecordLeg } from './records';
-import { EGG_HANDOFF_DURATION, World, type Shot } from './world';
+import { EGG_HANDOFF_DURATION, SPEAKER_OFF_TIME, World, type Shot } from './world';
 import {
   RIDE_LIMITS,
   loadCheckpoint,
@@ -15,7 +17,7 @@ import {
   type Tool,
   type Upgrade,
 } from './ride';
-import type { Leg } from './route';
+import { neighborStop, sisterStop, type Leg } from './route';
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
   return document.getElementById(id) as T;
@@ -63,13 +65,16 @@ const closeInventoryButton = element<HTMLButtonElement>('close-inventory');
 const inventoryTools = [...inventory.querySelectorAll<HTMLButtonElement>('button[data-tool]')];
 const touchInventory = element<HTMLButtonElement>('touch-inventory');
 const soundButton = element<HTMLButtonElement>('sound');
+const cakeOverlay = element('cake-game');
 const audio = new ScooterAudio();
+const cakes = new CakeGame();
 
 const labels = {
   outbound: ['1. úroveň · Pizza', 'Zájdi do hostinca Hubert'],
   delivery: ['1. úroveň · Pizza', 'Dovez pizzu domov'],
   eggs: ['2. úroveň · Vajcia', 'Zájdi k starej mame'],
   'eggs-return': ['2. úroveň · Vajcia', `Dovez aspoň ${REQUIRED_EGGS} vajíčka`],
+  neighbor: ['3. úroveň · Sused', 'Prejdi cez cestu k susedovi'],
 } as const;
 
 type Screen =
@@ -86,15 +91,25 @@ type Screen =
   | 'eggs'
   | 'eggs-pickup'
   | 'eggs-handoff'
+  | 'neighbor-intro'
+  | 'neighbor-greet'
+  | 'neighbor-offer'
+  | 'cake-game'
+  | 'cake-bite'
+  | 'neighbor-switch'
+  | 'neighbor-silent'
   | 'gift'
   | 'revealed'
   | 'paused';
-const quotes: Partial<Record<Screen, { speaker: 'home' | 'grandmother'; text: string }>> = {
+type Quote = { speaker: 'home' | 'grandmother' | 'driver'; text: string };
+const quotes: Partial<Record<Screen, Quote>> = {
   welcome: { speaker: 'home', text: 'Dala by som si pizzu!' },
   'pizza-home': { speaker: 'home', text: 'Dik. Môže byť.' },
   'eggs-pickup': { speaker: 'grandmother', text: 'Povedz Janke, že keď chce mať cici aj rici, musí jesť!' },
-  gift: { speaker: 'home', text: 'Dik za vajcá.' },
+  'neighbor-intro': { speaker: 'home', text: 'Dik za vajcá.' },
+  gift: { speaker: 'home', text: 'Dik. No čo, chutilo, Janko?' },
 };
+const cakePraise: Quote = { speaker: 'driver', text: 'Mňam.' };
 
 type Action = { label: string; handler: () => void };
 const saved = loadCheckpoint();
@@ -113,6 +128,9 @@ let noticeTime = 0;
 let noticePriority = false;
 let handoffTime = 0;
 let handoffRecord = false;
+let cakeBite: { time: number; homemade: boolean } | null = null;
+let cakeImages: Record<Cake, string> | undefined;
+let speakerSwitchTime = 0;
 let selectedTool: Tool | null = null;
 const keys = new Set<string>();
 const fingers = new Map<string, HTMLButtonElement>();
@@ -149,6 +167,7 @@ function commit(next: Checkpoint) {
 }
 function setRide(leg: Leg) {
   ride = new Ride(leg, checkpoint.upgrade);
+  if (leg === 'neighbor' && checkpoint.phase === 'neighbor-return') ride.startStreetReturn();
   world.setLeg(leg, checkpoint.upgrade);
 }
 function visual(next: Screen, camera: Shot) {
@@ -167,10 +186,13 @@ function visual(next: Screen, camera: Shot) {
   screen = next;
   shot = camera;
   const riding = next === 'riding';
-  const cutscene = next === 'eggs-handoff';
-  game.dataset.screen = riding || cutscene ? 'ride' : 'panel';
+  const cutscene = next === 'eggs-handoff' || next === 'cake-bite' || next === 'neighbor-switch';
+  const cakeGame = next === 'cake-game';
+  const street = ride.leg === 'neighbor';
+  game.dataset.screen = riding || cutscene || cakeGame ? 'ride' : 'panel';
   game.dataset.state = next;
-  panel.hidden = riding || cutscene;
+  panel.hidden = riding || cutscene || cakeGame;
+  cakeOverlay.hidden = !cakeGame;
   mission.hidden = !riding;
   metric.hidden = !riding || (ride.leg !== 'outbound' && ride.leg !== 'eggs-return');
   metric.dataset.kind = ride.leg === 'eggs-return' ? 'eggs' : 'coins';
@@ -185,7 +207,9 @@ function visual(next: Screen, camera: Shot) {
   applyButton.hidden = true;
   delete game.dataset.interaction;
   speed.hidden = !riding || !!ride.foot;
-  footStatus.hidden = !riding || !ride.foot;
+  footStatus.hidden = !riding || !ride.foot || street;
+  element('mount-key').hidden = element('inventory-key').hidden = element('camera-key').hidden = street;
+  touchMount.hidden = street;
   keyboard.hidden = !riding;
   touch.hidden = !riding;
   if (riding) {
@@ -286,7 +310,8 @@ function overlay(
   const copy = document.createElement('p');
   if (options.dialogue) copy.className = 'dialogue';
   copy.textContent = text;
-  content.replaceChildren(label, titleNode, copy);
+  content.replaceChildren(label, titleNode);
+  if (text) content.append(copy);
   if (options.rewards) {
     const choices = document.createElement('div');
     choices.className = 'reward-options';
@@ -341,7 +366,7 @@ function overlay(
 
 function rideFrom(leg: Leg, reset = true) {
   if (reset) setRide(leg);
-  visual('riding', 'ride');
+  visual('riding', leg === 'neighbor' ? 'street' : 'ride');
   if (reset && leg === 'outbound') message('Cestou k Hubertovi pozbieraj 10 mincí.');
   if (reset && leg === 'delivery') message('Pizza je horúca! Vráť sa do Dolných Otrokoviec.');
   if (reset && leg === 'eggs') message('Choď po ceste k starej mame.');
@@ -464,15 +489,92 @@ function pickupEggs() {
     { hint: `Na cestu domov máš ${RIDE_LIMITS['eggs-return']} sekúnd.` },
   );
 }
-function gift(improved = false) {
+function neighborIntro(improved = false) {
+  setRide('neighbor');
+  overlay(
+    'neighbor-intro',
+    'home',
+    labels.neighbor[0],
+    'Hudba na celú ulicu',
+    'Oci, sused púšťa hudbu na celú ulicu. Má dom rovno oproti. Prosím, choď ho poprosiť, aby ju vypol.',
+    [{ label: 'Prejsť k susedovi', handler: () => rideFrom('neighbor') }],
+    { records: 'eggs', improved },
+  );
+}
+
+function greetNeighbor() {
+  const foot = ride.foot!;
+  foot.at = neighborStop.at + 0.55;
+  foot.lane = neighborStop.lane - 1.15;
+  foot.facing = Math.atan2(1.15, -0.55);
+  foot.pace = 0;
+  overlay(
+    'neighbor-greet',
+    'neighbor',
+    labels.neighbor[0],
+    'Pri susedovej bráne',
+    '„Sused, vypneš tú hudbu? Počuť ju po celej ulici.“',
+    [{ label: 'Vypočuť suseda', handler: hearOffer }],
+    { dialogue: true },
+  );
+}
+
+function hearOffer() {
+  overlay(
+    'neighbor-offer',
+    'neighbor',
+    labels.neighbor[0],
+    'Sused má podmienku',
+    '„Vypnem ju, ak zješ jednu bábovku. Dve sú z obchodu, tretiu som piekol ja. Zakryjem ich a zamiešam. Zješ tú, ktorú si vyberieš.“',
+    [
+      {
+        label: 'Pozrieť si bábovky',
+        handler: () => {
+          visual('cake-game', 'neighbor');
+          cakeImages ??= renderCakes(world.renderer);
+          cakes.open(cakeImages, (homemade) => {
+            cakeBite = { time: 0, homemade };
+            visual('cake-bite', 'tasting');
+          });
+        },
+      },
+    ],
+    { dialogue: true },
+  );
+}
+
+function quietStreet() {
+  if (checkpoint.phase !== 'cake') return;
+  commit({ phase: 'neighbor-return', upgrade: checkpoint.upgrade });
+  showStreetReturn();
+}
+
+function showStreetReturn() {
+  overlay(
+    'neighbor-silent',
+    'neighbor',
+    labels.neighbor[0],
+    'Na ulici je konečne ticho',
+    'Sused vypol reproduktor. Vráť sa cez cestu k Janke.',
+    [{ label: 'Vrátiť sa k Janke', handler: () => rideFrom('neighbor') }],
+  );
+}
+
+function gift() {
+  if (ride.leg !== 'neighbor') setRide('neighbor');
+  if (ride.foot) {
+    const foot = ride.foot;
+    foot.facing = Math.atan2(sisterStop.lane - foot.lane, sisterStop.at - foot.at);
+    foot.pace = 0;
+  }
   overlay(
     'gift',
     'home-gift',
-    '2. úroveň splnená',
-    'Vajíčka sú doma!',
-    'Za obe jazdy ťa doma čaká darček.',
+    '3. úroveň splnená',
+    'Darček je pripravený!',
+    '',
     [{ label: 'Rozbaliť darček', handler: openGift }],
-    { records: 'eggs', improved },
+    { records: 'eggs' },
   );
 }
 function openGift() {
@@ -517,9 +619,18 @@ function restore() {
     case 'eggs-return':
       pickupEggs();
       break;
+    case 'neighbor':
+      neighborIntro();
+      break;
+    case 'cake':
+      setRide('neighbor');
+      greetNeighbor();
+      break;
+    case 'neighbor-return':
+      setRide('neighbor');
+      showStreetReturn();
+      break;
     case 'gift':
-      setRide('eggs-return');
-      ride.at = ride.data.finish;
       gift();
       break;
     case 'revealed':
@@ -533,19 +644,28 @@ function pause() {
   if (screen !== 'riding') return;
   overlay(
     'paused',
-    'ride',
+    ride.leg === 'neighbor' ? 'street' : 'ride',
     labels[ride.leg][0],
-    'Jazda pozastavená',
+    ride.leg === 'neighbor' ? 'Hra pozastavená' : 'Jazda pozastavená',
     'Keď budeš pripravený, môžeš pokračovať.',
     [
-      { label: 'Pokračovať v jazde', handler: () => rideFrom(ride.leg, false) },
+      {
+        label: ride.leg === 'neighbor' ? 'Pokračovať pešo' : 'Pokračovať v jazde',
+        handler: () => rideFrom(ride.leg, false),
+      },
       { label: 'Zopakovať tento úsek', handler: () => rideFrom(ride.leg) },
     ],
   );
 }
 
 function arrived() {
-  if (ride.leg === 'outbound') {
+  if (ride.leg === 'neighbor' && checkpoint.phase === 'neighbor') {
+    commit({ phase: 'cake', upgrade: checkpoint.upgrade });
+    greetNeighbor();
+  } else if (ride.leg === 'neighbor' && checkpoint.phase === 'neighbor-return') {
+    commit({ phase: 'gift', upgrade: checkpoint.upgrade });
+    gift();
+  } else if (ride.leg === 'outbound') {
     if (ride.collected.size < PRICE) {
       overlay(
         'short',
@@ -590,7 +710,7 @@ function arrived() {
       checkpoint.pickup.clean && ride.clean,
     );
     records = result.records;
-    commit({ phase: 'gift', upgrade: checkpoint.upgrade });
+    commit({ phase: 'neighbor', upgrade: checkpoint.upgrade });
     ride.lane = -1.6;
     handoffTime = 0;
     handoffRecord = result.improved;
@@ -605,7 +725,7 @@ function message(text: string, priority = false) {
   noticePriority = priority;
 }
 function toggleMount() {
-  if (screen !== 'riding') return;
+  if (screen !== 'riding' || ride.leg === 'neighbor') return;
   const fueled = !ride.damage && ride.fuelAction === 'fill' && ride.useFuelAction() === 'fill';
   const result = ride.toggleMount();
   switch (result) {
@@ -635,7 +755,7 @@ function toggleMount() {
   refreshHud();
 }
 function openInventory() {
-  if (screen !== 'riding' || inventory.open || ride.repair) return;
+  if (screen !== 'riding' || inventory.open || ride.repair || ride.leg === 'neighbor') return;
   if (!ride.foot && (ride.speed > 0.35 || ride.airborne)) {
     message('Najprv zabrzdi a zastav.');
     return;
@@ -658,7 +778,7 @@ function selectTool(tool: Tool) {
   refreshHud();
 }
 function useTool() {
-  if (screen !== 'riding' || inventory.open) return;
+  if (screen !== 'riding' || inventory.open || ride.leg === 'neighbor') return;
   switch (ride.startRepair(selectedTool)) {
     case 'started':
       clearInput();
@@ -809,8 +929,8 @@ function refreshHud() {
     }
   }
   speed.hidden = nitro.hidden = walking;
-  footStatus.hidden = !walking;
-  if (walking) {
+  footStatus.hidden = !walking || ride.leg === 'neighbor';
+  if (!footStatus.hidden) {
     const status = `Pešo · Skúter ${Math.round(ride.scooterDistance)} m`;
     if (footStatus.textContent !== status) footStatus.textContent = status;
   }
@@ -824,7 +944,9 @@ function refreshHud() {
           ? 'Vráť sa ku skútru'
           : 'Vezmi kanister'
         : 'Natankuj'
-      : labels[ride.leg][1];
+      : ride.streetReturning
+        ? 'Vráť sa cez cestu k Janke'
+        : labels[ride.leg][1];
   if (objective.textContent !== task) objective.textContent = task;
   speedValue.textContent = String(Math.round(ride.speed * 3.6));
   progress.style.width = `${ride.progress * 100}%`;
@@ -850,7 +972,7 @@ function refreshHud() {
   const fuelTask = fuelAction === 'fill' ? 'Doplniť palivo' : 'Vziať kanister';
   if (refuelLabel.textContent !== fuelTask) refuelLabel.textContent = fuelTask;
   refuelButton.hidden = !fuelAction;
-  touchInventory.hidden = !(walking || ride.damage) || !!ride.repair;
+  touchInventory.hidden = !(walking || ride.damage) || !!ride.repair || ride.leg === 'neighbor';
   toolKey.hidden = !ride.damage;
   const canApply = !!ride.damage && ride.atRepairDistance && !ride.repair;
   applyButton.hidden = !canApply;
@@ -878,7 +1000,19 @@ function frame(now: number) {
   const driving = screen === 'riding' && !document.hidden;
   if (screen === 'eggs-handoff' && !document.hidden) {
     handoffTime += dt;
-    if (handoffTime >= EGG_HANDOFF_DURATION) gift(handoffRecord);
+    if (handoffTime >= EGG_HANDOFF_DURATION) neighborIntro(handoffRecord);
+  }
+  if (screen === 'cake-bite' && cakeBite && !document.hidden) {
+    cakeBite.time += dt;
+    if (cakeBite.time >= 3.05) {
+      speakerSwitchTime = 0;
+      cakeBite = null;
+      visual('neighbor-switch', 'neighbor');
+    }
+  }
+  if (screen === 'neighbor-switch' && !document.hidden) {
+    speakerSwitchTime += dt;
+    if (speakerSwitchTime >= 2.95) quietStreet();
   }
   const carryingPizza = checkpoint.phase === 'delivery' && ride.leg === 'delivery' && screen !== 'hubert';
   audio.update(
@@ -897,14 +1031,29 @@ function frame(now: number) {
       driving,
       cameraTurn,
       handoffTime: screen === 'eggs-handoff' ? handoffTime : null,
+      speakerOn:
+        ride.leg === 'neighbor' &&
+        (checkpoint.phase === 'neighbor' || checkpoint.phase === 'cake') &&
+        (screen !== 'neighbor-switch' || speakerSwitchTime < SPEAKER_OFF_TIME),
+      speakerSwitchTime:
+        screen === 'neighbor-switch'
+          ? speakerSwitchTime
+          : ride.leg === 'neighbor' && checkpoint.phase === 'neighbor-return'
+            ? SPEAKER_OFF_TIME + 1
+            : null,
+      cakeBite: screen === 'cake-bite' ? cakeBite : null,
     });
     paintBackdrop = false;
   }
   exhaustPreview?.render(dt);
-  const quote = quotes[screen];
+  const quote =
+    screen === 'cake-bite' && cakeBite && !cakeBite.homemade && cakeBite.time >= 1.13
+      ? cakePraise
+      : quotes[screen];
   if (quote) {
     const point = world.quotePoint(quote.speaker);
     if (point) {
+      if (characterQuote.textContent !== quote.text) characterQuote.textContent = quote.text;
       characterQuote.hidden = false;
       const anchor = ((point.x + 1) * canvas.clientWidth) / 2;
       const half = characterQuote.offsetWidth / 2;

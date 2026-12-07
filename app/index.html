@@ -81,6 +81,14 @@
           <p>Pripravujeme skúter XMAX…</p>
         </div>
       </section>
+      <section id="cake-game" class="cake-overlay" aria-labelledby="cake-title" hidden>
+        <div class="cake-card">
+          <h1 id="cake-title">Bábovková skúška</h1>
+          <p id="cake-instruction" aria-live="polite"></p>
+          <div class="cake-table" id="cake-table"></div>
+          <button type="button" class="action cake-action" id="cake-action">Zamiešať</button>
+        </div>
+      </section>
       <p id="character-quote" class="character-quote" hidden></p>
       <p id="notification" class="notification" role="status" hidden></p>
       <div id="speed" class="speed" hidden><strong id="speed-value">0</strong><span>km/h</span></div>
@@ -123,10 +131,10 @@
         <span><kbd>←</kbd> <kbd>→</kbd> Smer</span>
         <span><kbd>↑</kbd> <span id="up-label">Plyn</span></span>
         <span><kbd>↓</kbd> <span id="down-label">Brzda</span></span>
-        <span><kbd>A</kbd> <kbd>D</kbd> Kamera</span>
+        <span id="camera-key"><kbd>A</kbd> <kbd>D</kbd> Kamera</span>
         <span id="nitro-key"><kbd>Medzerník</kbd> Nitro</span>
-        <span><kbd>E</kbd> <span id="mount-label">Zosadnúť</span></span>
-        <span><kbd>Enter</kbd> Ruksak</span>
+        <span id="mount-key"><kbd>E</kbd> <span id="mount-label">Zosadnúť</span></span>
+        <span id="inventory-key"><kbd>Enter</kbd> Ruksak</span>
         <span id="tool-key" hidden><kbd>T</kbd> Náradie</span>
       </aside>
       <div id="touch" class="touch" aria-label="Dotykové ovládanie" hidden>

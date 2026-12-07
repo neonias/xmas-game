@@ -47,6 +47,8 @@ import {
   fuelCanister,
   helmet,
   house,
+  Neighbor,
+  neighborHouse,
   oval,
   person,
   pizzaBox,
@@ -62,6 +64,7 @@ import {
   fuelTurnout,
   type Leg,
   legPlan,
+  neighborStop,
   pizzaCoins,
   pizzaRoute,
   RAMP_HALF_WIDTH,
@@ -381,7 +384,77 @@ function addFuelStation(source: Group, actors: Group, route: Route) {
   return can;
 }
 
-type SceneScenery = { group: Group; actors: Group; focus: Map<string, Vector3>; fuelCan?: Group };
+function addNeighbor(source: Group, actors: Group, route: Route) {
+  const building = neighborHouse();
+  orient(building, route, neighborStop.at, 12.35, -Math.PI / 2);
+  source.add(building);
+
+  const neighbor = new Neighbor();
+  neighbor.name = 'neighbor';
+  orient(neighbor, route, neighborStop.at, neighborStop.lane, -Math.PI / 2);
+  neighbor.position.y -= 0.02;
+  actors.add(neighbor);
+
+  const speaker = new Group();
+  orient(speaker, route, neighborStop.at + 2.45, 5.84, -Math.PI / 2 + 0.14);
+  box(speaker, 0x222522, 0, 0.55, 0, 0.77, 1.38, 0.46);
+  box(speaker, 0x151b18, 0, 0.55, 0.24, 0.68, 1.26, 0.067);
+  for (const [y, radius] of [
+    [0.38, 0.238],
+    [0.87, 0.164],
+  ]) {
+    for (const [z, r, color] of [
+      [0.284, radius, 0x747c72],
+      [0.307, radius * 0.87, 0x2d3530],
+      [0.33, radius * 0.37, 0x66726a],
+    ]) {
+      const cone = drum(speaker, color, 0, y, z, r, 0.045);
+      cone.rotation.x = Math.PI / 2;
+    }
+  }
+  box(speaker, 0x9ca895, 0, 1.124, 0.283, 0.29, 0.031, 0.025);
+  box(speaker, 0x343b35, 0.222, 1.113, 0.267, 0.095, 0.097, 0.038);
+  source.add(speaker);
+  const waveField = new Group();
+  waveField.position.copy(speaker.position);
+  waveField.rotation.copy(speaker.rotation);
+  actors.add(waveField);
+  const light = box(
+    waveField,
+    new MeshStandardMaterial({ color: 0xb7e79e, emissive: 0x7cb455, emissiveIntensity: 1.4 }),
+    0.222,
+    1.113,
+    0.294,
+    0.041,
+    0.041,
+    0.018,
+  );
+  const control = light.getWorldPosition(new Vector3());
+  const arc = new TorusGeometry(1, 0.037, 8, 56, Math.PI * 0.77);
+  const waves = Array.from({ length: 5 }, () => {
+    const wave = new Mesh(
+      arc,
+      new MeshBasicMaterial({
+        color: 0xe7d995,
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    wave.rotation.z = Math.PI * 0.115;
+    waveField.add(wave);
+    return wave;
+  });
+  return { neighbor, waves, light, control };
+}
+
+type SceneScenery = {
+  group: Group;
+  actors: Group;
+  focus: Map<string, Vector3>;
+  fuelCan?: Group;
+  neighbor?: ReturnType<typeof addNeighbor>;
+};
 function scenery(route: Route) {
   const group = new Group(),
     actors = new Group(),
@@ -411,6 +484,7 @@ function scenery(route: Route) {
   surfaceStrip(route, group, edge, route.length, asphalt, (s) => route.halfWidth(s), 0.027);
   surfaceStrip(route, group, edge, route.length, shoulder, (s) => route.halfWidth(s) + 0.72, -0.035);
   const fuelCan = turnout ? addFuelStation(source, actors, route) : undefined;
+  const neighbor = route === eggRoute ? addNeighbor(source, actors, route) : undefined;
   const random = rng(route === pizzaRoute ? 583 : 1277);
   const dashGeometry = new BoxGeometry(0.125, 0.01, 2.4);
   for (let s = 5; s < route.length - 3; s += 7.8) {
@@ -619,7 +693,7 @@ function scenery(route: Route) {
   }
   moatAndRamp(source, route);
   group.add(bake(source), actors);
-  return { group, actors, focus, fuelCan } satisfies SceneScenery;
+  return { group, actors, focus, fuelCan, neighbor } satisfies SceneScenery;
 }
 
 function eventScenery(leg: Leg) {
@@ -699,8 +773,19 @@ function eventScenery(leg: Leg) {
 }
 
 export const EGG_HANDOFF_DURATION = 6.7;
+export const SPEAKER_OFF_TIME = 2.16;
 export type Shot =
-  'ride' | 'home' | 'hubert' | 'grandmother' | 'upgrade' | 'home-gift' | 'home-handoff' | 'eggs-handoff';
+  | 'ride'
+  | 'home'
+  | 'hubert'
+  | 'grandmother'
+  | 'upgrade'
+  | 'home-gift'
+  | 'home-handoff'
+  | 'eggs-handoff'
+  | 'street'
+  | 'tasting'
+  | 'neighbor';
 export class World {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -901,6 +986,7 @@ export class World {
       this.activeLeg = leg;
     }
     this.setUpgrade(upgrade);
+    if (leg === 'neighbor') this.walker.setHelmet(false);
     this.orbitAngle = 0;
     this.ready = false;
   }
@@ -912,9 +998,35 @@ export class World {
     this.passenger.group.visible = upgrade === 'sidecar';
   }
 
-  quotePoint(speaker: 'home' | 'grandmother') {
-    const actor = this.active.actors.getObjectByName(speaker);
+  quotePoint(speaker: 'home' | 'grandmother' | 'driver') {
+    const actor = speaker === 'driver' ? this.walker.root : this.active.actors.getObjectByName(speaker);
     return actor ? actor.localToWorld(new Vector3(0, 1.79, 0)).project(this.camera) : null;
+  }
+
+  private animateNeighbor(route: Route, time: number | null, speakerOn: boolean) {
+    const setup = this.active.neighbor;
+    if (!setup) return;
+    const { neighbor, light, control } = setup;
+    light.visible = speakerOn;
+    const step = MathUtils.smoothstep(time ?? 0, 0.08, 1.62);
+    const walking = step > 0 && step < 1;
+    const pace = walking ? Math.sin(Math.PI * step) * 0.45 + 0.55 : 0;
+    const spot = route.coord(neighborStop.at + step * 2.59, neighborStop.lane - step * 0.24, -0.02);
+    neighbor.position.copy(spot.position);
+    neighbor.position.y += Math.abs(Math.sin(step * 22)) * pace * 0.036;
+    const turnToWalk = MathUtils.smoothstep(time ?? 0, 0, 0.32);
+    const turnToSwitch = MathUtils.smoothstep(time ?? 0, 1.33, 1.77);
+    const faceSwitch = Math.atan2(control.x - spot.position.x, control.z - spot.position.z);
+    neighbor.rotation.y = MathUtils.lerp(
+      spot.yaw - (Math.PI / 2) * (1 - turnToWalk),
+      faceSwitch,
+      turnToSwitch,
+    );
+    neighbor.updateMatrixWorld(true);
+    const press =
+      MathUtils.smoothstep(time ?? 0, 1.7, SPEAKER_OFF_TIME) *
+      (1 - MathUtils.smoothstep(time ?? 0, SPEAKER_OFF_TIME + 0.12, 2.77));
+    neighbor.pose(step * 22, pace, neighbor.worldToLocal(control.clone()), press);
   }
 
   dropEgg(ride: Ride) {
@@ -989,17 +1101,32 @@ export class World {
       carryingPizza,
       carryingEggs,
       handoffTime,
+      speakerOn,
+      speakerSwitchTime,
+      cakeBite,
       driving,
       cameraTurn,
     }: {
       carryingPizza: boolean;
       carryingEggs: boolean;
       handoffTime: number | null;
+      speakerOn: boolean;
+      speakerSwitchTime: number | null;
+      cakeBite: { time: number; homemade: boolean } | null;
       driving: boolean;
       cameraTurn: number;
     },
   ) {
     this.clock += Math.min(0.1, dt);
+    this.animateNeighbor(ride.data.route, speakerSwitchTime, speakerOn);
+    for (const [i, wave] of (this.active.neighbor?.waves ?? []).entries()) {
+      wave.visible = speakerOn;
+      if (!speakerOn) continue;
+      const pulse = (this.clock * 0.77 + i / 5) % 1;
+      wave.position.set(0, 0.59, 0.37 + pulse * 4.8);
+      wave.scale.set(0.34 + pulse * 1.25, 0.28 + pulse * 1.24, 1);
+      wave.material.opacity = Math.sin(Math.PI * pulse) * (1 - 0.42 * pulse) * 0.92;
+    }
     this.cargo.visible = carryingPizza;
     this.eggs.visible = carryingEggs;
     this.eggs.setCount(ride.eggs);
@@ -1067,6 +1194,7 @@ export class World {
       this.walker.root.position.copy(walkingPoint.position);
       this.walker.root.rotation.y = walkingPoint.yaw + (sign < 0 ? Math.PI : 0) + foot.facing;
       this.walker.pose(foot, ride.carryingFuel, repair);
+      if (cakeBite) this.walker.eatCake(cakeBite.time, cakeBite.homemade);
     }
     this.rig.position.copy(routePoint.position);
     const aimYaw = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), riderYaw - ride.steer * 0.105);
@@ -1099,11 +1227,44 @@ export class World {
     let orbitFocus = 0;
     const mobile = this.camera.aspect < 0.87;
     const roadHeight = walkingPoint?.position.y ?? routePoint.position.y - ride.height - 0.041;
+    const giftSide = ride.leg === 'neighbor' ? -1 : 1;
     const rewardPlace = routePoint.position
       .clone()
-      .addScaledVector(right, 1.65)
-      .addScaledVector(forward, 0.48);
-    if (shot === 'ride' && repair) {
+      .addScaledVector(right, 1.65 * giftSide)
+      .addScaledVector(forward, 0.48 * giftSide);
+    if (shot === 'street' && walkingPoint) {
+      const direction = ride.streetReturning ? -1 : 1;
+      camera
+        .copy(walkingPoint.position)
+        .addScaledVector(walkingPoint.side, -3.55 * direction)
+        .addScaledVector(walkingPoint.tangent, (mobile ? 0.2 : 0.65) * direction);
+      camera.y = 2.3;
+      look.copy(walkingPoint.position).addScaledVector(walkingPoint.side, 1.23 * direction);
+      look.y = 1.18;
+    } else if (shot === 'tasting' && walkingPoint) {
+      camera
+        .copy(walkingPoint.position)
+        .addScaledVector(walkingPoint.side, -2.0)
+        .addScaledVector(walkingPoint.tangent, -2.15);
+      camera.y = 1.74;
+      look.copy(walkingPoint.position);
+      look.y = 1.04;
+      this.walker.root.rotation.y = Math.atan2(camera.x - look.x, camera.z - look.z) - 0.54;
+    } else if (shot === 'neighbor') {
+      const door = road.coord(neighborStop.at, neighborStop.lane);
+      camera
+        .copy(door.position)
+        .addScaledVector(door.side, mobile ? -4.1 : -4.4)
+        .addScaledVector(door.tangent, mobile ? 1.65 : 3.15);
+      camera.y = 1.88;
+      look.copy(door.position).addScaledVector(door.side, mobile ? -0.07 : -0.3);
+      look.y = 1.1;
+      if (speakerSwitchTime !== null) {
+        const pan = MathUtils.smoothstep(speakerSwitchTime, 0.23, 1.65);
+        camera.addScaledVector(door.tangent, pan * (mobile ? 3.8 : 2.4));
+        look.addScaledVector(door.tangent, pan * 1.95);
+      }
+    } else if (shot === 'ride' && repair) {
       camera.addScaledVector(right, mobile ? -1.22 : -1.48).addScaledVector(forward, mobile ? 3.55 : 3.18);
       camera.y = repair.damage === 'wheel' ? 1.28 : 1.65;
       look.addScaledVector(right, -0.31).addScaledVector(forward, 0.57);
@@ -1206,7 +1367,10 @@ export class World {
           0,
           0,
           0,
-          ride.leg === 'eggs-return' && (shot === 'home-gift' || shot === 'home-handoff') ? 1 : 0,
+          (ride.leg === 'eggs-return' && (shot === 'home-gift' || shot === 'home-handoff')) ||
+            ride.leg === 'neighbor'
+            ? 1
+            : 0,
         );
       }
       const turnsToCamera =
