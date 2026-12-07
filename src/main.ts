@@ -65,6 +65,7 @@ const closeInventoryButton = element<HTMLButtonElement>('close-inventory');
 const inventoryTools = [...inventory.querySelectorAll<HTMLButtonElement>('button[data-tool]')];
 const touchInventory = element<HTMLButtonElement>('touch-inventory');
 const soundButton = element<HTMLButtonElement>('sound');
+const replayNav = element('level-replay');
 const cakeOverlay = element('cake-game');
 const audio = new ScooterAudio();
 const cakes = new CakeGame();
@@ -100,6 +101,7 @@ type Screen =
   | 'neighbor-silent'
   | 'gift'
   | 'revealed'
+  | 'replay-finished'
   | 'paused';
 type Quote = { speaker: 'home' | 'grandmother' | 'driver'; text: string };
 const quotes: Partial<Record<Screen, Quote>> = {
@@ -112,8 +114,11 @@ const quotes: Partial<Record<Screen, Quote>> = {
 const cakePraise: Quote = { speaker: 'driver', text: 'Mňam.' };
 
 type Action = { label: string; handler: () => void };
+type ReplayLevel = 1 | 2 | 3;
+type CompletedCheckpoint = { phase: 'gift' | 'revealed'; upgrade: Upgrade };
 const saved = loadCheckpoint();
 let checkpoint: Checkpoint = saved ?? { phase: 'outbound', upgrade: null };
+let replay: { level: ReplayLevel; saved: CompletedCheckpoint } | null = null;
 let records = loadRecords();
 const secondsFormat = new Intl.NumberFormat('sk-SK', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 let ride = new Ride('outbound', null);
@@ -163,8 +168,52 @@ function pressed(action: string) {
 
 function commit(next: Checkpoint) {
   checkpoint = next;
-  saveCheckpoint(next);
+  if (!replay) saveCheckpoint(next);
 }
+
+function isComplete(checkpoint: Checkpoint): checkpoint is CompletedCheckpoint {
+  return checkpoint.phase === 'gift' || checkpoint.phase === 'revealed';
+}
+
+function startReplay(level: ReplayLevel) {
+  const saved = replay?.saved ?? checkpoint;
+  if (!isComplete(saved)) return;
+  replay = { level, saved };
+  if (level === 1) {
+    begin();
+  } else if (level === 2) {
+    commit({ phase: 'eggs', upgrade: saved.upgrade });
+    prepareEggs();
+  } else {
+    commit({ phase: 'neighbor', upgrade: saved.upgrade });
+    neighborIntro();
+  }
+}
+
+function finishReplay(mode: 'delivery' | 'eggs', improved: boolean) {
+  const [tag, title] =
+    mode === 'delivery' ? ['1. úroveň splnená', 'Pizza je doma!'] : ['2. úroveň splnená', 'Vajíčka sú doma!'];
+  overlay(
+    'replay-finished',
+    'home-handoff',
+    tag,
+    title,
+    '',
+    [{ label: 'Späť k odmene', handler: exitReplay }],
+    {
+      records: mode,
+      improved,
+    },
+  );
+}
+
+function exitReplay() {
+  if (!replay) return;
+  checkpoint = replay.saved;
+  replay = null;
+  restore();
+}
+
 function setRide(leg: Leg) {
   ride = new Ride(leg, checkpoint.upgrade);
   if (leg === 'neighbor' && checkpoint.phase === 'neighbor-return') ride.startStreetReturn();
@@ -191,6 +240,14 @@ function visual(next: Screen, camera: Shot) {
   const street = ride.leg === 'neighbor';
   game.dataset.screen = riding || cutscene || cakeGame ? 'ride' : 'panel';
   game.dataset.state = next;
+  const showReplay =
+    next === 'gift' ||
+    next === 'revealed' ||
+    next === 'replay-finished' ||
+    (next === 'welcome' && isComplete(checkpoint)) ||
+    (next === 'paused' && !!replay);
+  replayNav.hidden = !showReplay;
+  game.classList.toggle('has-level-replay', showReplay);
   panel.hidden = riding || cutscene || cakeGame;
   cakeOverlay.hidden = !cakeGame;
   mission.hidden = !riding;
@@ -417,6 +474,10 @@ function atHubert() {
   );
 }
 function pizzaHome(improved = false) {
+  if (replay?.level === 1) {
+    finishReplay('delivery', improved);
+    return;
+  }
   overlay(
     'pizza-home',
     'home-handoff',
@@ -579,6 +640,14 @@ function gift() {
 }
 function openGift() {
   if (checkpoint.phase !== 'gift') return;
+  if (replay) {
+    checkpoint = replay.saved;
+    replay = null;
+    if (checkpoint.phase === 'revealed') {
+      revealed();
+      return;
+    }
+  }
   audio.reward();
   commit({ phase: 'revealed', upgrade: checkpoint.upgrade });
   revealed();
@@ -591,7 +660,7 @@ function revealed() {
     'Veselé Vianoce, oci!',
     'Poukaz na výfuk',
     'Tvoj darček je poukaz na nový parádny výfuk pre tvoju Yamahu XMAX.',
-    [{ label: 'Zahrať si znova', handler: restart }],
+    [],
     { records: 'eggs' },
   );
 }
@@ -654,6 +723,7 @@ function pause() {
         handler: () => rideFrom(ride.leg, false),
       },
       { label: 'Zopakovať tento úsek', handler: () => rideFrom(ride.leg) },
+      ...(replay ? [{ label: 'Späť k odmene', handler: exitReplay }] : []),
     ],
   );
 }
@@ -1000,7 +1070,10 @@ function frame(now: number) {
   const driving = screen === 'riding' && !document.hidden;
   if (screen === 'eggs-handoff' && !document.hidden) {
     handoffTime += dt;
-    if (handoffTime >= EGG_HANDOFF_DURATION) neighborIntro(handoffRecord);
+    if (handoffTime >= EGG_HANDOFF_DURATION) {
+      if (replay?.level === 2) finishReplay('eggs', handoffRecord);
+      else neighborIntro(handoffRecord);
+    }
   }
   if (screen === 'cake-bite' && cakeBite && !document.hidden) {
     cakeBite.time += dt;
@@ -1070,6 +1143,9 @@ function frame(now: number) {
 }
 
 canvas.tabIndex = -1;
+for (const shortcut of replayNav.querySelectorAll<HTMLButtonElement>('button[data-replay-level]')) {
+  shortcut.addEventListener('click', () => startReplay(Number(shortcut.dataset.replayLevel) as ReplayLevel));
+}
 canvas.addEventListener('pointermove', (event) => {
   canvas.style.cursor = screen === 'gift' && world.isGiftAt(event.clientX, event.clientY) ? 'pointer' : '';
 });

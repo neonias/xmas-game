@@ -399,69 +399,6 @@ export class Daughter extends Group {
   }
 }
 
-export class Neighbor extends Group {
-  private readonly legs;
-  private readonly arms;
-
-  constructor() {
-    super();
-    const top = 0x536273;
-    const trousers = 0x545450;
-    head(this, 'seller', [0, 1.55, 0], 1.04);
-    drum(this, skin, 0, 1.4, 0, 0.05, 0.108);
-    oval(this, top, 0, 1.13, 0, 0.202, 0.287, 0.123);
-    oval(this, trousers, 0, 0.842, 0, 0.171, 0.105, 0.107);
-    this.legs = [-1, 1].map((side) => {
-      const thigh = new Group();
-      const shin = new Group();
-      thigh.position.set(side * 0.094, 0.83, 0);
-      shin.position.y = -0.4;
-      thigh.add(shin);
-      this.add(thigh);
-      rod(thigh, trousers, [0, 0, 0], [0, -0.4, 0], 0.077, true);
-      rod(shin, trousers, [0, 0, 0], [0, -0.33, 0.014], 0.056, true);
-      oval(shin, 0x29302f, 0, -0.352, 0.065, 0.061, 0.051, 0.103);
-      return { thigh, shin, side };
-    });
-    this.arms = [-1, 1].map((side) => ({
-      side,
-      upper: rod(this, top, [0, 0, 0], [0, 1, 0], 0.067, true),
-      lower: rod(this, top, [0, 0, 0], [0, 1, 0], 0.056, true),
-      hand: oval(this, skin, 0, 0, 0, 0.039, 0.042, 0.035),
-    }));
-    this.pose(0, 0);
-    this.traverse((object) => {
-      if (object instanceof Mesh) object.castShadow = true;
-    });
-  }
-
-  pose(stride: number, pace: number, control?: Vector3, press = 0) {
-    for (const { thigh, shin, side } of this.legs) {
-      const swing = Math.sin(stride) * side * pace;
-      thigh.rotation.x = swing * 0.45;
-      shin.rotation.x = Math.max(0, -swing) * 0.61;
-    }
-    for (const { side, upper, lower, hand } of this.arms) {
-      const shoulder = new Vector3(side * 0.151, 1.3, 0);
-      const end = new Vector3(side * 0.171, 0.87, 0.055 - Math.sin(stride) * side * pace * 0.12);
-      if (side > 0 && control) end.lerp(control, press);
-      const elbow = shoulder.clone().lerp(end, 0.45);
-      elbow.x += side * 0.05;
-      elbow.y -= side > 0 ? 0.052 * press : 0;
-      for (const [mesh, from, to] of [
-        [upper, shoulder, elbow],
-        [lower, elbow, end],
-      ] as const) {
-        const axis = to.clone().sub(from);
-        mesh.position.copy(from).lerp(to, 0.5);
-        mesh.scale.y = axis.length();
-        mesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), axis.normalize());
-      }
-      hand.position.copy(end);
-    }
-  }
-}
-
 export function person(kind: 'seller' | 'grandmother') {
   const g = new Group();
   const top = kind === 'grandmother' ? 0xaaa79c : 0x394b48;

@@ -38,6 +38,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import scooterUrl from '../assets/yamaha-xmax.glb?url';
 import driverUrl from '../assets/driver.glb?url';
+import neighborUrl from '../assets/neighbor.glb?url';
 import {
   box,
   Daughter,
@@ -47,7 +48,6 @@ import {
   fuelCanister,
   helmet,
   house,
-  Neighbor,
   neighborHouse,
   oval,
   person,
@@ -57,6 +57,7 @@ import {
   signMaterial,
   tree,
 } from './art';
+import { Neighbor } from './neighbor';
 import {
   direction,
   eggRoute,
@@ -384,12 +385,11 @@ function addFuelStation(source: Group, actors: Group, route: Route) {
   return can;
 }
 
-function addNeighbor(source: Group, actors: Group, route: Route) {
+function addNeighbor(source: Group, actors: Group, route: Route, neighbor: Neighbor) {
   const building = neighborHouse();
   orient(building, route, neighborStop.at, 12.35, -Math.PI / 2);
   source.add(building);
 
-  const neighbor = new Neighbor();
   neighbor.name = 'neighbor';
   orient(neighbor, route, neighborStop.at, neighborStop.lane, -Math.PI / 2);
   neighbor.position.y -= 0.02;
@@ -455,7 +455,7 @@ type SceneScenery = {
   fuelCan?: Group;
   neighbor?: ReturnType<typeof addNeighbor>;
 };
-function scenery(route: Route) {
+function scenery(route: Route, neighborModel?: Neighbor) {
   const group = new Group(),
     actors = new Group(),
     source = new Group(),
@@ -484,7 +484,7 @@ function scenery(route: Route) {
   surfaceStrip(route, group, edge, route.length, asphalt, (s) => route.halfWidth(s), 0.027);
   surfaceStrip(route, group, edge, route.length, shoulder, (s) => route.halfWidth(s) + 0.72, -0.035);
   const fuelCan = turnout ? addFuelStation(source, actors, route) : undefined;
-  const neighbor = route === eggRoute ? addNeighbor(source, actors, route) : undefined;
+  const neighbor = neighborModel ? addNeighbor(source, actors, route, neighborModel) : undefined;
   const random = rng(route === pizzaRoute ? 583 : 1277);
   const dashGeometry = new BoxGeometry(0.125, 0.01, 2.4);
   for (let s = 5; s < route.length - 3; s += 7.8) {
@@ -833,11 +833,15 @@ export class World {
   static async create(canvas: HTMLCanvasElement) {
     const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     const loader = new GLTFLoader();
-    const [scooter, driver] = await Promise.all([loader.loadAsync(scooterUrl), loader.loadAsync(driverUrl)]);
-    return new World(renderer, scooter.scene, driver.scene);
+    const [scooter, driver, neighbor] = await Promise.all([
+      loader.loadAsync(scooterUrl),
+      loader.loadAsync(driverUrl),
+      loader.loadAsync(neighborUrl),
+    ]);
+    return new World(renderer, scooter.scene, driver.scene, new Neighbor(neighbor));
   }
 
-  private constructor(renderer: WebGLRenderer, scooter: Object3D, rider: Object3D) {
+  private constructor(renderer: WebGLRenderer, scooter: Object3D, rider: Object3D, neighbor: Neighbor) {
     this.renderer = renderer;
     this.scooter = scooter;
     this.rider = rider;
@@ -858,7 +862,7 @@ export class World {
     this.rearWheel = named('Rear wheel');
     this.passenger = sidecar(named('Sidecar front mount').position, named('Sidecar rear mount').position);
     this.realmSetup();
-    this.realms = { pizza: scenery(pizzaRoute), eggs: scenery(eggRoute) };
+    this.realms = { pizza: scenery(pizzaRoute), eggs: scenery(eggRoute, neighbor) };
     this.active = this.realms.pizza;
     this.scene.add(this.active.group, this.reactions.stage);
     new ResizeObserver(() => this.resize()).observe(this.renderer.domElement);
@@ -1003,7 +1007,7 @@ export class World {
     return actor ? actor.localToWorld(new Vector3(0, 1.79, 0)).project(this.camera) : null;
   }
 
-  private animateNeighbor(route: Route, time: number | null, speakerOn: boolean) {
+  private animateNeighbor(route: Route, dt: number, time: number | null, speakerOn: boolean) {
     const setup = this.active.neighbor;
     if (!setup) return;
     const { neighbor, light, control } = setup;
@@ -1013,7 +1017,6 @@ export class World {
     const pace = walking ? Math.sin(Math.PI * step) * 0.45 + 0.55 : 0;
     const spot = route.coord(neighborStop.at + step * 2.59, neighborStop.lane - step * 0.24, -0.02);
     neighbor.position.copy(spot.position);
-    neighbor.position.y += Math.abs(Math.sin(step * 22)) * pace * 0.036;
     const turnToWalk = MathUtils.smoothstep(time ?? 0, 0, 0.32);
     const turnToSwitch = MathUtils.smoothstep(time ?? 0, 1.33, 1.77);
     const faceSwitch = Math.atan2(control.x - spot.position.x, control.z - spot.position.z);
@@ -1026,7 +1029,7 @@ export class World {
     const press =
       MathUtils.smoothstep(time ?? 0, 1.7, SPEAKER_OFF_TIME) *
       (1 - MathUtils.smoothstep(time ?? 0, SPEAKER_OFF_TIME + 0.12, 2.77));
-    neighbor.pose(step * 22, pace, neighbor.worldToLocal(control.clone()), press);
+    neighbor.pose(dt, step * 22, pace, control, press);
   }
 
   dropEgg(ride: Ride) {
@@ -1118,7 +1121,7 @@ export class World {
     },
   ) {
     this.clock += Math.min(0.1, dt);
-    this.animateNeighbor(ride.data.route, speakerSwitchTime, speakerOn);
+    this.animateNeighbor(ride.data.route, dt, speakerSwitchTime, speakerOn);
     for (const [i, wave] of (this.active.neighbor?.waves ?? []).entries()) {
       wave.visible = speakerOn;
       if (!speakerOn) continue;
@@ -1252,10 +1255,11 @@ export class World {
       this.walker.root.rotation.y = Math.atan2(camera.x - look.x, camera.z - look.z) - 0.54;
     } else if (shot === 'neighbor') {
       const door = road.coord(neighborStop.at, neighborStop.lane);
+      const angle = speakerSwitchTime === null ? -1 : 1;
       camera
         .copy(door.position)
         .addScaledVector(door.side, mobile ? -4.1 : -4.4)
-        .addScaledVector(door.tangent, mobile ? 1.65 : 3.15);
+        .addScaledVector(door.tangent, (mobile ? 1.65 : 3.15) * angle);
       camera.y = 1.88;
       look.copy(door.position).addScaledVector(door.side, mobile ? -0.07 : -0.3);
       look.y = 1.1;

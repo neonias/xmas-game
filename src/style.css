@@ -1166,3 +1166,98 @@ kbd {
     gap: 7px;
   }
 }
+
+.level-replay {
+  position: absolute;
+  z-index: 4;
+  right: max(21px, calc(env(safe-area-inset-right) + 10px));
+  bottom: max(20px, calc(env(safe-area-inset-bottom) + 8px));
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid #e6ecbb42;
+  border-radius: 14px;
+  background: #1c3127e8;
+  box-shadow: 0 5px 19px #13241c35;
+}
+.level-replay button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #efd49b60;
+  border-radius: 9px;
+  background: #30493a;
+}
+.level-replay button:hover {
+  border-color: #f5cb79;
+  background: #47614b;
+}
+.replay-icon {
+  display: block;
+}
+.replay-pizza {
+  width: 23px;
+  height: 24px;
+  transform: rotate(12deg);
+  clip-path: polygon(0 16%, 17% 5%, 53% 0, 84% 7%, 100% 17%, 51% 100%);
+  background:
+    radial-gradient(circle at 35% 36%, #b3473e 0 2.2px, transparent 2.7px),
+    radial-gradient(circle at 66% 38%, #b3473e 0 1.9px, transparent 2.4px),
+    radial-gradient(circle at 51% 61%, #b3473e 0 2px, transparent 2.5px),
+    linear-gradient(#ac6940 18%, #f5c769 25%, #f2a74e);
+}
+.replay-eggs {
+  width: 16px;
+  height: 22px;
+  transform: rotate(13deg);
+  border: 1px solid #fff2cc7a;
+  border-radius: 50% 50% 46% 46% / 65% 65% 35% 35%;
+  background: linear-gradient(125deg, #fff4d8 22%, #dfb884 86%);
+}
+.replay-speaker {
+  position: relative;
+  width: 15px;
+  height: 22px;
+  margin-right: 7px;
+  border: 1px solid #c5cbaf;
+  border-radius: 3px;
+  background:
+    radial-gradient(circle at 50% 29%, #fcdfab 0 1px, #867354 2px 3px, transparent 3.5px),
+    radial-gradient(circle at 50% 72%, #f5cb79 0 1.5px, #a18856 2.5px 4px, transparent 4.5px),
+    #202c27;
+}
+.replay-speaker::after {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 12px;
+  top: 4px;
+  right: -9px;
+  border-right: 3px double #f5cb79;
+  border-radius: 50%;
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .has-level-replay .panel {
+    bottom: max(84px, calc(env(safe-area-inset-bottom) + 71px));
+    max-height: min(64dvh, calc(100dvh - 128px - env(safe-area-inset-bottom)));
+  }
+  .has-level-replay .panel.reward-panel {
+    top: auto;
+    transform: translateX(-50%);
+  }
+  .level-replay {
+    right: max(13px, calc(env(safe-area-inset-right) + 8px));
+    bottom: max(12px, calc(env(safe-area-inset-bottom) + 6px));
+  }
+}
+@media (max-height: 465px) and (orientation: landscape) {
+  .has-level-replay .panel {
+    max-height: calc(100dvh - 142px - env(safe-area-inset-bottom));
+  }
+  .has-level-replay .panel.reward-panel {
+    top: calc((100dvh - 69px) / 2);
+    max-height: calc(100dvh - 101px - env(safe-area-inset-bottom));
+  }
+}
