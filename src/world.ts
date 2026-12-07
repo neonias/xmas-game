@@ -37,7 +37,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import scooterUrl from '../assets/yamaha-xmax.glb?url';
-import driverUrl from '../assets/driver.glb?url';
+import driverUrl from '../assets/driver-2.glb?url';
 import neighborUrl from '../assets/neighbor.glb?url';
 import {
   box,
@@ -46,7 +46,6 @@ import {
   EggBasket,
   eggMesh,
   fuelCanister,
-  helmet,
   house,
   neighborHouse,
   oval,
@@ -58,6 +57,7 @@ import {
   tree,
 } from './art';
 import { Neighbor } from './neighbor';
+import { Driver } from './driver';
 import {
   direction,
   eggRoute,
@@ -75,8 +75,7 @@ import {
   type Route,
 } from './route';
 import { type Ride, type Upgrade } from './ride';
-import { rucksack, windscreenDamage } from './repair-art';
-import { Walker } from './walker';
+import { windscreenDamage } from './repair-art';
 
 function rng(seed: number) {
   return () => {
@@ -795,10 +794,7 @@ export class World {
   private readonly ambient = new HemisphereLight(0xc0d9e8, 0xa19976, 2.05);
   private readonly rig = new Group();
   private readonly body = new Group();
-  private readonly rider: Object3D;
-  private readonly riderHead: Object3D;
-  private readonly walker: Walker;
-  private readonly headgear = helmet();
+  private readonly driver: Driver;
   private readonly cargo = pizzaBox();
   private readonly eggs = new EggBasket();
   private readonly heldBasket = new EggBasket();
@@ -828,7 +824,6 @@ export class World {
   private clock = 0;
   private lastShot: Shot | null = null;
   private orbitAngle = 0;
-  private upgrade: Upgrade | null = null;
 
   static async create(canvas: HTMLCanvasElement) {
     const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -838,17 +833,13 @@ export class World {
       loader.loadAsync(driverUrl),
       loader.loadAsync(neighborUrl),
     ]);
-    return new World(renderer, scooter.scene, driver.scene, new Neighbor(neighbor));
+    return new World(renderer, scooter.scene, new Driver(driver), new Neighbor(neighbor));
   }
 
-  private constructor(renderer: WebGLRenderer, scooter: Object3D, rider: Object3D, neighbor: Neighbor) {
+  private constructor(renderer: WebGLRenderer, scooter: Object3D, driver: Driver, neighbor: Neighbor) {
     this.renderer = renderer;
     this.scooter = scooter;
-    this.rider = rider;
-    const head = rider.getObjectByName('Head');
-    if (!head) throw new Error('The driver asset is missing its helmet-ready head node.');
-    this.riderHead = head;
-    this.walker = new Walker(head);
+    this.driver = driver;
     const nodes = new Map<string, Object3D>();
     scooter.traverse((node) => nodes.set(node.userData.name ?? node.name, node));
     const named = (name: string) => {
@@ -895,14 +886,10 @@ export class World {
     });
     this.sunlight.shadow.normalBias = 0.035;
     this.sunlight.shadow.bias = -0.00015;
-    this.scene.add(this.rig, this.walker.root);
+    this.scene.add(this.rig);
     this.scene.add(this.heldBasket, this.snack, this.fallenEgg);
     this.rig.add(this.body);
-    this.body.add(this.scooter, this.rider, this.headgear, this.passenger.group);
-    const pack = rucksack();
-    pack.position.set(0, 1.014, -0.293);
-    pack.rotation.x = 0.24;
-    this.rider.add(pack);
+    this.body.add(this.scooter, this.driver, this.passenger.group);
     this.body.traverse((node) => {
       if (node instanceof Mesh) {
         const mat = node.material;
@@ -990,20 +977,17 @@ export class World {
       this.activeLeg = leg;
     }
     this.setUpgrade(upgrade);
-    if (leg === 'neighbor') this.walker.setHelmet(false);
     this.orbitAngle = 0;
     this.ready = false;
   }
 
   setUpgrade(upgrade: Upgrade | null) {
-    this.upgrade = upgrade;
-    this.riderHead.visible = upgrade !== 'helmet';
-    this.walker.setHelmet(upgrade === 'helmet');
+    this.driver.setHelmet(upgrade === 'helmet' && this.activeLeg !== 'neighbor');
     this.passenger.group.visible = upgrade === 'sidecar';
   }
 
   quotePoint(speaker: 'home' | 'grandmother' | 'driver') {
-    const actor = speaker === 'driver' ? this.walker.root : this.active.actors.getObjectByName(speaker);
+    const actor = speaker === 'driver' ? this.driver : this.active.actors.getObjectByName(speaker);
     return actor ? actor.localToWorld(new Vector3(0, 1.79, 0)).project(this.camera) : null;
   }
 
@@ -1182,9 +1166,8 @@ export class World {
     const routePoint = road.coord(ride.at, ride.lane, ride.height + 0.041);
     const riderYaw = routePoint.yaw + (sign < 0 ? Math.PI : 0);
     const foot = ride.foot;
-    this.rider.visible = !foot;
-    this.headgear.visible = !foot && this.upgrade === 'helmet';
-    this.walker.root.visible = !!foot;
+    const driverParent = foot ? this.scene : this.body;
+    if (this.driver.parent !== driverParent) driverParent.add(this.driver);
     let walkingPoint: typeof routePoint | undefined;
     if (foot) {
       const turnout = road === pizzaRoute && foot.lane < 0 ? fuelTurnout(foot.at) : 0;
@@ -1194,10 +1177,11 @@ export class World {
         0.062 * MathUtils.smoothstep(verge, -0.07, 0.18) -
         0.24 * MathUtils.smoothstep(verge, 0.6, 0.9);
       walkingPoint = road.coord(foot.at, foot.lane, floor);
-      this.walker.root.position.copy(walkingPoint.position);
-      this.walker.root.rotation.y = walkingPoint.yaw + (sign < 0 ? Math.PI : 0) + foot.facing;
-      this.walker.pose(foot, ride.carryingFuel, repair);
-      if (cakeBite) this.walker.eatCake(cakeBite.time, cakeBite.homemade);
+      this.driver.position.copy(walkingPoint.position);
+      this.driver.rotation.y = walkingPoint.yaw + (sign < 0 ? Math.PI : 0) + foot.facing;
+    } else {
+      this.driver.position.set(0, 0, 0);
+      this.driver.rotation.y = 0;
     }
     this.rig.position.copy(routePoint.position);
     const aimYaw = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), riderYaw - ride.steer * 0.105);
@@ -1212,6 +1196,9 @@ export class World {
     );
     this.body.rotation.x = MathUtils.damp(this.body.rotation.x, -ride.slope, 10, dt);
     this.body.position.y = ride.recovery * Math.sin(this.clock * 45) * 0.045;
+    this.driver.pose(driving || cakeBite ? dt : 0, foot, repair, ride.carryingFuel);
+    if (!foot && Math.abs(ride.steer) > 0.02) this.driver.followHandlebar(this.handlebar);
+    if (cakeBite) this.driver.eatCake(cakeBite.time, cakeBite.homemade);
     for (const [id, coin] of this.reactions.coins) {
       coin.visible = !ride.collected.has(id);
       coin.rotation.y = this.clock * 2.5;
@@ -1252,7 +1239,7 @@ export class World {
       camera.y = 1.74;
       look.copy(walkingPoint.position);
       look.y = 1.04;
-      this.walker.root.rotation.y = Math.atan2(camera.x - look.x, camera.z - look.z) - 0.54;
+      this.driver.rotation.y = Math.atan2(camera.x - look.x, camera.z - look.z) - 0.54;
     } else if (shot === 'neighbor') {
       const door = road.coord(neighborStop.at, neighborStop.lane);
       const angle = speakerSwitchTime === null ? -1 : 1;
