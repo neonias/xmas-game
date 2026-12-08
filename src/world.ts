@@ -59,6 +59,8 @@ import {
 import { Neighbor } from './neighbor';
 import { Driver } from './driver';
 import { Sister } from './sister';
+import { GrandmotherRacer } from './grandmother-racer';
+import { racerHeight, racerLane } from './egg-race';
 import {
   direction,
   eggRoute,
@@ -783,6 +785,7 @@ export type Shot =
   | 'home-gift'
   | 'home-handoff'
   | 'eggs-handoff'
+  | 'egg-race-intro'
   | 'street'
   | 'tasting'
   | 'neighbor';
@@ -796,6 +799,7 @@ export class World {
   private readonly rig = new Group();
   private readonly body = new Group();
   private readonly driver: Driver;
+  private readonly grandmotherRacer = new GrandmotherRacer();
   private readonly cargo = pizzaBox();
   private readonly eggs = new EggBasket();
   private readonly heldBasket = new EggBasket();
@@ -897,7 +901,7 @@ export class World {
     });
     this.sunlight.shadow.normalBias = 0.035;
     this.sunlight.shadow.bias = -0.00015;
-    this.scene.add(this.rig);
+    this.scene.add(this.rig, this.grandmotherRacer);
     this.scene.add(this.heldBasket, this.snack, this.fallenEgg);
     this.rig.add(this.body);
     this.body.add(this.scooter, this.driver, this.passenger.group);
@@ -997,9 +1001,41 @@ export class World {
     this.passenger.group.visible = upgrade === 'sidecar';
   }
 
-  quotePoint(speaker: 'home' | 'grandmother' | 'driver') {
+  quotePoint(speaker: 'home' | 'grandmother' | 'driver' | 'racer') {
+    if (speaker === 'racer') return this.grandmotherRacer.localToWorld(new Vector3(0, 1.59, 0)).project(this.camera);
     const actor = speaker === 'driver' ? this.driver : this.active.actors.getObjectByName(speaker);
     return actor ? actor.localToWorld(new Vector3(0, 1.79, 0)).project(this.camera) : null;
+  }
+
+  private animateRacer(ride: Ride, shot: Shot, introTime: number, handoffTime: number | null) {
+    const racer = this.grandmotherRacer;
+    const race = ride.race;
+    const celebrating = shot === 'eggs-handoff' && !!race?.finished;
+    racer.visible = !!race && (shot === 'ride' || shot === 'egg-race-intro' || celebrating);
+    const grandmother = this.active.actors.getObjectByName('grandmother');
+    if (grandmother) grandmother.visible = !race;
+    if (!racer.visible || !race) return;
+    const route = ride.data.route;
+    if (race.finished || celebrating) {
+      const parked = route.coord(ride.data.finish - 1.28, -0.7, 0.036);
+      racer.position.copy(parked.position);
+      racer.rotation.set(0, parked.yaw + 0.52, -0.075);
+      const driver = route.coord(ride.at, ride.lane).position;
+      racer.pose(0, 0, Math.max(0, (handoffTime ?? 0) - 4.12), racer.worldToLocal(driver));
+      return;
+    }
+
+    const entering = shot === 'egg-race-intro';
+    const start = ride.data.start;
+    const approach = 1 - MathUtils.smoothstep(introTime, 0.24, 2.82);
+    const at = entering ? start + approach * 11.6 : race.at;
+    const lane = racerLane(at) + (entering ? approach * 1.04 : 0);
+    const height = racerHeight(at);
+    const point = route.coord(at, lane, height + 0.038);
+    const pitch = (racerHeight(at - 0.35) - racerHeight(at + 0.35)) / 0.7 - route.grade(at);
+    racer.position.copy(point.position);
+    racer.rotation.set(-Math.atan(pitch), point.yaw + Math.PI, 0, 'YXZ');
+    racer.pose(entering ? (1 - approach) * 11.6 : start - at, 0);
   }
 
   private animateNeighbor(route: Route, dt: number, time: number | null, speakerOn: boolean) {
@@ -1101,6 +1137,7 @@ export class World {
       carryingPizza,
       carryingEggs,
       handoffTime,
+      raceIntroTime,
       speakerOn,
       speakerSwitchTime,
       cakeBite,
@@ -1110,6 +1147,7 @@ export class World {
       carryingPizza: boolean;
       carryingEggs: boolean;
       handoffTime: number | null;
+      raceIntroTime: number;
       speakerOn: boolean;
       speakerSwitchTime: number | null;
       cakeBite: { time: number; homemade: boolean } | null;
@@ -1118,6 +1156,7 @@ export class World {
     },
   ) {
     this.clock += Math.min(0.1, dt);
+    this.animateRacer(ride, shot, raceIntroTime, handoffTime);
     this.animateNeighbor(ride.data.route, dt, speakerSwitchTime, speakerOn);
     for (const [i, wave] of (this.active.neighbor?.waves ?? []).entries()) {
       wave.visible = speakerOn;
@@ -1298,6 +1337,14 @@ export class World {
       look.y = walkingPoint
         ? 1.02
         : 1.03 + ride.height * orbitFocus + road.elevation(ride.at + sign * lookAhead) - roadHeight;
+    } else if (shot === 'egg-race-intro') {
+      const subject = this.grandmotherRacer.position;
+      camera.copy(subject)
+        .addScaledVector(right, mobile ? -2.7 : -3.5)
+        .addScaledVector(forward, mobile ? 4.45 : 3.25);
+      camera.y = 1.7;
+      look.copy(subject).lerp(routePoint.position, MathUtils.smoothstep(raceIntroTime, 1.7, 3.1) * 0.18);
+      look.y = 0.78;
     } else if (shot === 'eggs-handoff') {
       const focus = MathUtils.smoothstep(handoffTime ?? 0, 0.7, 3.4);
       camera.addScaledVector(routePoint.side, mobile ? MathUtils.lerp(4.0, 2.15, focus) : 2.9 - focus * 0.75);
@@ -1307,6 +1354,10 @@ export class World {
       if (daughter instanceof Sister && handoffTime !== null) {
         this.animateHandoff(daughter, ride, handoffTime, camera, dt);
         look.lerp(daughter.position, mobile ? MathUtils.lerp(0.49, 0.63, focus) : 0.56);
+      }
+      if (ride.race?.finished) {
+        camera.addScaledVector(routePoint.side, mobile ? 0.87 : 0.55).addScaledVector(routePoint.tangent, mobile ? 1 : 0.67);
+        look.lerp(this.grandmotherRacer.position, mobile ? 0.29 : 0.19);
       }
       look.y = 0.88 + focus * 0.18;
     } else if (shot === 'upgrade') {
@@ -1338,7 +1389,7 @@ export class World {
     camera.y += roadHeight;
     look.y += roadHeight;
     const change = this.lastShot !== shot;
-    const weight = !this.ready || change ? 1 : 1 - Math.exp(-dt * (shot === 'ride' ? 7 : 4));
+    const weight = !this.ready || change || shot === 'egg-race-intro' ? 1 : 1 - Math.exp(-dt * (shot === 'ride' ? 7 : 4));
     if (this.projectionShot !== shot) {
       this.camera.clearViewOffset();
       const width = this.renderer.domElement.clientWidth,

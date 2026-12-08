@@ -5,6 +5,7 @@ import { renderCakes, type Cake } from './cake-art';
 import { ExhaustPreview } from './exhaust-preview';
 import { loadRecords, recordFinish, type RecordLeg } from './records';
 import { EGG_HANDOFF_DURATION, SPEAKER_OFF_TIME, World, type Shot } from './world';
+import { EGG_RACE_INTRO } from './egg-race';
 import {
   RIDE_LIMITS,
   loadCheckpoint,
@@ -30,6 +31,8 @@ const content = element('panel-content');
 const mission = element('mission');
 const level = element('level');
 const objective = element('objective');
+const racePosition = element('race-position');
+const raceBanner = element('race-banner');
 const progress = element('route-progress');
 const metric = element('metric');
 const stopwatch = element('stopwatch');
@@ -91,6 +94,7 @@ type Screen =
   | 'equipped'
   | 'eggs'
   | 'eggs-pickup'
+  | 'egg-race-intro'
   | 'eggs-handoff'
   | 'neighbor-intro'
   | 'neighbor-greet'
@@ -103,7 +107,7 @@ type Screen =
   | 'revealed'
   | 'replay-finished'
   | 'paused';
-type Quote = { speaker: 'home' | 'grandmother' | 'driver'; text: string };
+type Quote = { speaker: 'home' | 'grandmother' | 'driver' | 'racer'; text: string };
 const quotes: Partial<Record<Screen, Quote>> = {
   welcome: { speaker: 'home', text: 'Dala by som si pizzu!' },
   'pizza-home': { speaker: 'home', text: 'Dik. Môže byť.' },
@@ -112,6 +116,7 @@ const quotes: Partial<Record<Screen, Quote>> = {
   gift: { speaker: 'home', text: 'Dik. No čo, chutilo, Janko?' },
 };
 const cakePraise: Quote = { speaker: 'driver', text: 'Mňam.' };
+const raceLaugh: Quote = { speaker: 'racer', text: 'Ha, ha, ha! Predbehla som ťa, Janko!' };
 
 type Action = { label: string; handler: () => void };
 type ReplayLevel = 1 | 2 | 3;
@@ -132,6 +137,7 @@ let remainder = 0;
 let noticeTime = 0;
 let noticePriority = false;
 let handoffTime = 0;
+let raceIntroTime = 0;
 let handoffRecord = false;
 let cakeBite: { time: number; homemade: boolean } | null = null;
 let cakeImages: Record<Cake, string> | undefined;
@@ -215,7 +221,7 @@ function exitReplay() {
 }
 
 function setRide(leg: Leg) {
-  ride = new Ride(leg, checkpoint.upgrade);
+  ride = new Ride(leg, checkpoint.upgrade, checkpoint.phase === 'eggs-return' && checkpoint.race);
   if (leg === 'neighbor' && checkpoint.phase === 'neighbor-return') ride.startStreetReturn();
   world.setLeg(leg, checkpoint.upgrade);
 }
@@ -236,6 +242,8 @@ function visual(next: Screen, camera: Shot) {
   canvas.style.cursor = '';
   remainder = 0;
   notice.hidden = true;
+  raceBanner.hidden = true;
+  racePosition.hidden = true;
   characterQuote.hidden = true;
   characterQuote.textContent = quotes[next]?.text ?? '';
   exhaustPreview?.dispose();
@@ -246,7 +254,7 @@ function visual(next: Screen, camera: Shot) {
   screen = next;
   shot = camera;
   const riding = next === 'riding';
-  const cutscene = next === 'eggs-handoff' || next === 'cake-bite' || next === 'neighbor-switch';
+  const cutscene = next === 'eggs-handoff' || next === 'egg-race-intro' || next === 'cake-bite' || next === 'neighbor-switch';
   const cakeGame = next === 'cake-game';
   const street = ride.leg === 'neighbor';
   game.dataset.screen = riding || cutscene || cakeGame ? 'ride' : 'panel';
@@ -557,11 +565,28 @@ function pickupEggs() {
     'eggs-pickup',
     'grandmother',
     'U starej mamy',
-    'Vajíčka sú pripravené!',
+    'Chceš to trochu okoreniť?',
     `V košíku je ${STARTING_EGGS} vajíčok. Domov dovez aspoň ${REQUIRED_EGGS}. Pri náraze do stromu alebo prejazde výmoľom jedno vypadne.`,
-    [{ label: 'Vziať vajíčka domov', handler: () => rideFrom('eggs-return') }],
-    { hint: `Na cestu domov máš ${RIDE_LIMITS['eggs-return']} sekúnd.` },
+    [
+      { label: 'Áno', handler: () => chooseEggReturn(true) },
+      { label: 'Nie', handler: () => chooseEggReturn(false) },
+    ],
+    { hint: `Na cestu domov máš ${RIDE_LIMITS['eggs-return']} sekúnd. Ak ťa stará mama predbehne, vajíčka môžeš aj tak doručiť.` },
   );
+}
+
+function chooseEggReturn(race: boolean) {
+  if (checkpoint.phase !== 'eggs-return') return;
+  commit({ ...checkpoint, race });
+  if (!race) {
+    rideFrom('eggs-return');
+    return;
+  }
+  setRide('eggs-return');
+  raceIntroTime = 0;
+  visual('egg-race-intro', 'egg-race-intro');
+  raceBanner.textContent = 'Stará mama vyráža na preteky!';
+  raceBanner.hidden = false;
 }
 function neighborIntro(improved = false) {
   setRide('neighbor');
@@ -699,7 +724,8 @@ function restore() {
       prepareEggs();
       break;
     case 'eggs-return':
-      pickupEggs();
+      if (checkpoint.race === undefined) pickupEggs();
+      else chooseEggReturn(checkpoint.race);
       break;
     case 'neighbor':
       neighborIntro();
@@ -798,6 +824,10 @@ function arrived() {
     handoffTime = 0;
     handoffRecord = result.improved;
     visual('eggs-handoff', 'eggs-handoff');
+    if (ride.race) {
+      raceBanner.textContent = ride.race.finished ? '2. miesto · Vyhrala stará mama' : '1. miesto · Vyhral si preteky!';
+      raceBanner.hidden = false;
+    }
   }
 }
 function message(text: string, priority = false) {
@@ -995,6 +1025,10 @@ function refreshStopwatch() {
 }
 
 function refreshHud() {
+  if (ride.race) {
+    racePosition.textContent = `${ride.race.place(ride.at)}. miesto / 2`;
+    racePosition.hidden = false;
+  }
   const walking = !!ride.foot;
   const mode = walking ? 'walking' : 'scooter';
   if (game.dataset.mode !== mode) {
@@ -1081,6 +1115,13 @@ function frame(now: number) {
     }
   }
   const driving = screen === 'riding' && !document.hidden;
+  if (screen === 'egg-race-intro' && !document.hidden) {
+    raceIntroTime += dt;
+    if (raceIntroTime >= EGG_RACE_INTRO) {
+      rideFrom('eggs-return', false);
+      message('Štart! Dovez domov aspoň tri vajíčka.', true);
+    }
+  }
   if (screen === 'eggs-handoff' && !document.hidden) {
     handoffTime += dt;
     if (handoffTime >= EGG_HANDOFF_DURATION) {
@@ -1122,6 +1163,7 @@ function frame(now: number) {
       driving,
       cameraTurn,
       handoffTime: screen === 'eggs-handoff' ? handoffTime : null,
+      raceIntroTime,
       speakerOn: speakerPowered(),
       speakerSwitchTime:
         screen === 'neighbor-switch'
@@ -1137,6 +1179,8 @@ function frame(now: number) {
   const quote =
     screen === 'cake-bite' && cakeBite && !cakeBite.homemade && cakeBite.time >= 1.13
       ? cakePraise
+      : screen === 'eggs-handoff' && ride.race?.finished && handoffTime >= 4.12
+        ? raceLaugh
       : quotes[screen];
   if (quote) {
     const point = world.quotePoint(quote.speaker);

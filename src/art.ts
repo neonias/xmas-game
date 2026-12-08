@@ -98,7 +98,7 @@ export function rod(parent: Group, color: Surface, a: XYZ, b: XYZ, radius: numbe
 function ring(parent: Group, color: Surface, x: number, y: number, z: number, width: number, height: number) {
   return part(parent, torusGeometry, color, x, y, z, width, height, Math.min(width, height));
 }
-function canvasMaterial(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+export function canvasMaterial(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -191,7 +191,7 @@ export function helmet() {
   return g;
 }
 
-function grandmotherHead(parent: Group) {
+export function grandmotherHead(parent: Group) {
   const g = new Group();
   g.position.set(0, 1.53, 0.025);
   g.scale.setScalar(1.13);
@@ -241,10 +241,11 @@ function grandmotherHead(parent: Group) {
   oval(g, 0x704d41, 0, -0.065, 0.107, 0.025, 0.003, 0.002);
   oval(g, 0xcb9b84, 0, -0.072, 0.105, 0.024, 0.0045, 0.004);
   rod(g, 0xae816b, [-0.031, -0.089, 0.094], [0.033, -0.091, 0.096], 0.0024);
+  return g;
 }
 
 let starSweater: MeshStandardMaterial;
-function grandmotherSweater() {
+export function grandmotherSweater() {
   starSweater ??= canvasMaterial(504, 252, (ctx) => {
     ctx.fillStyle = '#aaa699';
     ctx.fillRect(0, 0, 504, 252);

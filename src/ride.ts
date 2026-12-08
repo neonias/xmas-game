@@ -1,4 +1,5 @@
 import { MathUtils } from 'three';
+import { EggRace } from './egg-race';
 import {
   type Leg,
   direction,
@@ -20,7 +21,7 @@ type EggPickup = { elapsed: number; clean: boolean };
 export type Checkpoint =
   | { phase: 'outbound' | 'delivery' | 'pizza-home' | 'choose'; upgrade: null }
   | { phase: 'eggs' | 'neighbor' | 'cake' | 'neighbor-return' | 'gift' | 'revealed'; upgrade: Upgrade }
-  | { phase: 'eggs-return'; upgrade: Upgrade; pickup: EggPickup };
+  | { phase: 'eggs-return'; upgrade: Upgrade; pickup: EggPickup; race?: boolean };
 export type DriveInput = { throttle: boolean; brake: boolean; nitro: boolean; steer: number };
 export type Tool = 'wrench' | 'tape';
 export type Damage = 'wheel' | 'glass';
@@ -70,7 +71,10 @@ export function loadCheckpoint(): Checkpoint | null {
         typeof pickup.clean !== 'boolean'
       )
         return null;
-      return { phase, upgrade, pickup: { elapsed: pickup.elapsed, clean: pickup.clean } };
+      return {
+        phase, upgrade, pickup: { elapsed: pickup.elapsed, clean: pickup.clean },
+        ...(typeof save.race === 'boolean' ? { race: save.race } : {}),
+      };
     }
     if (phase === 'gift' && save.version === 1) return { phase: 'neighbor', upgrade };
     if (phase === 'gift' && save.version === 2) return { phase: 'neighbor-return', upgrade };
@@ -130,6 +134,7 @@ export class Ride {
   steer = 0;
   slope = 0;
   readonly timeLimit: number | null;
+  readonly race: EggRace | null;
   elapsed = 0;
   recovery = 0;
   airborne = false;
@@ -150,12 +155,14 @@ export class Ride {
   constructor(
     readonly leg: Leg,
     readonly upgrade: Upgrade | null,
+    racing = false,
   ) {
     this.data = legPlan[leg];
     this.timeLimit = leg === 'outbound' || leg === 'neighbor' ? null : RIDE_LIMITS[leg];
     this.sign = direction(leg);
     this.at = this.data.start;
     this.eggs = leg === 'eggs-return' ? STARTING_EGGS : 0;
+    this.race = leg === 'eggs-return' && racing ? new EggRace() : null;
     if (leg === 'neighbor') {
       this.lane = -1.6;
       this.foot = {
@@ -372,6 +379,7 @@ export class Ride {
 
   step(dt: number, input: DriveInput): RideEvent[] {
     const events: RideEvent[] = [];
+    if (this.race) this.race.elapsed += dt;
     if (!this.repair) this.elapsed += dt;
     if (this.timeLimit !== null && this.time === 0) return ['timeout'];
     this.recovery = Math.max(0, this.recovery - dt);
