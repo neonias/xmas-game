@@ -1046,6 +1046,10 @@ kbd {
   padding: 14px;
   background: #101f1cbb;
 }
+#game[data-state='cake-game'] #sound {
+  position: relative;
+  z-index: 5;
+}
 .cake-card {
   width: min(94vw, 660px);
   display: grid;

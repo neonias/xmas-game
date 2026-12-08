@@ -1,6 +1,7 @@
 import idleUrl from '../assets/audio/scooter-idle.mp3';
 import driveUrl from '../assets/audio/scooter-drive.mp3';
 import barkUrl from '../assets/audio/dog-bark.mp3';
+import musicUrl from '../assets/audio/neighbor-music.mp3';
 
 type Layer = { source: AudioBufferSourceNode; gain: GainNode; pitch: number };
 const preference = 'xmas-scooter.muted';
@@ -19,6 +20,7 @@ export class ScooterAudio {
   private loading?: Promise<void>;
   private barkLoading?: Promise<void>;
   private barkBuffer?: AudioBuffer;
+  private speakerMusic?: HTMLAudioElement;
   private rpm = 27;
   private lastScheduledRpm = 0;
   muted = false;
@@ -63,6 +65,31 @@ export class ScooterAudio {
     }
     if (!this.muted) this.unlock();
     return this.muted;
+  }
+
+  setSpeaker(powered: boolean, paused: boolean) {
+    if (!powered || paused || this.muted) {
+      this.speakerMusic?.pause();
+      if (!powered && this.speakerMusic) this.speakerMusic.currentTime = 0;
+      return;
+    }
+
+    if (!this.speakerMusic) {
+      const music = new Audio(musicUrl);
+      music.loop = true;
+      if (this.context) {
+        const level = this.context.createGain();
+        level.gain.value = 0.24;
+        this.context.createMediaElementSource(music).connect(level).connect(this.context.destination);
+      } else {
+        music.volume = 0.24;
+      }
+      this.speakerMusic = music;
+    }
+    if (this.speakerMusic.paused) {
+      // The next interaction retries if the browser blocks playback on entry.
+      void this.speakerMusic.play().catch(() => undefined);
+    }
   }
 
   coin() {

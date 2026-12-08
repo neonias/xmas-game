@@ -219,6 +219,17 @@ function setRide(leg: Leg) {
   if (leg === 'neighbor' && checkpoint.phase === 'neighbor-return') ride.startStreetReturn();
   world.setLeg(leg, checkpoint.upgrade);
 }
+
+function speakerPowered() {
+  return ride.leg === 'neighbor' &&
+    (checkpoint.phase === 'neighbor' || checkpoint.phase === 'cake') &&
+    (screen !== 'neighbor-switch' || speakerSwitchTime < SPEAKER_OFF_TIME);
+}
+
+function syncSpeakerAudio() {
+  audio.setSpeaker(speakerPowered(), screen === 'paused' || document.hidden);
+}
+
 function visual(next: Screen, camera: Shot) {
   clearInput();
   closeInventory();
@@ -257,7 +268,8 @@ function visual(next: Screen, camera: Shot) {
     ride.timeLimit === null || !(riding || next === 'paused' || next === 'cold' || next === 'eggs-timeout');
   if (!stopwatch.hidden) refreshStopwatch();
   pauseButton.hidden = !riding;
-  soundButton.hidden = !riding && next !== 'paused';
+  const speakerOn = speakerPowered();
+  soundButton.hidden = !riding && next !== 'paused' && !speakerOn;
   nitro.hidden = !riding || !!ride.foot;
   fuel.hidden = !riding || ride.leg !== 'outbound';
   refuelButton.hidden = true;
@@ -269,8 +281,9 @@ function visual(next: Screen, camera: Shot) {
   touchMount.hidden = street;
   keyboard.hidden = !riding;
   touch.hidden = !riding;
+  if (riding || speakerOn) audio.unlock();
+  syncSpeakerAudio();
   if (riding) {
-    audio.unlock();
     if (!hasTouch) canvas.focus({ preventScroll: true });
     refreshHud();
   }
@@ -1084,7 +1097,12 @@ function frame(now: number) {
     }
   }
   if (screen === 'neighbor-switch' && !document.hidden) {
+    const wasOn = speakerPowered();
     speakerSwitchTime += dt;
+    if (wasOn && !speakerPowered()) {
+      syncSpeakerAudio();
+      soundButton.hidden = true;
+    }
     if (speakerSwitchTime >= 2.95) quietStreet();
   }
   const carryingPizza = checkpoint.phase === 'delivery' && ride.leg === 'delivery' && screen !== 'hubert';
@@ -1104,10 +1122,7 @@ function frame(now: number) {
       driving,
       cameraTurn,
       handoffTime: screen === 'eggs-handoff' ? handoffTime : null,
-      speakerOn:
-        ride.leg === 'neighbor' &&
-        (checkpoint.phase === 'neighbor' || checkpoint.phase === 'cake') &&
-        (screen !== 'neighbor-switch' || speakerSwitchTime < SPEAKER_OFF_TIME),
+      speakerOn: speakerPowered(),
       speakerSwitchTime:
         screen === 'neighbor-switch'
           ? speakerSwitchTime
@@ -1175,6 +1190,7 @@ labelSound();
 soundButton.addEventListener('click', () => {
   audio.toggle();
   labelSound();
+  syncSpeakerAudio();
 });
 window.addEventListener('keydown', (event) => {
   if (inventory.open) {
@@ -1217,6 +1233,7 @@ document.addEventListener('visibilitychange', () => {
   clearInput();
   lastFrame = 0;
   if (document.hidden) pause();
+  syncSpeakerAudio();
 });
 function holdControl(id: string, control: HTMLButtonElement) {
   fingers.set(id, control);
