@@ -389,7 +389,10 @@ function overlay(
   if (options.dialogue) copy.className = 'dialogue';
   copy.textContent = text;
   content.replaceChildren(label, titleNode);
-  if (text) content.append(copy);
+  if (text) {
+    if (next === 'eggs-pickup') titleNode.before(copy);
+    else content.append(copy);
+  }
   if (options.rewards) {
     const choices = document.createElement('div');
     choices.className = 'reward-options';
@@ -564,14 +567,13 @@ function pickupEggs() {
   overlay(
     'eggs-pickup',
     'grandmother',
-    'U starej mamy',
-    'Chceš to trochu okoreniť?',
-    `V košíku je ${STARTING_EGGS} vajíčok. Domov dovez aspoň ${REQUIRED_EGGS}. Pri náraze do stromu alebo prejazde výmoľom jedno vypadne.`,
+    'Stará mama',
+    'Stará mama sa ťa ale pýta, či to chceš trochu okkoreniť?',
+    `Tvojou úlohou je zaniesť Janke vajcia. Máš ${STARTING_EGGS} vajec, musíš jej ich priniesť aspoň ${REQUIRED_EGGS}. Vždy, keď nabúraš, jedno sa rozbije.`,
     [
-      { label: 'Áno', handler: () => chooseEggReturn(true) },
-      { label: 'Nie', handler: () => chooseEggReturn(false) },
+      { label: 'Akceptujem výzvu!', handler: () => chooseEggReturn(true) },
+      { label: 'Nie, som slabčák, len zanesiem vajcia.', handler: () => chooseEggReturn(false) },
     ],
-    { hint: `Na cestu domov máš ${RIDE_LIMITS['eggs-return']} sekúnd. Ak ťa stará mama predbehne, vajíčka môžeš aj tak doručiť.` },
   );
 }
 
