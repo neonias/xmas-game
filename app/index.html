@@ -105,20 +105,16 @@
           <progress id="fuel-level" aria-label="Stav paliva" max="1" value="1"></progress>
         </div>
       </div>
-      <div class="interactions">
-        <button id="refuel" class="action" type="button" aria-keyshortcuts="F" hidden>
-          <kbd aria-hidden="true">F</kbd> <span id="refuel-label">Vziať kanister</span>
-        </button>
-        <button id="apply-tool" class="action" type="button" aria-keyshortcuts="T" hidden>
-          <kbd aria-hidden="true">T</kbd> <span id="apply-label">Použiť náradie</span>
-        </button>
-      </div>
-      <dialog id="inventory" class="inventory" aria-labelledby="inventory-title">
+      <button id="interact" class="action interaction" type="button" aria-keyshortcuts="E" hidden>
+        <kbd aria-hidden="true">E</kbd> <span id="interaction-label">Zosadnúť</span>
+      </button>
+      <dialog id="inventory" class="inventory" aria-labelledby="inventory-title" aria-describedby="inventory-message">
         <div class="inventory-inner">
           <button id="close-inventory" class="inventory-close" type="button" aria-label="Zavrieť ruksak">
             ×
           </button>
           <h2 id="inventory-title">Ruksak</h2>
+          <p id="inventory-message" class="inventory-message" role="status" hidden></p>
           <div class="inventory-tools">
             <button type="button" data-tool="wrench" aria-pressed="false">
               <span class="tool-icon wrench-icon" aria-hidden="true"></span> Kľúč
@@ -135,15 +131,8 @@
         <span><kbd>↓</kbd> <span id="down-label">Brzda</span></span>
         <span id="camera-key"><kbd>A</kbd> <kbd>D</kbd> Kamera</span>
         <span id="nitro-key"><kbd>Medzerník</kbd> Nitro</span>
-        <span id="mount-key"><kbd>E</kbd> <span id="mount-label">Zosadnúť</span></span>
-        <span id="inventory-key"><kbd>Enter</kbd> Ruksak</span>
-        <span id="tool-key" hidden><kbd>T</kbd> Náradie</span>
       </aside>
       <div id="touch" class="touch" aria-label="Dotykové ovládanie" hidden>
-        <div class="touch-actions">
-          <button id="touch-mount" type="button">Zosadnúť</button>
-          <button id="touch-inventory" type="button" hidden>Ruksak</button>
-        </div>
         <div>
           <button type="button" data-drive="left" aria-label="Zabočiť doľava">←</button>
           <button type="button" data-drive="right" aria-label="Zabočiť doprava">→</button>

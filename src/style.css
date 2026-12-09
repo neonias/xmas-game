@@ -534,19 +534,6 @@ kbd {
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
-  .touch .touch-actions {
-    position: absolute;
-    left: 50%;
-    bottom: 62px;
-    transform: translateX(-50%);
-  }
-  .touch-actions button {
-    width: auto;
-    min-width: 91px;
-    height: 44px;
-    padding: 0 9px;
-    font-size: 0.94rem;
-  }
   .touch button[data-drive='throttle'] {
     background: #eed083;
     color: #263a29;
@@ -746,18 +733,16 @@ kbd {
 #fuel[data-low='true'] {
   border-color: #ffa466;
 }
-.interactions {
+.interaction {
   position: absolute;
   z-index: 3;
   left: 50%;
   bottom: max(93px, calc(env(safe-area-inset-bottom) + 65px));
   transform: translateX(-50%);
-  display: flex;
-  justify-content: center;
-  gap: 7px;
   white-space: nowrap;
+  touch-action: manipulation;
 }
-.interactions kbd {
+.interaction kbd {
   border-color: #25312766;
 }
 #game[data-interaction='true'] .notification {
@@ -791,6 +776,13 @@ kbd {
 .inventory h2 {
   margin: 0;
   font-size: clamp(1.05rem, 5vmin, 1.7rem);
+}
+.inventory-message {
+  max-width: 21ch;
+  margin: 0;
+  text-align: center;
+  color: #ffe6af;
+  font-size: clamp(0.82rem, 3.8vmin, 1rem);
 }
 .inventory-close {
   position: absolute;
@@ -889,21 +881,20 @@ kbd {
   #game[data-mode='walking'] .gauges {
     bottom: max(86px, calc(env(safe-area-inset-bottom) + 67px));
   }
-  .interactions {
-    bottom: max(170px, calc(env(safe-area-inset-bottom) + 151px));
+  .interaction {
+    bottom: calc(max(19px, env(safe-area-inset-bottom)) + 62px);
+    min-height: 44px;
   }
-  .interactions kbd {
+  .interaction kbd {
     display: none;
   }
+  .notification,
   #game[data-interaction='true'] .notification {
-    bottom: max(224px, calc(env(safe-area-inset-bottom) + 206px));
+    bottom: max(171px, calc(env(safe-area-inset-bottom) + 153px));
   }
   .touch button[data-drive='nitro'] {
     width: 46px;
     font-size: 0.73rem;
-  }
-  .notification {
-    bottom: max(171px, calc(env(safe-area-inset-bottom) + 153px));
   }
 }
 

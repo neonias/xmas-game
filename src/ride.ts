@@ -231,7 +231,7 @@ export class Ride {
   get fuelAction(): FuelAction | null {
     const foot = this.foot;
     if (!this.needsFuel || this.repair || foot?.mode !== 'walking') return null;
-    if (this.carryingFuel) return this.scooterDistance <= MOUNT_DISTANCE ? 'fill' : null;
+    if (this.carryingFuel) return this.atMountDistance ? 'fill' : null;
     // The accessible side is the driveway in front of the pump.
     return Math.hypot(foot.at - fuelStation.at, foot.lane - (fuelStation.lane + 0.85)) <= 1.65
       ? 'take'
@@ -250,6 +250,10 @@ export class Ride {
 
   get atRepairDistance() {
     return this.foot?.mode === 'walking' && this.scooterDistance <= MOUNT_DISTANCE + 0.3;
+  }
+
+  get atMountDistance() {
+    return this.foot?.mode === 'walking' && this.scooterDistance <= MOUNT_DISTANCE;
   }
 
   startRepair(tool: Tool | null) {
@@ -291,7 +295,7 @@ export class Ride {
     const foot = this.foot;
     if (foot) {
       if (this.repair || foot.mode !== 'walking') return 'busy';
-      if (this.scooterDistance > MOUNT_DISTANCE) return 'too-far';
+      if (!this.atMountDistance) return 'too-far';
       if (this.damage) return 'damaged';
       foot.mode = 'mounting';
       foot.transition = 0;
