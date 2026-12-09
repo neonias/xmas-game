@@ -419,6 +419,7 @@ export class Ride {
     const rate = input.brake ? 27 : this.boosting ? 20 : throttle ? 12 : 4.4;
     this.speed = fuel > 0 ? this.speed + MathUtils.clamp(targetSpeed - this.speed, -rate * dt, rate * dt) : 0;
     const previous = this.at;
+    const previousLane = this.lane;
     this.at += this.sign * this.speed * dt;
     if (this.needsFuel && this.at >= fuelStation.reserveEnd) {
       this.at = fuelStation.reserveEnd;
@@ -436,19 +437,22 @@ export class Ride {
     let rampHeight = 0;
     let rampSlope = 0;
     for (const moat of this.data.route.moats) {
-      const onRamp =
-        Math.abs(this.lane + (this.upgrade === 'sidecar' ? this.sign * 0.33 : 0)) <= RAMP_HALF_WIDTH - 0.36;
       const progress = rampProgress(moat, this.at, this.sign);
       const oldProgress = rampProgress(moat, previous, this.sign);
-      if (onRamp && progress > 0 && progress <= 1) {
+      if (Math.abs(this.lane) <= RAMP_HALF_WIDTH && progress > 0 && progress <= 1) {
         rampHeight = progress * RAMP_HEIGHT;
         rampSlope = 0.18;
       }
-      if (!this.airborne && onRamp && oldProgress <= 1 && progress >= 1 && this.speed >= 11) {
-        this.airborne = true;
-        this.height = RAMP_HEIGHT;
-        this.lift = 3.6 + this.speed * 0.105;
-        events.push('jump');
+      if (!this.airborne && oldProgress <= 1 && progress >= 1 && progress > oldProgress && this.speed >= 11) {
+        // Test the scooter's wheel line at the lip, before any steering past it.
+        const crossing = (1 - oldProgress) / (progress - oldProgress);
+        const takeoffLane = previousLane + (this.lane - previousLane) * crossing;
+        if (Math.abs(takeoffLane) <= RAMP_HALF_WIDTH) {
+          this.airborne = true;
+          this.height = RAMP_HEIGHT;
+          this.lift = 3.6 + this.speed * 0.105;
+          events.push('jump');
+        }
       }
       if (Math.abs(this.at - moat.at) < moat.gap / 2 - 0.06 && (!this.airborne || this.height < 0.07)) {
         this.splashMoat = moat;

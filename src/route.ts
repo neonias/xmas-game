@@ -223,7 +223,7 @@ export const legPlan: Record<Leg, { route: Route; start: number; finish: number;
 export const TREE_FALL_DISTANCE = 36;
 export const RAMP_LENGTH = 5.8;
 export const RAMP_HEIGHT = 1.05;
-export const RAMP_HALF_WIDTH = 2.45;
+export const RAMP_HALF_WIDTH = 1.35;
 export const direction = (leg: Leg) => (leg === 'delivery' || leg === 'eggs-return' ? -1 : 1);
 
 export function rampProgress(moat: Moat, at: number, sign: number) {
