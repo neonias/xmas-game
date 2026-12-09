@@ -6,6 +6,7 @@ import { ExhaustPreview } from './exhaust-preview';
 import { loadRecords, recordFinish, type RecordLeg } from './records';
 import { EGG_HANDOFF_DURATION, SPEAKER_OFF_TIME, World, type Shot } from './world';
 import { EGG_RACE_INTRO } from './egg-race';
+import { FIGHT_HEALTH, MoatEncounter } from './moat';
 import {
   RIDE_LIMITS,
   loadCheckpoint,
@@ -65,6 +66,12 @@ const inventoryTools = [...inventory.querySelectorAll<HTMLButtonElement>('button
 const soundButton = element<HTMLButtonElement>('sound');
 const replayNav = element('level-replay');
 const cakeOverlay = element('cake-game');
+const moatHud = element('moat-hud');
+const moatCue = element('moat-cue');
+const fightHealth = element('fight-health');
+const jankoHealth = element<HTMLMeterElement>('janko-health');
+const crocodileHealth = element<HTMLMeterElement>('crocodile-health');
+const fightControls = element('fight-controls');
 const audio = new ScooterAudio();
 const cakes = new CakeGame();
 
@@ -101,6 +108,9 @@ type Screen =
   | 'gift'
   | 'revealed'
   | 'replay-finished'
+  | 'moat'
+  | 'moat-paused'
+  | 'moat-lost'
   | 'paused';
 type Quote = { speaker: 'home' | 'grandmother' | 'driver' | 'racer'; text: string };
 const quotes: Partial<Record<Screen, Quote>> = {
@@ -138,6 +148,7 @@ let cakeBite: { time: number; homemade: boolean } | null = null;
 let cakeImages: Record<Cake, string> | undefined;
 let speakerSwitchTime = 0;
 let selectedTool: Tool | null = null;
+let moatEncounter: MoatEncounter | null = null;
 const keys = new Set<string>();
 const fingers = new Map<string, HTMLButtonElement>();
 const hasTouch = navigator.maxTouchPoints > 0;
@@ -216,6 +227,7 @@ function exitReplay() {
 }
 
 function setRide(leg: Leg) {
+  moatEncounter = null;
   ride = new Ride(leg, checkpoint.upgrade, checkpoint.phase === 'eggs-return' && checkpoint.race);
   setSelectedTool(null);
   if (leg === 'neighbor' && checkpoint.phase === 'neighbor-return') ride.startStreetReturn();
@@ -251,9 +263,10 @@ function visual(next: Screen, camera: Shot) {
   shot = camera;
   const riding = next === 'riding';
   const cutscene = next === 'eggs-handoff' || next === 'egg-race-intro' || next === 'cake-bite' || next === 'neighbor-switch';
+  const moat = next === 'moat';
   const cakeGame = next === 'cake-game';
   const street = ride.leg === 'neighbor';
-  game.dataset.screen = riding || cutscene || cakeGame ? 'ride' : 'panel';
+  game.dataset.screen = riding || cutscene || cakeGame || moat ? 'ride' : 'panel';
   game.dataset.state = next;
   const showReplay =
     next === 'gift' ||
@@ -263,17 +276,18 @@ function visual(next: Screen, camera: Shot) {
     (next === 'paused' && !!replay);
   replayNav.hidden = !showReplay;
   game.classList.toggle('has-level-replay', showReplay);
-  panel.hidden = riding || cutscene || cakeGame;
+  panel.hidden = riding || cutscene || cakeGame || moat;
   cakeOverlay.hidden = !cakeGame;
+  moatHud.hidden = !moat;
   mission.hidden = !riding;
   metric.hidden = !riding || (ride.leg !== 'outbound' && ride.leg !== 'eggs-return');
   metric.dataset.kind = ride.leg === 'eggs-return' ? 'eggs' : 'coins';
   stopwatch.hidden =
     ride.timeLimit === null || !(riding || next === 'paused' || next === 'cold' || next === 'eggs-timeout');
   if (!stopwatch.hidden) refreshStopwatch();
-  pauseButton.hidden = !riding;
+  pauseButton.hidden = !riding && !moat;
   const speakerOn = speakerPowered();
-  soundButton.hidden = !riding && next !== 'paused' && !speakerOn;
+  soundButton.hidden = !riding && !moat && next !== 'paused' && next !== 'moat-paused' && !speakerOn;
   nitro.hidden = !riding || !!ride.foot;
   fuel.hidden = !riding || ride.leg !== 'outbound';
   interactButton.hidden = true;
@@ -283,7 +297,7 @@ function visual(next: Screen, camera: Shot) {
   element('camera-key').hidden = street;
   keyboard.hidden = !riding;
   touch.hidden = !riding;
-  if (riding || next === 'egg-race-intro' || speakerOn) audio.unlock();
+  if (riding || moat || next === 'egg-race-intro' || speakerOn) audio.unlock();
   syncSpeakerAudio();
   if (riding) {
     if (!hasTouch) canvas.focus({ preventScroll: true });
@@ -745,6 +759,12 @@ function restore() {
   }
 }
 function pause() {
+  if (screen === 'moat') {
+    overlay('moat-paused', 'ride', 'Priekopa', 'Hra pozastavená', '', [
+      { label: 'Pokračovať', handler: resumeMoat },
+    ]);
+    return;
+  }
   if (screen !== 'riding') return;
   overlay(
     'paused',
@@ -761,6 +781,85 @@ function pause() {
       ...(replay ? [{ label: 'Späť k odmene', handler: exitReplay }] : []),
     ],
   );
+}
+
+function startMoat() {
+  if (!ride.splashMoat) return;
+  moatEncounter = new MoatEncounter(ride.splashMoat, ride.upgrade === 'sidecar');
+  resumeMoat();
+  audio.moatEffect('splash');
+}
+
+function resumeMoat() {
+  visual('moat', 'ride');
+  refreshMoatHud();
+  if (!hasTouch) canvas.focus({ preventScroll: true });
+}
+
+function refreshMoatHud() {
+  const encounter = moatEncounter;
+  if (!encounter) return;
+  let cue = 'Pozor, krokodíl!';
+  let phase = 'warning';
+  if (encounter.dog) {
+    cue = encounter.time < 1.05 ? 'Niečo sa hýbe pod mostom…' : 'Hav! Hav!';
+  } else if (encounter.outcome === 'win') {
+    cue = 'Krokodíl ustupuje!';
+  } else if (encounter.outcome === 'loss') {
+    cue = 'Krokodíl ťa premohol!';
+  } else if (encounter.active) {
+    if (encounter.recovery > 0 && encounter.readyToHit) {
+      cue = 'Teraz udri!';
+      phase = 'opening';
+    } else if (encounter.jumpCue) {
+      cue = 'Skoč!';
+      phase = 'strike';
+    } else {
+      cue = `${encounter.attack.name} · Priprav sa!`;
+    }
+  }
+  if (moatCue.textContent !== cue) moatCue.textContent = cue;
+  moatCue.dataset.phase = phase;
+  fightHealth.hidden = encounter.dog;
+  jankoHealth.max = crocodileHealth.max = FIGHT_HEALTH;
+  jankoHealth.value = encounter.playerHealth;
+  crocodileHealth.value = encounter.crocodileHealth;
+  fightControls.hidden = !encounter.active;
+}
+
+function stepMoat(dt: number) {
+  const encounter = moatEncounter;
+  if (!encounter) return;
+  const direction = Number(pressed('right')) - Number(pressed('left'));
+  remainder += dt;
+  while (remainder >= fixedStep) {
+    remainder -= fixedStep;
+    for (const event of encounter.step(fixedStep, direction)) {
+      if (event === 'bark') audio.bark();
+      else audio.moatEffect(event);
+      if (event === 'splash') world.splash(encounter);
+    }
+  }
+  refreshMoatHud();
+  if (encounter.outcome === 'loss' && encounter.resultTime > 0.75) {
+    overlay('moat-lost', 'ride', 'Priekopa', 'Krokodíl ťa premohol',
+      'Preskoč jeho útok a sekni, keď sa po útoku zastaví.',
+      [{ label: 'Skúsiť znova', handler: startMoat }]);
+  } else if (encounter.outcome === 'rescue' || (encounter.outcome === 'win' && encounter.resultTime > 2.26)) {
+    moatEncounter = null;
+    ride.splashMoat = null;
+    rideFrom(ride.leg, false);
+    message(encounter.dog ? 'Pes zahnal krokodíla. Skús prejsť stredom rampy.'
+      : 'Krokodíl je preč. Rozbehni sa a prejdi stredom rampy.', true);
+  }
+}
+
+function fightJump() {
+  if (screen === 'moat') moatEncounter?.jump();
+}
+
+function fightSwing() {
+  if (screen === 'moat' && moatEncounter?.swingBlade()) audio.moatEffect('swing');
 }
 
 function arrived() {
@@ -985,7 +1084,10 @@ function tick() {
       audio.bark();
       message('Hav! Padá strom!', true);
     }
-    if (event === 'splash') message('Rozbehni sa a prejdi stredom rampy.', true);
+    if (event === 'splash') {
+      startMoat();
+      return;
+    }
     if (event === 'fuel-low') message('Dochádza palivo. Odboč doprava k čerpacej stanici.', true);
     if (event === 'fuel-empty') message('Palivo sa minulo. Zosadni a choď k stojanu.', true);
     if (event === 'hit') {
@@ -1113,6 +1215,7 @@ function refreshHud() {
 function frame(now: number) {
   const dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 1 / 60;
   lastFrame = now;
+  if (screen === 'moat' && !document.hidden) stepMoat(dt);
   if (screen === 'riding' && !document.hidden) {
     remainder += dt;
     while (remainder >= fixedStep && screen === 'riding') {
@@ -1167,7 +1270,9 @@ function frame(now: number) {
   const cameraTurn = driving ? Number(pressed('camera-right')) - Number(pressed('camera-left')) : 0;
   const carryingEggs =
     (checkpoint.phase === 'eggs-return' || screen === 'eggs-handoff') && ride.leg === 'eggs-return';
-  if (!exhaustPreview || paintBackdrop) {
+  if (moatEncounter) {
+    world.renderMoat(ride, moatEncounter, screen === 'moat' && !document.hidden ? dt : 0);
+  } else if (!exhaustPreview || paintBackdrop) {
     world.render(ride, shot, dt, {
       carryingPizza,
       carryingEggs,
@@ -1231,6 +1336,8 @@ canvas.addEventListener('click', (event) => {
   if (screen === 'gift' && world.isGiftAt(event.clientX, event.clientY)) openGift();
 });
 pauseButton.addEventListener('click', pause);
+element('fight-jump').addEventListener('click', fightJump);
+element('fight-swing').addEventListener('click', fightSwing);
 interactButton.addEventListener('click', interact);
 closeInventoryButton.addEventListener('click', closeInventory);
 inventory.addEventListener('cancel', (event) => {
@@ -1262,7 +1369,18 @@ window.addEventListener('keydown', (event) => {
   }
   if (event.code === 'Escape') {
     if (screen === 'paused') rideFrom(ride.leg, false);
+    else if (screen === 'moat-paused') resumeMoat();
     else pause();
+  }
+  if (screen === 'moat' && (event.code === 'ArrowUp' || event.code === 'KeyE')) {
+    event.preventDefault();
+    if (!event.repeat) (event.code === 'ArrowUp' ? fightJump : fightSwing)();
+    return;
+  }
+  if (screen === 'moat' && (event.code === 'ArrowLeft' || event.code === 'ArrowRight')) {
+    event.preventDefault();
+    if (moatEncounter?.active) keys.add(event.code);
+    return;
   }
   if (screen === 'riding' && event.code === 'KeyE') {
     event.preventDefault();
@@ -1298,18 +1416,22 @@ function releaseControl(id: string) {
   fingers.delete(id);
   if (![...fingers.values()].includes(control)) delete control.dataset.held;
 }
-for (const control of touchDirections) {
+const fightDirections = fightControls.querySelectorAll<HTMLButtonElement>('button[data-drive]');
+for (const control of [...touchDirections, ...fightDirections]) {
+  const available = () => fightControls.contains(control)
+    ? screen === 'moat' && !!moatEncounter?.active
+    : screen === 'riding';
   control.addEventListener(
     'touchstart',
     (event) => {
-      if (screen !== 'riding') return;
+      if (!available()) return;
       event.preventDefault();
       for (const touch of Array.from(event.changedTouches)) holdControl(`touch:${touch.identifier}`, control);
     },
     { passive: false },
   );
   control.addEventListener('pointerdown', (event) => {
-    if (screen !== 'riding' || event.button !== 0 || (nativeTouch && event.pointerType === 'touch')) return;
+    if (!available() || event.button !== 0 || (nativeTouch && event.pointerType === 'touch')) return;
     event.preventDefault();
     holdControl(`pointer:${event.pointerId}`, control);
   });

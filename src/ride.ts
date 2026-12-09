@@ -2,6 +2,7 @@ import { MathUtils } from 'three';
 import { EggRace } from './egg-race';
 import {
   type Leg,
+  type Moat,
   direction,
   fuelStation,
   fuelTurnout,
@@ -138,6 +139,7 @@ export class Ride {
   elapsed = 0;
   recovery = 0;
   airborne = false;
+  splashMoat: Moat | null = null;
   nitroCharge = 1;
   boosting = false;
   foot: OnFoot | null = null;
@@ -449,11 +451,11 @@ export class Ride {
         events.push('jump');
       }
       if (Math.abs(this.at - moat.at) < moat.gap / 2 - 0.06 && (!this.airborne || this.height < 0.07)) {
+        this.splashMoat = moat;
         this.at = moat.at - this.sign * (moat.gap / 2 + 11);
         this.lane = 0;
-        this.speed = 11;
-        this.height = 0;
-        this.airborne = false;
+        this.speed = this.steer = this.height = this.lift = this.slope = 0;
+        this.airborne = this.boosting = false;
         this.recovery = 0.5;
         this.splashes++;
         return [...events, 'splash'];

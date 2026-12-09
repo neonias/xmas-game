@@ -1320,3 +1320,122 @@ kbd {
 #game[data-state='eggs-pickup'] .action-arrow {
   display: none;
 }
+
+.moat-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.fight-health {
+  position: absolute;
+  top: max(75px, calc(env(safe-area-inset-top) + 60px));
+  left: 50%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(14px, 7vw, 96px);
+  width: min(810px, calc(100% - 32px));
+  transform: translateX(-50%);
+}
+.fight-health label {
+  display: grid;
+  gap: 5px;
+  color: #fff3d3;
+  font-size: clamp(0.82rem, 2.7vw, 1.15rem);
+  font-weight: 850;
+  text-shadow: 0 2px 6px #101e17;
+}
+.fight-health label:last-child {
+  text-align: right;
+}
+.fight-health meter {
+  appearance: none;
+  width: 100%;
+  height: clamp(14px, 2.3vw, 24px);
+  border: 1px solid #ffdf9a;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #1b3128;
+  box-shadow: 0 2px 12px #11211b9e;
+}
+.fight-health label:last-child meter {
+  transform: scaleX(-1);
+}
+.fight-health meter::-webkit-meter-bar {
+  border: 0;
+  border-radius: 0;
+  background: #1b3128;
+}
+.fight-health meter::-webkit-meter-optimum-value {
+  background: linear-gradient(#f6cc78, #db803c);
+}
+.fight-health meter::-moz-meter-bar {
+  background: linear-gradient(#f6cc78, #db803c);
+}
+.fight-health label:last-child meter::-webkit-meter-optimum-value {
+  background: linear-gradient(#c9dd88, #71934b);
+}
+.fight-health label:last-child meter::-moz-meter-bar {
+  background: linear-gradient(#c9dd88, #71934b);
+}
+.moat-cue {
+  position: absolute;
+  left: 50%;
+  bottom: max(91px, calc(env(safe-area-inset-bottom) + 72px));
+  margin: 0;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 16px;
+  border: 1px solid #f3ce8266;
+  border-radius: 10px;
+  transform: translateX(-50%);
+  background: #182b25ed;
+  color: #ffe4ab;
+  text-align: center;
+  font-size: clamp(1rem, 3vw, 1.4rem);
+  font-weight: 850;
+}
+.moat-cue[data-phase='strike'] {
+  border-color: #fa9b68;
+  color: #ffb183;
+}
+.moat-cue[data-phase='opening'] {
+  border-color: #c6dd87;
+  color: #d7ec9d;
+}
+.fight-controls {
+  position: absolute;
+  bottom: max(22px, calc(env(safe-area-inset-bottom) + 13px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: clamp(5px, 2vw, 12px);
+}
+.fight-movement {
+  display: flex;
+  gap: 5px;
+}
+.fight-controls .fight-movement button {
+  min-width: 43px;
+  padding-inline: 8px;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.fight-movement button[data-held] {
+  filter: brightness(1.2);
+}
+.fight-controls button {
+  min-width: 103px;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+@media (any-pointer: coarse) {
+  .fight-controls kbd {
+    display: none;
+  }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .fight-health { top: max(51px, env(safe-area-inset-top)); }
+  .moat-cue { bottom: max(72px, calc(env(safe-area-inset-bottom) + 62px)); }
+}

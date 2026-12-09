@@ -3,12 +3,14 @@ import {
   AnimationMixer,
   Bone,
   BoxGeometry,
+  ExtrudeGeometry,
   Group,
   MathUtils,
   Mesh,
   MeshStandardMaterial,
   Object3D,
   Quaternion,
+  Shape,
   Vector3,
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
@@ -21,6 +23,29 @@ type Arm = ArmBones & { side: number };
 
 const down = new Vector3(0, -1, 0);
 const forward = new Vector3(0, 0, 1);
+const up = new Vector3(0, 1, 0);
+const standing: OnFoot = {
+  mode: 'walking', at: 0, lane: 0, facing: 0, pace: 0, stride: 0, transition: 1,
+  fromAt: 0, fromLane: 0, fromFacing: 0,
+};
+
+function machete() {
+  const tool = new Group();
+  const outline = new Shape();
+  outline.moveTo(-0.027, 0.075);
+  outline.lineTo(0.034, 0.078);
+  outline.quadraticCurveTo(0.086, 0.31, 0.057, 0.53);
+  outline.quadraticCurveTo(0.041, 0.59, -0.035, 0.59);
+  outline.lineTo(-0.034, 0.09);
+  outline.closePath();
+  tool.add(new Mesh(
+    new ExtrudeGeometry(outline, { depth: 0.01, bevelEnabled: false }),
+    new MeshStandardMaterial({ color: 0xd1dde1, metalness: 0.46, roughness: 0.32 }),
+  ));
+  box(tool, 0x382820, 0, 0.005, 0, 0.059, 0.15, 0.047);
+  box(tool, 0x65564b, 0, 0.071, 0, 0.097, 0.022, 0.047);
+  return tool;
+}
 
 export class Driver extends Group {
   private readonly mixer;
@@ -39,6 +64,7 @@ export class Driver extends Group {
   private readonly canister = fuelCanister();
   private readonly wrench = wrench();
   private readonly tape = tapeRoll();
+  private readonly machete = machete();
   private readonly strip = box(this, 0xc3cbd1, 0, 0, 0, 1, 1, 1);
   private readonly cake = new Mesh(
     new BoxGeometry(0.11, 0.063, 0.08),
@@ -48,7 +74,7 @@ export class Driver extends Group {
   constructor({ scene, animations }: GLTF) {
     super();
     this.name = 'Driver';
-    this.add(scene, this.canister, this.wrench, this.tape, this.cake);
+    this.add(scene, this.canister, this.wrench, this.tape, this.cake, this.machete);
     const bone = (name: string) => {
       const part = scene.getObjectByName(name);
       if (!(part instanceof Bone)) throw new Error(`The driver model is missing the "${name}" bone.`);
@@ -136,7 +162,7 @@ export class Driver extends Group {
     this.ride.setEffectiveWeight(1 - rise);
     this.walk.setEffectiveWeight(pace);
     this.idle.setEffectiveWeight(rise - pace);
-    this.walk.time = (((foot?.stride ?? 0) / (2 * Math.PI)) % 1) * this.walk.getClip().duration;
+    this.walk.time = MathUtils.euclideanModulo((foot?.stride ?? 0) / (2 * Math.PI), 1) * this.walk.getClip().duration;
     // Three skips unchanged animation tracks. Restore the last clip pose before adding procedural offsets.
     for (const { bone, position, rotation } of this.animationPose) {
       bone.position.copy(position);
@@ -147,7 +173,7 @@ export class Driver extends Group {
       position.copy(bone.position);
       rotation.copy(bone.quaternion);
     }
-    this.cake.visible = false;
+    this.cake.visible = this.machete.visible = false;
     this.canister.visible = carryingFuel && !repair && foot?.mode === 'walking';
     this.wrench.visible = this.tape.visible = this.strip.visible = false;
 
@@ -202,6 +228,30 @@ export class Driver extends Group {
       this.strip.quaternion.setFromUnitVectors(down, span.clone().normalize());
       this.strip.scale.set(0.039, span.length(), 0.007);
     }
+  }
+
+  fightPose(dt: number, draw: number, swing: number, jump: number, hit: number, downed: boolean, pace: number, stride: number) {
+    this.pose(dt, { ...standing, pace: pace * (1 - Math.min(1, jump * 2)), stride }, null, false);
+    const reach = MathUtils.smoothstep(draw, 0, 0.31);
+    const pull = MathUtils.smoothstep(draw, 0.38, 0.95);
+    const windup = 1 - MathUtils.smoothstep(swing, 0.16, 0.47);
+    const strike = MathUtils.smoothstep(swing, 0.32, 0.58) * (1 - MathUtils.smoothstep(swing, 0.59, 1));
+    const wind = windup * MathUtils.smoothstep(swing, 0, 0.2);
+    this.spine.rotateX(0.14 + strike * 0.21 - hit * 0.45);
+    this.chest.rotateY(wind * -0.39 + strike * 0.55);
+    for (const [index, { upper, lower }] of this.legs.entries()) {
+      upper.rotateX(-jump * (index ? 0.51 : 0.8) - strike * 0.13);
+      lower.rotateX(jump * 1.15 + Number(downed) * 0.1);
+    }
+    const target = new Vector3(-0.22, 0.98, 0.24)
+      .lerp(new Vector3(-0.23, 1.26, -0.21), reach * (1 - pull));
+    target.add(new Vector3(-wind * 0.06, wind * 0.35 - strike * 0.11, strike * 0.31 - wind * 0.16));
+    const point = new Vector3(-0.08, 0.96 - strike * 1.65, 0.31 + strike - wind * 0.62).normalize();
+    const grip = this.grip(this.arms[0], target, point);
+    this.grip(this.arms[1], new Vector3(0.21, 1.05 + jump * 0.15, 0.27));
+    this.machete.visible = draw > 0.42;
+    this.machete.position.copy(grip);
+    this.machete.quaternion.setFromUnitVectors(up, point);
   }
 
   eatCake(time: number, homemade: boolean) {

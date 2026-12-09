@@ -93,6 +93,25 @@
       <p id="character-quote" class="character-quote" hidden></p>
       <p id="race-banner" class="race-banner" role="status" hidden></p>
       <p id="notification" class="notification" role="status" hidden></p>
+      <section id="moat-hud" class="moat-hud" aria-label="Stretnutie pri priekope" hidden>
+        <div id="fight-health" class="fight-health" hidden>
+          <label><span>Janko</span><meter id="janko-health" max="4" value="4"></meter></label>
+          <label><span>Krokodíl</span><meter id="crocodile-health" max="4" value="4"></meter></label>
+        </div>
+        <p id="moat-cue" class="moat-cue" role="status"></p>
+        <div id="fight-controls" class="fight-controls" hidden>
+          <div class="fight-movement" aria-label="Pohyb počas súboja">
+            <button type="button" class="action" data-drive="left" aria-label="Ustúpiť" aria-keyshortcuts="ArrowLeft">←</button>
+            <button type="button" class="action" data-drive="right" aria-label="Priblížiť sa" aria-keyshortcuts="ArrowRight">→</button>
+          </div>
+          <button type="button" class="action" id="fight-jump" aria-keyshortcuts="ArrowUp">
+            <kbd aria-hidden="true">↑</kbd> Skočiť
+          </button>
+          <button type="button" class="action" id="fight-swing" aria-keyshortcuts="E">
+            <kbd aria-hidden="true">E</kbd> Seknúť
+          </button>
+        </div>
+      </section>
       <div id="speed" class="speed" hidden><strong id="speed-value">0</strong><span>km/h</span></div>
       <div id="foot-status" class="foot-status" hidden></div>
       <div class="gauges">

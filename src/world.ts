@@ -60,6 +60,8 @@ import { Neighbor } from './neighbor';
 import { Driver } from './driver';
 import { Sister } from './sister';
 import { GrandmotherRacer } from './grandmother-racer';
+import { MoatStage } from './moat-art';
+import { MOAT_FIGHT_SETBACK, type MoatEncounter } from './moat';
 import { racerHeight, racerLane } from './egg-race';
 import {
   direction,
@@ -216,7 +218,7 @@ const roadPaint = new MeshStandardMaterial({ color: 0xeee7c3, roughness: 0.9 });
 const water = new MeshStandardMaterial({ color: 0x3e7e80, roughness: 0.4, metalness: 0.22 });
 const beamColor = 0x9b6239;
 const rampColor = 0xb47c48;
-function moatAndRamp(staticGroup: Group, route: Route) {
+function moatAndRamp(staticGroup: Group, signs: Group, route: Route) {
   for (const moat of route.moats) {
     const span = new Group();
     const placement = route.coord(moat.at, 0, -0.17);
@@ -301,7 +303,7 @@ function moatAndRamp(staticGroup: Group, route: Route) {
           0.5,
           0.032,
         );
-        staticGroup.add(mark);
+        signs.add(mark);
       }
     }
   }
@@ -453,6 +455,7 @@ function addNeighbor(source: Group, actors: Group, route: Route, neighbor: Neigh
 type SceneScenery = {
   group: Group;
   actors: Group;
+  moatForeground: Group;
   focus: Map<string, Vector3>;
   fuelCan?: Group;
   neighbor?: ReturnType<typeof addNeighbor>;
@@ -461,7 +464,11 @@ function scenery(route: Route, sister: Sister, neighborModel?: Neighbor) {
   const group = new Group(),
     actors = new Group(),
     source = new Group(),
+    foreground = new Group(),
     focus = new Map<string, Vector3>();
+  const sceneryAt = (at: number) => route.moats.some((moat) =>
+    Math.abs(Math.abs(at - moat.at) - (moat.gap / 2 + MOAT_FIGHT_SETBACK)) < 12,
+  ) ? foreground : source;
   const asphalt = new MeshStandardMaterial({ map: grain(0x929285, 27, 1), roughness: 0.98 });
   const shoulder = new MeshStandardMaterial({ map: grain(0xa6a086, 33, 1), roughness: 1 });
   const groundMaterial = new MeshStandardMaterial({ map: grain(0x798c52, 45, 105), roughness: 1 });
@@ -642,12 +649,12 @@ function scenery(route: Route, sister: Sister, neighborModel?: Neighbor) {
         const lane = sign * (route.halfWidth(s) + 3.6 + random() * 11);
         orient(sample, route, s, lane, random() * 6.28);
         sample.scale.setScalar(0.66 + random() * 0.72);
-        source.add(sample);
+        sceneryAt(s).add(sample);
       }
       if (random() > 0.13) {
         const sample = trees[Math.floor(random() * trees.length)].clone();
         orient(sample, route, s, sign * (22 + random() * 46), random() * 6.28);
-        source.add(sample);
+        sceneryAt(s).add(sample);
       }
       for (let j = 0; j < 3; j++) {
         const field = route.coord(s + random() * 5, sign * (route.halfWidth(s) + 0.9 + random() * 2), -0.02);
@@ -675,7 +682,7 @@ function scenery(route: Route, sister: Sister, neighborModel?: Neighbor) {
       const g = house('village');
       orient(g, route, s, sign * (10.3 + random() * 5), -sign * Math.PI * 0.48);
       g.scale.setScalar(0.79 + random() * 0.2);
-      source.add(g);
+      sceneryAt(s).add(g);
     }
   }
   for (const sign of [-1, 1]) {
@@ -693,9 +700,10 @@ function scenery(route: Route, sister: Sister, neighborModel?: Neighbor) {
       );
     }
   }
-  moatAndRamp(source, route);
-  group.add(bake(source), actors);
-  return { group, actors, focus, fuelCan, neighbor } satisfies SceneScenery;
+  moatAndRamp(source, foreground, route);
+  const moatForeground = bake(foreground);
+  group.add(bake(source), moatForeground, actors);
+  return { group, actors, moatForeground, focus, fuelCan, neighbor } satisfies SceneScenery;
 }
 
 function eventScenery(leg: Leg) {
@@ -820,6 +828,7 @@ export class World {
   private readonly steering: Object3D;
   private readonly handlebar: Object3D;
   private readonly passenger;
+  private readonly moatStage;
   private readonly realms: Record<'pizza' | 'eggs', SceneScenery>;
   private reactions = eventScenery('outbound');
   private activeLeg: Leg = 'outbound';
@@ -865,6 +874,8 @@ export class World {
     this.frontWheel = named('Front wheel');
     this.rearWheel = named('Rear wheel');
     this.passenger = sidecar(named('Sidecar front mount').position, named('Sidecar rear mount').position);
+    this.moatStage = new MoatStage(this.driver, this.rig, this.passenger);
+    this.scene.add(this.moatStage);
     this.realmSetup();
     this.realms = {
       pizza: scenery(pizzaRoute, new Sister(sister)),
@@ -959,6 +970,8 @@ export class World {
   }
 
   setLeg(leg: Leg, upgrade: Upgrade | null) {
+    this.moatStage.finish();
+    this.active.moatForeground.visible = this.reactions.stage.visible = true;
     this.dropTime = 2;
     const prepared = legPlan[leg].route === eggRoute ? this.realms.eggs : this.realms.pizza;
     if (this.active !== prepared) {
@@ -1115,6 +1128,24 @@ export class World {
     return this.ray.intersectObject(this.wrappedGift, true).length > 0;
   }
 
+  splash(encounter: MoatEncounter) {
+    this.moatStage.splash(encounter);
+  }
+
+  renderMoat(ride: Ride, encounter: MoatEncounter, dt: number) {
+    this.grandmotherRacer.visible = false;
+    this.active.moatForeground.visible = encounter.dog;
+    this.reactions.stage.visible = encounter.dog;
+    this.exhaustFlame.visible = this.fallenEgg.visible = false;
+    this.body.rotation.set(0, 0, 0);
+    this.body.position.y = 0;
+    this.moatStage.render(ride, encounter, dt, this.camera.aspect);
+    this.sky.position.copy(this.moatStage.camera.position);
+    this.sunlight.target.position.copy(this.rig.position);
+    this.sunlight.position.copy(this.rig.position).add(new Vector3(-15, 23, 11));
+    this.renderer.render(this.scene, this.moatStage.camera);
+  }
+
   render(
     ride: Ride,
     shot: Shot,
@@ -1141,6 +1172,11 @@ export class World {
       cameraTurn: number;
     },
   ) {
+    if (this.moatStage.visible) {
+      this.moatStage.finish();
+      this.active.moatForeground.visible = this.reactions.stage.visible = true;
+      this.ready = false;
+    }
     this.clock += Math.min(0.1, dt);
     this.animateRacer(ride, shot, raceIntroTime, handoffTime, driving);
     this.animateNeighbor(ride.data.route, dt, speakerSwitchTime, speakerOn);

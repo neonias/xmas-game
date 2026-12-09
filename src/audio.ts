@@ -173,6 +173,44 @@ export class ScooterAudio {
     source.start();
   }
 
+  moatEffect(effect: 'swing' | 'hit' | 'splash') {
+    const context = this.context;
+    if (this.muted || context?.state !== 'running') return;
+    const time = context.currentTime;
+    const duration = effect === 'splash' ? 0.57 : effect === 'hit' ? 0.23 : 0.21;
+    const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * duration), context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) {
+      const t = i / samples.length;
+      const grit = Math.random() * 2 - 1;
+      const envelope = effect === 'swing' ? Math.sin(Math.PI * t) ** 2.7
+        : Math.min(1, t * 80) * (1 - t) ** (effect === 'splash' ? 2 : 5);
+      samples[i] = grit * envelope * (effect === 'splash' ? 0.75 + 0.25 * Math.sin(t * 67) : 1);
+    }
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    const filter = context.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = effect === 'swing' ? 0.8 : 0.55;
+    filter.frequency.setValueAtTime(effect === 'swing' ? 3400 : effect === 'hit' ? 2000 : 1750, time);
+    filter.frequency.exponentialRampToValueAtTime(effect === 'swing' ? 490 : effect === 'hit' ? 350 : 540, time + duration);
+    const level = context.createGain();
+    level.gain.value = effect === 'hit' ? 0.55 : 0.37;
+    source.connect(filter).connect(level).connect(context.destination);
+    source.start();
+    if (effect === 'swing') return;
+    const thump = context.createOscillator();
+    thump.frequency.setValueAtTime(effect === 'hit' ? 165 : 92, time);
+    thump.frequency.exponentialRampToValueAtTime(42, time + 0.17);
+    const decay = context.createGain();
+    decay.gain.setValueAtTime(0.001, time);
+    decay.gain.exponentialRampToValueAtTime(effect === 'hit' ? 0.34 : 0.14, time + 0.012);
+    decay.gain.exponentialRampToValueAtTime(0.001, time + 0.19);
+    thump.connect(decay).connect(context.destination);
+    thump.start();
+    thump.stop(time + 0.2);
+  }
+
   crash(glass: boolean) {
     const context = this.context;
     if (this.muted || context?.state !== 'running') return;

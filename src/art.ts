@@ -7,6 +7,7 @@ import {
   DoubleSide,
   ExtrudeGeometry,
   Group,
+  MathUtils,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -424,28 +425,72 @@ export function sidecar(frontMount: Vector3, rearMount: Vector3) {
   dog.position.set(0.785, 0.548, -0.21);
   const coat = 0x262b2c,
     white = 0xf5eee0;
-  oval(dog, coat, 0, 0.116, -0.076, 0.134, 0.18, 0.166);
-  oval(dog, white, 0, 0.197, 0.038, 0.112, 0.151, 0.117);
-  oval(dog, coat, 0, 0.352, 0.062, 0.117, 0.123, 0.119);
-  oval(dog, white, 0.008, 0.342, 0.143, 0.042, 0.092, 0.055);
-  oval(dog, white, 0, 0.31, 0.173, 0.077, 0.062, 0.073);
-  oval(dog, 0x222328, 0, 0.324, 0.236, 0.043, 0.028, 0.019);
-  oval(dog, 0x35262c, 0, 0.277, 0.174, 0.059, 0.027, 0.051);
-  oval(dog, 0xd89091, 0, 0.259, 0.195, 0.024, 0.024, 0.032);
+  const torso = oval(dog, coat, 0, 0.116, -0.076, 0.134, 0.18, 0.166);
+  const chest = oval(dog, white, 0, 0.197, 0.038, 0.112, 0.151, 0.117);
+  const head = new Group();
+  dog.add(head);
+  oval(head, coat, 0, 0.352, 0.062, 0.117, 0.123, 0.119);
+  oval(head, white, 0.008, 0.342, 0.143, 0.042, 0.092, 0.055);
+  oval(head, white, 0, 0.313, 0.18, 0.069, 0.053, 0.098);
+  oval(head, 0x222328, 0, 0.324, 0.262, 0.043, 0.028, 0.019);
+  const mouth = oval(head, 0x35262c, 0, 0.277, 0.184, 0.059, 0.024, 0.068);
+  const tongue = oval(head, 0xd89091, 0, 0.258, 0.21, 0.022, 0.021, 0.034);
+  const legs: { root: Group; shin: Group; hind: boolean; side: number }[] = [];
   for (const sign of [-1, 1]) {
-    oval(dog, 0x503b28, sign * 0.059, 0.366, 0.148, 0.022, 0.016, 0.013);
-    oval(dog, 0x191b1d, sign * 0.059, 0.369, 0.156, 0.013, 0.013, 0.007);
-    oval(dog, 0xc5c4ad, sign * 0.055, 0.374, 0.161, 0.004, 0.004, 0.002);
-    const ear = oval(dog, coat, sign * 0.107, 0.351, 0.052, 0.04, 0.082, 0.063);
+    oval(head, 0x503b28, sign * 0.059, 0.366, 0.148, 0.022, 0.016, 0.013);
+    oval(head, 0x191b1d, sign * 0.059, 0.369, 0.156, 0.013, 0.013, 0.007);
+    oval(head, 0xc5c4ad, sign * 0.055, 0.374, 0.161, 0.004, 0.004, 0.002);
+    const ear = oval(head, coat, sign * 0.107, 0.365, 0.044, 0.04, 0.092, 0.063);
     ear.rotation.z = sign * 0.29;
-    rod(dog, white, [sign * 0.073, 0.149, 0.061], [sign * 0.078, 0.035, 0.156], 0.033);
-    oval(dog, white, sign * 0.078, 0.026, 0.177, 0.04, 0.028, 0.053);
+    for (const hind of [false, true]) {
+      const root = new Group();
+      const shin = new Group();
+      const kneeForward = hind ? 0.062 : 0.018;
+      root.position.x = sign * 0.086;
+      shin.position.set(0, -0.166, kneeForward);
+      rod(root, hind ? coat : white, [0, 0, 0], [0, -0.177, kneeForward], hind ? 0.056 : 0.037);
+      rod(shin, white, [0, 0, 0], [0, -0.142, hind ? -0.043 : 0], 0.027, true);
+      oval(shin, white, 0, -0.143, hind ? -0.023 : 0.025, 0.042, 0.027, 0.056);
+      root.add(shin);
+      dog.add(root);
+      legs.push({ root, shin, hind, side: sign });
+    }
   }
-  rod(dog, coat, [0.059, 0.105, -0.206], [0.184, 0.152, -0.302], 0.035);
-  oval(dog, white, 0.177, 0.154, -0.307, 0.064, 0.03, 0.031).rotation.y = 0.32;
+  const tail = new Group();
+  rod(tail, coat, [0, 0, 0], [0.072, 0.058, -0.155], 0.039);
+  rod(tail, coat, [0.072, 0.058, -0.155], [0.135, 0.093, -0.255], 0.034, true);
+  oval(tail, white, 0.132, 0.092, -0.253, 0.039, 0.027, 0.062).rotation.y = -0.52;
+  dog.add(tail);
+  function dogPose(time: number, stance: number, bark = 0, stride = 0, leap = 0) {
+    torso.scale.set(0.134, MathUtils.lerp(0.18, 0.132, stance), MathUtils.lerp(0.166, 0.267, stance));
+    torso.position.set(0, 0.116 + stance * 0.245, -0.076 - stance * 0.072);
+    chest.position.set(0, 0.197 + stance * 0.173, 0.038 + stance * 0.102);
+    chest.rotation.x = stance * 0.36;
+    head.position.set(0, stance * 0.156 + stride * Math.sin(time * 21) * 0.022, stance * 0.134);
+    const reach = 1 - MathUtils.smoothstep(leap, 0.25, 0.59);
+    const tuck = Math.sin(leap * Math.PI);
+    for (const { root, shin, hind, side } of legs) {
+      root.visible = !hind || stance > 0;
+      root.scale.y = MathUtils.lerp(0.49, 1, stance);
+      root.position.y = MathUtils.lerp(0.149, hind ? 0.293 : 0.323, stance);
+      root.position.z = hind ? -0.295 : MathUtils.lerp(0.068, 0.15, stance);
+      const phase = time * 22 + (hind ? 2.45 : 0) + side * 0.72;
+      root.rotation.x = MathUtils.lerp(-0.49, hind ? 0.29 : 0.02, stance)
+        + Math.sin(phase) * stride * 0.64
+        + (hind ? 0.54 * reach : -0.76 * reach) * tuck;
+      shin.rotation.x = -(hind ? 0.52 : 0.07) * stance
+        + Math.max(0, Math.sin(phase + 0.48)) * stride * 0.63
+        + tuck * (hind ? -0.82 : 0.72);
+    }
+    tail.position.set(0.046, 0.105 + stance * 0.245, -0.206 - stance * 0.175);
+    tail.rotation.set(-stance * 0.31, Math.sin(time * 17) * stance * 0.49, 0);
+    mouth.scale.y = 0.024 + bark * 0.031;
+    tongue.position.y = 0.258 - bark * 0.022;
+  }
+  dogPose(0, 0);
   g.add(dog);
   g.visible = false;
-  return { group: g, wheel, dog };
+  return { group: g, wheel, dog, dogPose };
 }
 
 export function exhaust() {
