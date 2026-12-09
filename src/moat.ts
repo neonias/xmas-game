@@ -2,6 +2,7 @@ import { MathUtils } from 'three';
 import { RAMP_LENGTH, type Moat } from './route';
 
 export const MOAT_INTRO = 3.35;
+const fightStart = MOAT_INTRO + 0.45;
 export const FIGHT_HEALTH = 4;
 export const MOAT_FIGHT_SETBACK = RAMP_LENGTH + 6.6;
 
@@ -59,7 +60,11 @@ export class MoatEncounter {
   }
 
   get active() {
-    return !this.dog && this.time >= MOAT_INTRO && !this.outcome;
+    return !this.dog && this.time >= fightStart && !this.outcome;
+  }
+
+  get announceFight() {
+    return this.active && this.time < fightStart + 0.85;
   }
 
   get jumpCue() {

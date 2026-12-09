@@ -1327,6 +1327,27 @@ kbd {
   z-index: 3;
   pointer-events: none;
 }
+.fight-announcement {
+  position: absolute;
+  top: 46%;
+  left: 52%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  color: #ffdd88;
+  font: italic 950 clamp(3rem, 11vw, 8rem)/1 system-ui, sans-serif;
+  letter-spacing: -0.07em;
+  white-space: nowrap;
+  -webkit-text-stroke: 1.5px #631e1b;
+  text-shadow: 0 4px #631e1b, 0 8px 18px #241315b8;
+  animation: fight-announcement-in 180ms ease-out both;
+}
+@keyframes fight-announcement-in {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(1.24); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fight-announcement { animation: none; }
+}
 .fight-health {
   position: absolute;
   top: max(75px, calc(env(safe-area-inset-top) + 60px));

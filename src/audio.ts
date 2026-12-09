@@ -1,7 +1,9 @@
 import barkUrl from '../assets/audio/dog-bark.mp3';
 import musicUrl from '../assets/audio/neighbor-music.mp3';
+import fightMusicUrl from '../assets/audio/music-fight.mp3';
 
 type Engine<Source extends AudioScheduledSourceNode> = { source: Source; filter: BiquadFilterNode; output: GainNode };
+type FightMusicMode = 'idle' | 'paused' | 'playing';
 const preference = 'xmas-scooter.muted';
 
 // Harmonics measured from Kang_Alpin's CC0 "Automatic Scooter Engine".
@@ -53,6 +55,12 @@ export class ScooterAudio {
   private barkLoading?: Promise<void>;
   private barkBuffer?: AudioBuffer;
   private speakerMusic?: HTMLAudioElement;
+  private fightMusicMode: FightMusicMode = 'idle';
+  private fightMusicLoading?: Promise<void>;
+  private fightMusicBuffer?: AudioBuffer;
+  private fightMusicSource?: AudioBufferSourceNode;
+  private fightMusicOffset = 0;
+  private fightMusicStartedAt = 0;
   private rpm = 27;
   private lastScheduledRpm = 0;
   muted = false;
@@ -124,6 +132,45 @@ export class ScooterAudio {
       // The next interaction retries if the browser blocks playback on entry.
       void this.speakerMusic.play().catch(() => undefined);
     }
+  }
+
+  setFightMusic(mode: FightMusicMode) {
+    this.fightMusicMode = mode;
+    const context = this.context;
+    if (context && !this.muted && mode !== 'idle') {
+      this.fightMusicLoading ??= decode(context, fightMusicUrl)
+        .then((buffer) => {
+          this.fightMusicBuffer = buffer;
+          this.syncFightMusic();
+        })
+        .catch((error: unknown) => console.warn('Hudbu k súboju sa nepodarilo načítať.', error));
+    }
+    this.syncFightMusic();
+  }
+
+  private syncFightMusic() {
+    const context = this.context;
+    const buffer = this.fightMusicBuffer;
+    if (!context || !buffer) return;
+    if (this.fightMusicMode !== 'playing' || this.muted) {
+      if (this.fightMusicSource) {
+        this.fightMusicOffset = (this.fightMusicOffset + context.currentTime - this.fightMusicStartedAt) % buffer.duration;
+        this.fightMusicSource.stop();
+        this.fightMusicSource = undefined;
+      }
+      if (this.fightMusicMode === 'idle') this.fightMusicOffset = 0;
+      return;
+    }
+    if (this.fightMusicSource) return;
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const level = context.createGain();
+    level.gain.value = 0.35;
+    source.connect(level).connect(context.destination);
+    this.fightMusicStartedAt = context.currentTime;
+    source.start(0, this.fightMusicOffset);
+    this.fightMusicSource = source;
   }
 
   coin() {

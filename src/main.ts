@@ -6,7 +6,7 @@ import { ExhaustPreview } from './exhaust-preview';
 import { loadRecords, recordFinish, type RecordLeg } from './records';
 import { EGG_HANDOFF_DURATION, SPEAKER_OFF_TIME, World, type Shot } from './world';
 import { EGG_RACE_INTRO } from './egg-race';
-import { FIGHT_HEALTH, MoatEncounter } from './moat';
+import { FIGHT_HEALTH, MOAT_INTRO, MoatEncounter } from './moat';
 import {
   RIDE_LIMITS,
   loadCheckpoint,
@@ -69,6 +69,7 @@ const cakeOverlay = element('cake-game');
 const moatHud = element('moat-hud');
 const moatCue = element('moat-cue');
 const fightHealth = element('fight-health');
+const fightAnnouncement = element('fight-announcement');
 const jankoHealth = element<HTMLMeterElement>('janko-health');
 const crocodileHealth = element<HTMLMeterElement>('crocodile-health');
 const fightControls = element('fight-controls');
@@ -244,6 +245,15 @@ function syncSpeakerAudio() {
   audio.setSpeaker(speakerPowered(), screen === 'paused' || document.hidden);
 }
 
+function syncFightAudio() {
+  const encounter = moatEncounter;
+  if (!encounter || encounter.dog || encounter.outcome) {
+    audio.setFightMusic('idle');
+  } else {
+    audio.setFightMusic(screen === 'moat' && !document.hidden && encounter.active ? 'playing' : 'paused');
+  }
+}
+
 function visual(next: Screen, camera: Shot) {
   clearInput();
   closeInventory();
@@ -299,6 +309,7 @@ function visual(next: Screen, camera: Shot) {
   touch.hidden = !riding;
   if (riding || moat || next === 'egg-race-intro' || speakerOn) audio.unlock();
   syncSpeakerAudio();
+  syncFightAudio();
   if (riding) {
     if (!hasTouch) canvas.focus({ preventScroll: true });
     refreshHud();
@@ -820,11 +831,12 @@ function refreshMoatHud() {
   }
   if (moatCue.textContent !== cue) moatCue.textContent = cue;
   moatCue.dataset.phase = phase;
-  fightHealth.hidden = encounter.dog;
+  fightHealth.hidden = encounter.dog || encounter.time < MOAT_INTRO;
   jankoHealth.max = crocodileHealth.max = FIGHT_HEALTH;
   jankoHealth.value = encounter.playerHealth;
   crocodileHealth.value = encounter.crocodileHealth;
   fightControls.hidden = !encounter.active;
+  fightAnnouncement.hidden = !encounter.announceFight;
 }
 
 function stepMoat(dt: number) {
@@ -841,6 +853,7 @@ function stepMoat(dt: number) {
     }
   }
   refreshMoatHud();
+  syncFightAudio();
   if (encounter.outcome === 'loss' && encounter.resultTime > 0.75) {
     overlay('moat-lost', 'ride', 'Priekopa', 'Krokodíl ťa premohol',
       'Preskoč jeho útok a sekni, keď sa po útoku zastaví.',
@@ -1358,6 +1371,7 @@ soundButton.addEventListener('click', () => {
   audio.toggle();
   labelSound();
   syncSpeakerAudio();
+  syncFightAudio();
 });
 window.addEventListener('keydown', (event) => {
   if (inventory.open) {
@@ -1405,6 +1419,7 @@ document.addEventListener('visibilitychange', () => {
     audio.updateCruiser(Infinity);
   }
   syncSpeakerAudio();
+  syncFightAudio();
 });
 function holdControl(id: string, control: HTMLButtonElement) {
   fingers.set(id, control);
