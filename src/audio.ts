@@ -1,10 +1,22 @@
-import idleUrl from '../assets/audio/scooter-idle.mp3';
-import driveUrl from '../assets/audio/scooter-drive.mp3';
 import barkUrl from '../assets/audio/dog-bark.mp3';
 import musicUrl from '../assets/audio/neighbor-music.mp3';
 
-type Layer = { source: AudioBufferSourceNode; gain: GainNode; pitch: number };
+type Engine<Source extends AudioScheduledSourceNode> = { source: Source; filter: BiquadFilterNode; output: GainNode };
 const preference = 'xmas-scooter.muted';
+
+// Harmonics measured from Kang_Alpin's CC0 "Automatic Scooter Engine".
+// One combustion waveform preserves the tone without the recording's repeating surge.
+// https://freesound.org/people/Kang_Alpin/sounds/676835/
+const scooterCosine = new Float32Array([
+  0, 0.0506, 0.0441, 0.0254, 0.0228, 0.0452, 0.0510, -0.0167, -0.0374, 0.0172, 0.0094, -0.0215, 0.0083,
+  0.0069, 0.0057, 0.0048, 0.0034, -0.0022, -0.0009, -0.0004, -0.0018, -0.0007, 0.0031, -0.0051, -0.0039,
+  0.0021, 0.0051, 0.0024, 0.0082, -0.0002, 0.0028, -0.0087, 0.0051, -0.0103, -0.0081, 0.0015, 0.0020,
+]);
+const scooterSine = new Float32Array([
+  0, 0.0355, 0.1419, 0.0051, 0.0204, 0.0764, 0.1061, 0.0149, 0.0108, 0.0146, 0.0021, -0.0036, 0.0117,
+  0.0054, 0.0059, 0.0012, -0.0085, 0.0032, -0.0001, 0.0026, 0.0062, -0.0024, 0.0001, 0.0049, 0.0071,
+  -0.0021, 0.0004, 0.0029, 0.0022, 0.0018, -0.0024, -0.0033, 0.0045, -0.0021, 0.0017, -0.0052, 0.0006,
+]);
 
 async function decode(context: AudioContext, url: string) {
   const response = await fetch(url);
@@ -12,12 +24,32 @@ async function decode(context: AudioContext, url: string) {
   return context.decodeAudioData(await response.arrayBuffer());
 }
 
+function cruiserLoop(context: AudioContext) {
+  const frequency = 20;
+  const period = Math.round(context.sampleRate / frequency);
+  const loop = context.createBuffer(1, period * 24, context.sampleRate);
+  const samples = loop.getChannelData(0);
+  for (const [phase, level] of [[0, 1], [0.417, 0.8]]) {
+    const offset = Math.round(period * phase);
+    for (let cycle = 0; cycle < 24; cycle++) {
+      const strength = level * (0.94 + 0.06 * Math.cos(2 * Math.PI * cycle / 6));
+      for (let i = 0; i < period; i++) {
+        const time = i / context.sampleRate;
+        const angle = 2 * Math.PI * time;
+        const thump = Math.exp(-100 * time) * (Math.sin(76 * angle) + 0.43 * Math.sin(124 * angle));
+        const snap = Math.exp(-270 * time) * (0.29 * Math.sin(280 * angle) + 0.18 * Math.sin(530 * angle));
+        const taper = Math.min(1, (period - i) / (period * 0.18));
+        samples[(cycle * period + offset + i) % samples.length] += strength * (thump + snap) * taper * 0.65;
+      }
+    }
+  }
+  return loop;
+}
+
 export class ScooterAudio {
   private context?: AudioContext;
-  private layers: Layer[] = [];
-  private filter?: BiquadFilterNode;
-  private output?: GainNode;
-  private loading?: Promise<void>;
+  private scooter?: Engine<OscillatorNode>;
+  private cruiser?: Engine<AudioBufferSourceNode>;
   private barkLoading?: Promise<void>;
   private barkBuffer?: AudioBuffer;
   private speakerMusic?: HTMLAudioElement;
@@ -47,10 +79,12 @@ export class ScooterAudio {
           this.barkLoading = undefined;
           console.warn('Štekanie sa nepodarilo načítať.', error);
         });
-      this.loading ??= this.load(context).catch((error: unknown) => {
-        this.loading = undefined;
-        console.warn('Zvuk motora sa nepodarilo načítať.', error);
-      });
+      if (!this.scooter) {
+        const source = context.createOscillator();
+        source.setPeriodicWave(context.createPeriodicWave(scooterCosine, scooterSine, { disableNormalization: true }));
+        source.frequency.value = this.rpm;
+        this.scooter = this.engine(context, source, 62);
+      }
     } catch {
       // Audio availability does not prevent driving.
     }
@@ -173,11 +207,11 @@ export class ScooterAudio {
     thump.stop(now + 0.24);
   }
 
-  private async load(context: AudioContext) {
-    // The clips use steady sections of Kang_Alpin's CC0 "Automatic Scooter Engine".
-    // Playback rate supplies the rise and fall, so looping cannot replay a recorded rev.
-    // https://freesound.org/people/Kang_Alpin/sounds/676835/
-    const recordings = await Promise.all([idleUrl, driveUrl].map((url) => decode(context, url)));
+  private engine<Source extends AudioScheduledSourceNode>(context: AudioContext, source: Source, lowCut: number) {
+    const highpass = context.createBiquadFilter();
+    highpass.type = 'highpass';
+    highpass.frequency.value = lowCut;
+    highpass.Q.value = 0.707;
     const filter = context.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.value = 1400;
@@ -187,24 +221,15 @@ export class ScooterAudio {
     const compressor = context.createDynamicsCompressor();
     compressor.threshold.value = -18;
     compressor.ratio.value = 2.4;
-    filter.connect(output).connect(compressor).connect(context.destination);
-    this.filter = filter;
-    this.output = output;
-    this.layers = recordings.map((buffer, i) => {
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      source.loop = true;
-      const gain = context.createGain();
-      gain.gain.value = 0;
-      source.connect(gain).connect(filter);
-      source.start(0, buffer.duration * (i * 0.23));
-      return { source, gain, pitch: [25.6, 33.3][i] };
-    });
+    source.connect(highpass).connect(filter).connect(output).connect(compressor).connect(context.destination);
+    source.start();
+    return { source, filter, output };
   }
 
   update(dt: number, driving: boolean, speed: number, throttle: boolean) {
     const context = this.context;
-    if (!context || !this.output || !this.filter) return;
+    if (!context || !this.scooter) return;
+    const { source, filter, output } = this.scooter;
     const speedFraction = Math.min(1, speed / 25);
     const overspeed = Math.max(0, speed - 25);
     const pullAway = throttle ? 11 * (1 - speedFraction) : 0;
@@ -217,20 +242,39 @@ export class ScooterAudio {
 
     const moment = context.currentTime;
     if (this.rpm !== this.lastScheduledRpm) {
-      // At cruise the pitch and crossfade finish their ramps and are held until speed changes.
-      const tone = Math.max(0, Math.min(1, (this.rpm - 29) / 22));
-      const weights = [Math.cos((tone * Math.PI) / 2), Math.sin((tone * Math.PI) / 2)];
-      this.layers.forEach(({ source, gain, pitch }, index) => {
-        source.playbackRate.setTargetAtTime(this.rpm / pitch, moment, 0.07);
-        gain.gain.setTargetAtTime(weights[index], moment, 0.11);
-      });
+      source.frequency.setTargetAtTime(this.rpm, moment, 0.07);
       this.lastScheduledRpm = this.rpm;
     }
-    this.filter.frequency.setTargetAtTime(730 + speedFraction * 890 + (throttle ? 640 : 0), moment, 0.1);
-    this.output.gain.setTargetAtTime(
+    filter.frequency.setTargetAtTime(730 + speedFraction * 890 + (throttle ? 640 : 0), moment, 0.1);
+    output.gain.setTargetAtTime(
       driving && !this.muted ? (throttle ? 0.44 + speedFraction * 0.14 : 0.25 + speedFraction * 0.11) : 0,
       moment,
       0.095,
     );
+  }
+
+  updateCruiser(distance: number, speed = 0, boost = 0) {
+    const context = this.context;
+    if (!context) return;
+    const audible = distance < 75 && !this.muted && context.state === 'running';
+    if (audible && !this.cruiser) {
+      const source = context.createBufferSource();
+      source.buffer = cruiserLoop(context);
+      source.loop = true;
+      this.cruiser = this.engine(context, source, 38);
+    }
+    if (!this.cruiser) return;
+    const { source, filter, output } = this.cruiser;
+    const now = context.currentTime;
+    if (!audible) {
+      output.gain.setTargetAtTime(0, now, 0.06);
+      return;
+    }
+    const throttle = Math.min(1, speed / 25);
+    const range = Math.max(0, distance - 1.8);
+    const attenuation = (1 - (distance / 75) ** 2) / (1 + (range / 7) ** 2);
+    source.playbackRate.setTargetAtTime(0.9 + throttle * 0.58 + boost * 0.29, now, 0.1);
+    filter.frequency.setTargetAtTime((850 + throttle * 750 + boost * 550) / (1 + range / 28), now, 0.12);
+    output.gain.setTargetAtTime(attenuation * (0.61 + throttle * 0.30 + boost * 0.20), now, 0.1);
   }
 }

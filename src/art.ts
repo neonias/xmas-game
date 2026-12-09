@@ -1,11 +1,14 @@
 import {
+  AdditiveBlending,
   BoxGeometry,
   CanvasTexture,
+  ConeGeometry,
   CylinderGeometry,
   DoubleSide,
   ExtrudeGeometry,
   Group,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   Shape,
   SphereGeometry,
@@ -13,6 +16,32 @@ import {
   TorusGeometry,
   Vector3,
 } from 'three';
+
+export function makeExhaustFlame() {
+  const group = new Group();
+  for (const [radius, length, tint, opacity] of [
+    [0.048, 0.44, 0xff4412, 0.55],
+    [0.031, 0.34, 0xff9419, 0.82],
+    [0.016, 0.19, 0xbbefff, 0.9],
+  ]) {
+    const flame = new Mesh(
+      new ConeGeometry(radius, length, 12),
+      new MeshBasicMaterial({
+        color: tint,
+        opacity,
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
+        toneMapped: false,
+      }),
+    );
+    flame.rotation.x = -Math.PI / 2;
+    flame.position.z = -length / 2;
+    group.add(flame);
+  }
+  group.visible = false;
+  return group;
+}
 
 const boxGeometry = new BoxGeometry();
 const sphereGeometry = new SphereGeometry(1, 21, 14);

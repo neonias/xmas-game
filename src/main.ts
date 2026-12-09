@@ -289,7 +289,7 @@ function visual(next: Screen, camera: Shot) {
   touchMount.hidden = street;
   keyboard.hidden = !riding;
   touch.hidden = !riding;
-  if (riding || speakerOn) audio.unlock();
+  if (riding || next === 'egg-race-intro' || speakerOn) audio.unlock();
   syncSpeakerAudio();
   if (riding) {
     if (!hasTouch) canvas.focus({ preventScroll: true });
@@ -1177,6 +1177,14 @@ function frame(now: number) {
     });
     paintBackdrop = false;
   }
+  const race = ride.race;
+  const raceIntro = screen === 'egg-race-intro' && !document.hidden;
+  if (race && !race.finished && (driving || raceIntro)) {
+    const approachSpeed = 5 * Math.sin(Math.PI * Math.min(1, raceIntroTime / 2.82));
+    audio.updateCruiser(world.cruiserDistance, raceIntro ? approachSpeed : race.speed, raceIntro ? 0 : race.boost);
+  } else {
+    audio.updateCruiser(Infinity);
+  }
   exhaustPreview?.render(dt);
   const quote =
     screen === 'cake-bite' && cakeBite && !cakeBite.homemade && cakeBite.time >= 1.13
@@ -1278,7 +1286,11 @@ window.addEventListener('blur', () => {
 document.addEventListener('visibilitychange', () => {
   clearInput();
   lastFrame = 0;
-  if (document.hidden) pause();
+  if (document.hidden) {
+    pause();
+    audio.update(0, false, ride.speed, false);
+    audio.updateCruiser(Infinity);
+  }
   syncSpeakerAudio();
 });
 function holdControl(id: string, control: HTMLButtonElement) {

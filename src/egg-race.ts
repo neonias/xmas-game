@@ -6,14 +6,40 @@ export const GRANDMOTHER_FINISH_TIME = 31;
 
 const returnTrip = legPlan['eggs-return'];
 const launchTime = 1.65;
+const nitroBursts = [[8, 10.25], [23.6, 25.8]] as const;
+const nitroGain = 0.42;
+// Account for the distance gained under nitro so the race still takes 31 seconds.
+const extraTime = nitroBursts.reduce((sum, [start, end]) => sum + (end - start) / 2, 0) * nitroGain;
+const cruiseSpeed =
+  (returnTrip.start - returnTrip.finish) / (GRANDMOTHER_FINISH_TIME - launchTime / 2 + extraTime);
 
 export class EggRace {
   elapsed = 0;
 
   get at() {
+    if (this.finished) return returnTrip.finish;
     const time = Math.min(this.elapsed, GRANDMOTHER_FINISH_TIME);
-    const distance = time < launchTime ? time ** 2 / (2 * launchTime) : time - launchTime / 2;
-    return MathUtils.lerp(returnTrip.start, returnTrip.finish, distance / (GRANDMOTHER_FINISH_TIME - launchTime / 2));
+    const movingTime = time < launchTime ? time ** 2 / (2 * launchTime) : time - launchTime / 2;
+    let nitroTime = 0;
+    for (const [start, end] of nitroBursts) {
+      const progress = MathUtils.clamp((time - start) / (end - start), 0, 1);
+      // Integral of the same sine-squared curve that controls the boost power.
+      nitroTime += (end - start) * (progress / 2 - Math.sin(Math.PI * 2 * progress) / (Math.PI * 4));
+    }
+    return returnTrip.start - cruiseSpeed * (movingTime + nitroGain * nitroTime);
+  }
+
+  get boost() {
+    for (const [start, end] of nitroBursts) {
+      if (this.elapsed > start && this.elapsed < end) {
+        return Math.sin(Math.PI * (this.elapsed - start) / (end - start)) ** 2;
+      }
+    }
+    return 0;
+  }
+
+  get speed() {
+    return this.finished ? 0 : cruiseSpeed * Math.min(1, this.elapsed / launchTime) * (1 + nitroGain * this.boost);
   }
 
   get finished() {

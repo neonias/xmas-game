@@ -1,5 +1,5 @@
 import { Group, MathUtils, Mesh, MeshStandardMaterial, TorusGeometry, Vector3 } from 'three';
-import { box, canvasMaterial, drum, grandmotherHead, grandmotherSweater, oval, rod } from './art';
+import { box, canvasMaterial, drum, grandmotherHead, grandmotherSweater, makeExhaustFlame, oval, rod } from './art';
 
 const metal = new MeshStandardMaterial({ color: 0xbec5c8, metalness: 0.72, roughness: 0.31 });
 const black = 0x23252a;
@@ -44,6 +44,7 @@ function flamePaint() {
 export class GrandmotherRacer extends Group {
   private readonly wheels: Group[] = [];
   private readonly rider = new Group();
+  private readonly flames = [makeExhaustFlame(), makeExhaustFlame()];
   readonly head = grandmotherHead(this.rider);
   private readonly laughMouth = oval(this.head, 0x532c29, 0, -0.07, 0.11, 0.033, 0.014, 0.008);
 
@@ -126,6 +127,20 @@ export class GrandmotherRacer extends Group {
     this.traverse((part) => {
       if (part instanceof Mesh) part.castShadow = true;
     });
+    for (const [index, flame] of this.flames.entries()) {
+      flame.position.set(index === 0 ? -0.242 : 0.242, 0.32, -1.06);
+      bike.add(flame);
+    }
+  }
+
+  setNitro(power: number, time: number) {
+    for (const [index, flame] of this.flames.entries()) {
+      flame.visible = power > 0.04;
+      if (!flame.visible) continue;
+      const flicker = time * 48 + index * 2;
+      const width = (1.35 + power * 1.15) * (1 + Math.sin(flicker) * 0.17);
+      flame.scale.set(width, width, (1.4 + power * 2.3) * (1 + Math.cos(flicker * 1.12) * 0.2)).multiplyScalar(2);
+    }
   }
 
   pose(distance: number, lean: number, laughTime = 0, facing?: Vector3) {

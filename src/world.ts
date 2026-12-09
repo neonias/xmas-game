@@ -6,7 +6,6 @@ import {
   BufferGeometry,
   CanvasTexture,
   Color,
-  ConeGeometry,
   DirectionalLight,
   DoubleSide,
   FogExp2,
@@ -47,6 +46,7 @@ import {
   eggMesh,
   fuelCanister,
   house,
+  makeExhaustFlame,
   neighborHouse,
   oval,
   person,
@@ -800,6 +800,7 @@ export class World {
   private readonly body = new Group();
   private readonly driver: Driver;
   private readonly grandmotherRacer = new GrandmotherRacer();
+  private readonly driverPosition = new Vector3();
   private readonly cargo = pizzaBox();
   private readonly eggs = new EggBasket();
   private readonly heldBasket = new EggBasket();
@@ -808,7 +809,7 @@ export class World {
   private readonly dropOrigin = new Vector3();
   private readonly dropDirection = new Vector3();
   private dropTime = 2;
-  private readonly exhaustFlame = new Group();
+  private readonly exhaustFlame = makeExhaustFlame();
   private readonly wrappedGift = new Group();
   private readonly ray = new Raycaster();
   private projectionShot: Shot | null = null;
@@ -926,26 +927,6 @@ export class World {
     });
     this.body.add(this.cargo, this.eggs, this.exhaustFlame);
     this.exhaustFlame.position.set(-0.155, 0.342, -1.019);
-    for (const [radius, length, tint, opacity] of [
-      [0.048, 0.44, 0xff4412, 0.55],
-      [0.031, 0.34, 0xff9419, 0.82],
-      [0.016, 0.19, 0xbbefff, 0.9],
-    ]) {
-      const flame = new Mesh(
-        new ConeGeometry(radius, length, 12),
-        new MeshBasicMaterial({
-          color: tint,
-          opacity,
-          transparent: true,
-          depthWrite: false,
-          blending: AdditiveBlending,
-          toneMapped: false,
-        }),
-      );
-      flame.rotation.x = -Math.PI / 2;
-      flame.position.z = -length / 2;
-      this.exhaustFlame.add(flame);
-    }
 
     const wrapping = 0xb43e42,
       ribbon = 0xf5c969;
@@ -1007,7 +988,11 @@ export class World {
     return actor ? actor.localToWorld(new Vector3(0, 1.79, 0)).project(this.camera) : null;
   }
 
-  private animateRacer(ride: Ride, shot: Shot, introTime: number, handoffTime: number | null) {
+  get cruiserDistance() {
+    return this.grandmotherRacer.position.distanceTo(this.driver.getWorldPosition(this.driverPosition));
+  }
+
+  private animateRacer(ride: Ride, shot: Shot, introTime: number, handoffTime: number | null, driving: boolean) {
     const racer = this.grandmotherRacer;
     const race = ride.race;
     const celebrating = shot === 'eggs-handoff' && !!race?.finished;
@@ -1015,6 +1000,7 @@ export class World {
     const grandmother = this.active.actors.getObjectByName('grandmother');
     if (grandmother) grandmother.visible = !race;
     if (!racer.visible || !race) return;
+    racer.setNitro(driving && shot === 'ride' ? race.boost : 0, this.clock);
     const route = ride.data.route;
     if (race.finished || celebrating) {
       const parked = route.coord(ride.data.finish - 1.28, -0.7, 0.036);
@@ -1156,7 +1142,7 @@ export class World {
     },
   ) {
     this.clock += Math.min(0.1, dt);
-    this.animateRacer(ride, shot, raceIntroTime, handoffTime);
+    this.animateRacer(ride, shot, raceIntroTime, handoffTime, driving);
     this.animateNeighbor(ride.data.route, dt, speakerSwitchTime, speakerOn);
     for (const [i, wave] of (this.active.neighbor?.waves ?? []).entries()) {
       wave.visible = speakerOn;
