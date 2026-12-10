@@ -782,7 +782,8 @@ function eventScenery(leg: Leg) {
   return { stage, trees, coins, holes };
 }
 
-export const EGG_HANDOFF_DURATION = 6.7;
+export const EGG_HANDOFF_GROWTH_END = 6.35;
+export const EGG_HANDOFF_DURATION = 9.1;
 export const SPEAKER_OFF_TIME = 2.16;
 export type Shot =
   | 'ride'
@@ -1103,7 +1104,7 @@ export class World {
       MathUtils.smoothstep(time, 5.15, 5.9) +
       Math.sin((time - 5.15) * 12) *
         MathUtils.smoothstep(time, 5.15, 5.35) *
-        (1 - MathUtils.smoothstep(time, 5.38, 6.35)) *
+        (1 - MathUtils.smoothstep(time, 5.38, EGG_HANDOFF_GROWTH_END)) *
         0.14;
     const pace = walking
       ? MathUtils.smoothstep(time, 0.05, 0.36) * (1 - MathUtils.smoothstep(time, 2.06, 2.45))

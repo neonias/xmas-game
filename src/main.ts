@@ -5,7 +5,7 @@ import { renderCakes, type Cake } from './cake-art';
 import { ExhaustPreview } from './exhaust-preview';
 import { readGamepad } from './gamepad';
 import { loadRecords, recordFinish, type RecordLeg } from './records';
-import { EGG_HANDOFF_DURATION, SPEAKER_OFF_TIME, World, type Shot } from './world';
+import { EGG_HANDOFF_DURATION, EGG_HANDOFF_GROWTH_END, SPEAKER_OFF_TIME, World, type Shot } from './world';
 import { EGG_RACE_INTRO } from './egg-race';
 import { FIGHT_HEALTH, MOAT_INTRO, MoatEncounter } from './moat';
 import {
@@ -122,11 +122,11 @@ const quotes: Partial<Record<Screen, Quote>> = {
   welcome: { speaker: 'home', text: 'Dala by som si pizzu!' },
   'pizza-home': { speaker: 'home', text: 'Dik. Môže byť.' },
   'eggs-pickup': { speaker: 'grandmother', text: 'Povedz Janke, že keď chce mať cici aj rici, musí jesť!' },
-  'neighbor-intro': { speaker: 'home', text: 'Dik za vajcá.' },
   gift: { speaker: 'home', text: 'Dik. No čo, chutilo, Janko?' },
 };
 const cakePraise: Quote = { speaker: 'driver', text: 'Mňam.' };
 const raceLaugh: Quote = { speaker: 'racer', text: 'Ha, ha, ha! Predbehla som ťa, Janko!' };
+const eggThanks: Quote = { speaker: 'home', text: 'Dik za vajcá. Teraz mám fakt cici aj rici.' };
 
 type Action = { label: string; handler: () => void };
 type ReplayLevel = 1 | 2 | 3;
@@ -1405,9 +1405,11 @@ function frame(now: number) {
   const quote =
     screen === 'cake-bite' && cakeBite && !cakeBite.homemade && cakeBite.time >= 1.13
       ? cakePraise
-      : screen === 'eggs-handoff' && ride.race?.finished && handoffTime >= 4.12
-        ? raceLaugh
-      : quotes[screen];
+      : screen === 'eggs-handoff' && handoffTime >= EGG_HANDOFF_GROWTH_END
+        ? eggThanks
+        : screen === 'eggs-handoff' && ride.race?.finished && handoffTime >= 4.12
+          ? raceLaugh
+          : quotes[screen];
   if (quote) {
     const point = world.quotePoint(quote.speaker);
     if (point) {

@@ -29,14 +29,14 @@ function prepareGrowth(mesh: Mesh) {
       const z = positions.getZ(i);
       if (joggers) {
         const hips = MathUtils.smoothstep(y, 0.72, 0.86) * (1 - MathUtils.smoothstep(y, 0.95, 1.035));
-        delta[i * 3] = x * hips * 0.26;
-        delta[i * 3 + 2] = -0.084 * hips * (1 - MathUtils.smoothstep(z, -0.1, 0.015));
+        delta[i * 3] = x * hips * 0.52;
+        delta[i * 3 + 2] = -0.168 * hips * (1 - MathUtils.smoothstep(z, -0.1, 0.015));
       } else {
         const chest = MathUtils.smoothstep(y, 1.06, 1.15) * (1 - MathUtils.smoothstep(y, 1.23, 1.36));
         const front =
           MathUtils.smoothstep(z, 0.015, 0.105) * (1 - MathUtils.smoothstep(Math.abs(x), 0.11, 0.195));
-        delta[i * 3] = x * chest * front * 0.22;
-        delta[i * 3 + 2] = chest * front * 0.09;
+        delta[i * 3] = x * chest * front * 0.44;
+        delta[i * 3 + 2] = chest * front * 0.18;
       }
     }
     const growth = new Float32BufferAttribute(delta, 3);
