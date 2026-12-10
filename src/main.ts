@@ -3,6 +3,7 @@ import { ScooterAudio } from './audio';
 import { CakeGame } from './cake-game';
 import { renderCakes, type Cake } from './cake-art';
 import { ExhaustPreview } from './exhaust-preview';
+import { readGamepad } from './gamepad';
 import { loadRecords, recordFinish, type RecordLeg } from './records';
 import { EGG_HANDOFF_DURATION, SPEAKER_OFF_TIME, World, type Shot } from './world';
 import { EGG_RACE_INTRO } from './egg-race';
@@ -47,6 +48,7 @@ const speed = element('speed');
 const speedValue = element('speed-value');
 const footStatus = element('foot-status');
 const keyboard = element('keyboard');
+const controllerHint = element('controller');
 const upLabel = element('up-label');
 const downLabel = element('down-label');
 const nitroKey = element('nitro-key');
@@ -58,6 +60,7 @@ const nitroCharge = element<HTMLProgressElement>('nitro-charge');
 const fuel = element('fuel');
 const fuelLevel = element<HTMLProgressElement>('fuel-level');
 const interactButton = element<HTMLButtonElement>('interact');
+const interactKey = interactButton.querySelector('kbd')!;
 const interactionLabel = element('interaction-label');
 const inventory = element<HTMLDialogElement>('inventory');
 const inventoryMessage = element('inventory-message');
@@ -73,6 +76,7 @@ const fightAnnouncement = element('fight-announcement');
 const jankoHealth = element<HTMLMeterElement>('janko-health');
 const crocodileHealth = element<HTMLMeterElement>('crocodile-health');
 const fightControls = element('fight-controls');
+const fightSwingKey = element('fight-swing').querySelector('kbd')!;
 const audio = new ScooterAudio();
 const cakes = new CakeGame();
 
@@ -152,9 +156,14 @@ let selectedTool: Tool | null = null;
 let moatEncounter: MoatEncounter | null = null;
 const keys = new Set<string>();
 const fingers = new Map<string, HTMLButtonElement>();
+type GamepadInput = ReturnType<typeof readGamepad>;
+let gamepad: GamepadInput = null;
+let gamepadInput: GamepadInput = null;
+let gamepadFocused = document.hasFocus();
 const hasTouch = navigator.maxTouchPoints > 0;
 const nativeTouch = 'TouchEvent' in window;
-const bindings: Record<string, string> = {
+type DriveAction = 'throttle' | 'brake' | 'left' | 'right' | 'camera-left' | 'camera-right' | 'nitro';
+const bindings: Partial<Record<string, DriveAction>> = {
   ArrowUp: 'throttle',
   KeyW: 'throttle',
   ArrowDown: 'brake',
@@ -171,12 +180,30 @@ function clearInput() {
   keys.clear();
   for (const control of fingers.values()) delete control.dataset.held;
   fingers.clear();
+  gamepadInput = null;
 }
-function pressed(action: string) {
+function pressed(action: DriveAction) {
   return (
     [...keys].some((key) => bindings[key] === action) ||
-    [...fingers.values()].some((control) => control.dataset.drive === action)
+    [...fingers.values()].some((control) => control.dataset.drive === action) ||
+    (!inventory.open && !!gamepadInput?.[action])
   );
+}
+
+function refreshControlHints() {
+  keyboard.hidden = screen !== 'riding' || !!gamepad;
+  controllerHint.hidden = !gamepad || (panel.hidden && cakeOverlay.hidden && screen !== 'riding' && screen !== 'moat');
+  if (controllerHint.hidden) return;
+
+  if (screen === 'moat') {
+    controllerHint.textContent = 'Xbox · Ľavá páčka / D-pad pohyb · Menu pauza';
+  } else if (screen === 'riding') {
+    controllerHint.textContent = ride.foot
+      ? 'Xbox · Ľavá páčka / D-pad pohyb · Menu pauza'
+      : 'Xbox · Ľavá páčka / D-pad: ← → smer, ↑ plyn, ↓ brzda · LT brzda · RT nitro · Pravá páčka kamera · Menu pauza';
+  } else {
+    controllerHint.textContent = 'Xbox · Ľavá páčka / D-pad výber · A potvrdiť';
+  }
 }
 
 function commit(next: Checkpoint) {
@@ -305,7 +332,7 @@ function visual(next: Screen, camera: Shot) {
   speed.hidden = !riding || !!ride.foot;
   footStatus.hidden = !riding || !ride.foot || street;
   element('camera-key').hidden = street;
-  keyboard.hidden = !riding;
+  refreshControlHints();
   touch.hidden = !riding;
   if (riding || moat || next === 'egg-race-intro' || speakerOn) audio.unlock();
   syncSpeakerAudio();
@@ -794,6 +821,12 @@ function pause() {
   );
 }
 
+function togglePause() {
+  if (screen === 'paused') rideFrom(ride.leg, false);
+  else if (screen === 'moat-paused') resumeMoat();
+  else pause();
+}
+
 function startMoat() {
   if (!ride.splashMoat) return;
   moatEncounter = new MoatEncounter(ride.splashMoat, ride.upgrade === 'sidecar');
@@ -1161,6 +1194,7 @@ function refreshHud() {
     upLabel.textContent = walking ? 'Vpred' : 'Plyn';
     downLabel.textContent = walking ? 'Vzad' : 'Brzda';
     nitroKey.hidden = touchNitro.hidden = walking;
+    refreshControlHints();
     const directions = walking
       ? { left: 'Kráčať doľava', right: 'Kráčať doprava', brake: 'Kráčať vzad', throttle: 'Kráčať vpred' }
       : { left: 'Zabočiť doľava', right: 'Zabočiť doprava', brake: 'Brzdiť', throttle: 'Pridať plyn' };
@@ -1225,9 +1259,64 @@ function refreshHud() {
   game.dataset.repair = ride.repair?.damage ?? '';
 }
 
+function updateGamepad() {
+  const previous = gamepad;
+  gamepad = readGamepad();
+  if (!!gamepad !== !!previous) {
+    game.toggleAttribute('data-gamepad', !!gamepad);
+    interactKey.textContent = fightSwingKey.textContent = gamepad ? 'A' : 'E';
+    refreshControlHints();
+  }
+
+  const focused = !document.hidden && document.hasFocus();
+  gamepadInput = focused ? gamepad : null;
+  const acceptPresses = gamepadFocused && focused;
+  gamepadFocused = focused;
+  if (!gamepad || !acceptPresses) return;
+
+  const current = gamepad;
+  const before = current.index === previous?.index ? previous : null;
+  const justPressed = (action: Exclude<keyof typeof current, 'index'>) => current[action] && !before?.[action];
+  if (!inventory.open && justPressed('menu')) {
+    togglePause();
+    return;
+  }
+  if (!inventory.open && screen === 'riding') {
+    if (justPressed('a')) interact();
+    return;
+  }
+  if (screen === 'moat') {
+    if (justPressed('up')) fightJump();
+    if (justPressed('a')) fightSwing();
+    return;
+  }
+
+  const forward = justPressed('down') || justPressed('right');
+  const back = justPressed('up') || justPressed('left');
+  const select = justPressed('a');
+  if (!forward && !back && !select) return;
+
+  const buttons = inventory.open
+    ? inventoryTools
+    : [
+        ...(!panel.hidden ? content.querySelectorAll<HTMLButtonElement>('button:enabled') : []),
+        ...(!cakeOverlay.hidden ? cakeOverlay.querySelectorAll<HTMLButtonElement>('button:enabled') : []),
+        ...(!replayNav.hidden ? replayNav.querySelectorAll<HTMLButtonElement>('button:enabled') : []),
+        ...(!soundButton.hidden && !panel.hidden ? [soundButton] : []),
+      ];
+  if (!buttons.length) return;
+  const active = buttons.findIndex((button) => button === document.activeElement);
+  const next = active < 0
+    ? (back ? buttons.length - 1 : 0)
+    : (active + Number(forward) - Number(back) + buttons.length) % buttons.length;
+  if (forward || back) buttons[next].focus();
+  else if (select) buttons[next].click();
+}
+
 function frame(now: number) {
   const dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 1 / 60;
   lastFrame = now;
+  updateGamepad();
   if (screen === 'moat' && !document.hidden) stepMoat(dt);
   if (screen === 'riding' && !document.hidden) {
     remainder += dt;
@@ -1381,11 +1470,7 @@ window.addEventListener('keydown', (event) => {
     }
     return;
   }
-  if (event.code === 'Escape') {
-    if (screen === 'paused') rideFrom(ride.leg, false);
-    else if (screen === 'moat-paused') resumeMoat();
-    else pause();
-  }
+  if (event.code === 'Escape') togglePause();
   if (screen === 'moat' && (event.code === 'ArrowUp' || event.code === 'KeyE')) {
     event.preventDefault();
     if (!event.repeat) (event.code === 'ArrowUp' ? fightJump : fightSwing)();
@@ -1407,6 +1492,7 @@ window.addEventListener('keydown', (event) => {
 });
 window.addEventListener('keyup', (event) => keys.delete(event.code));
 window.addEventListener('blur', () => {
+  gamepadFocused = false;
   clearInput();
   if (!hasTouch) pause();
 });
@@ -1414,6 +1500,7 @@ document.addEventListener('visibilitychange', () => {
   clearInput();
   lastFrame = 0;
   if (document.hidden) {
+    gamepadFocused = false;
     pause();
     audio.update(0, false, ride.speed, false);
     audio.updateCruiser(Infinity);

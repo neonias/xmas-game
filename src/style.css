@@ -37,7 +37,8 @@ button {
 button:hover {
   cursor: pointer;
 }
-button:focus-visible {
+button:focus-visible,
+#game[data-gamepad] button:focus {
   outline: 2px solid #fff3bd;
   outline-offset: 4px;
 }
@@ -869,6 +870,13 @@ kbd {
 }
 .keyboard kbd {
   padding-inline: 3px;
+}
+.controller {
+  max-width: calc(100% - 50px);
+}
+.has-level-replay .controller,
+[data-state='moat'] .controller {
+  bottom: max(83px, calc(env(safe-area-inset-bottom) + 71px));
 }
 @media (any-pointer: coarse) {
   .gauges {
