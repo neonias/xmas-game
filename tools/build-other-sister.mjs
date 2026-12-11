@@ -781,9 +781,9 @@ const photoColor = (px, py) => balanced(px, py).map((x) => x * lightGain(px, py)
 
 // Hairline height (head space) around the head; angle 0 faces forward. Long hair covers the sides.
 const hairlinePoints = [
-  [0, 0.083],
-  [0.4, 0.08],
-  [0.75, 0.066],
+  [0, 0.108],
+  [0.4, 0.096],
+  [0.75, 0.07],
   [1.0, 0.04],
   [1.2, 0.0],
   [1.45, -0.04],
@@ -1595,7 +1595,6 @@ function ridePose(phase) {
       twoBoneIK(bone(`${side}UpperLeg`), bone(`${side}LowerLeg`), bone(`${side}Foot`), RIDE.ankle(s), new Vector3(s * 0.45, 0.9, 0.7)),
     );
     setWorldQuat(bone(`${side}Foot`), eulerQ(0, s * 0.1, 0));
-    if (process.env.DEBUG_DIR && phase === 0) console.log(`  ${side} leg reach error`, rideReach);
     rideReach = Math.max(
       rideReach,
       twoBoneIK(bone(`${side}UpperArm`), bone(`${side}LowerArm`), bone(`${side}Hand`), RIDE.wrist(s), new Vector3(s * 0.7, 0.85, -0.25)),
