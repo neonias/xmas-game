@@ -173,6 +173,8 @@ const bindings: Partial<Record<string, DriveAction>> = {
   ArrowRight: 'right',
   KeyD: 'camera-right',
   Space: 'nitro',
+  ShiftLeft: 'nitro',
+  ShiftRight: 'nitro',
 };
 const fixedStep = 1 / 120;
 
@@ -258,7 +260,10 @@ function setRide(leg: Leg) {
   moatEncounter = null;
   ride = new Ride(leg, checkpoint.upgrade, checkpoint.phase === 'eggs-return' && checkpoint.race);
   setSelectedTool(null);
-  if (leg === 'neighbor' && checkpoint.phase === 'neighbor-return') ride.startStreetReturn();
+  if (leg === 'neighbor') {
+    audio.stopEngines();
+    if (checkpoint.phase === 'neighbor-return') ride.startStreetReturn();
+  }
   world.setLeg(leg, checkpoint.upgrade);
 }
 

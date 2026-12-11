@@ -2,13 +2,13 @@ import { MathUtils } from 'three';
 import { legPlan, RAMP_HEIGHT, RAMP_LENGTH } from './route';
 
 export const EGG_RACE_INTRO = 3.25;
-export const GRANDMOTHER_FINISH_TIME = 31;
+export const GRANDMOTHER_FINISH_TIME = 30;
 
 const returnTrip = legPlan['eggs-return'];
 const launchTime = 1.65;
 const nitroBursts = [[8, 10.25], [23.6, 25.8]] as const;
 const nitroGain = 0.42;
-// Account for the distance gained under nitro so the race still takes 31 seconds.
+// Account for the distance gained under nitro when setting the cruising speed.
 const extraTime = nitroBursts.reduce((sum, [start, end]) => sum + (end - start) / 2, 0) * nitroGain;
 const cruiseSpeed =
   (returnTrip.start - returnTrip.finish) / (GRANDMOTHER_FINISH_TIME - launchTime / 2 + extraTime);

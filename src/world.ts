@@ -35,12 +35,14 @@ import {
   ACESFilmicToneMapping,
 } from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import mayorUrl from '../assets/mayor.png?url';
 import scooterUrl from '../assets/yamaha-xmax.glb?url';
 import driverUrl from '../assets/driver-2.glb?url';
 import neighborUrl from '../assets/neighbor.glb?url';
 import sisterUrl from '../assets/sister.glb?url';
 import {
   box,
+  canvasMaterial,
   drum,
   EggBasket,
   eggMesh,
@@ -313,6 +315,42 @@ function orient(group: Group, route: Route, at: number, lane: number, angle = 0)
   const loc = route.coord(at, lane);
   group.position.copy(loc.position);
   group.rotation.y = loc.yaw + angle;
+}
+
+function makeMayorBillboard() {
+  const at = 81;
+  const billboard = new Group();
+  orient(billboard, eggRoute, at, -eggRoute.halfWidth(at) - 2.8, Math.PI * 0.74);
+
+  const poster = new Image();
+  const posterWidth = 654;
+  const posterHeight = 598;
+  const panelHeight = posterHeight + 150;
+  const material = canvasMaterial(posterWidth, panelHeight, (ctx) => {
+    ctx.fillStyle = '#091f32';
+    ctx.fillRect(0, 0, posterWidth, panelHeight);
+    ctx.fillStyle = '#fff8e6';
+    ctx.font = 'bold 50px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Šťastná je tá dedina,', posterWidth / 2, posterHeight + 44);
+    ctx.fillText('ktorá volí Andina!', posterWidth / 2, posterHeight + 103);
+    poster.onload = () => {
+      ctx.drawImage(poster, 0, 0, posterWidth, posterHeight);
+      material.map!.needsUpdate = true;
+    };
+  });
+  poster.src = mayorUrl;
+
+  const width = 4.5;
+  const height = (width * panelHeight) / posterWidth;
+  const bottom = 1.15;
+  for (const x of [-1.6, 1.6]) box(billboard, 0x686b63, x, 1, -0.12, 0.16, 2, 0.18);
+  box(billboard, 0x434a46, 0, bottom + height / 2, 0, width + 0.12, height + 0.12, 0.15);
+  const face = new Mesh(new PlaneGeometry(width, height), material);
+  face.position.set(0, bottom + height / 2, 0.11);
+  billboard.add(face);
+  return billboard;
 }
 
 function addFuelStation(source: Group, actors: Group, route: Route) {
@@ -830,6 +868,7 @@ export class World {
   private readonly handlebar: Object3D;
   private readonly passenger;
   private readonly moatStage;
+  private readonly mayorBillboard = makeMayorBillboard();
   private readonly realms: Record<'pizza' | 'eggs', SceneScenery>;
   private reactions = eventScenery('outbound');
   private activeLeg: Leg = 'outbound';
@@ -985,6 +1024,11 @@ export class World {
       this.reactions = eventScenery(leg);
       this.scene.add(this.reactions.stage);
       this.activeLeg = leg;
+    }
+    if (leg === 'eggs' || leg === 'eggs-return') {
+      if (this.mayorBillboard.parent !== prepared.group) prepared.group.add(this.mayorBillboard);
+    } else {
+      this.mayorBillboard.removeFromParent();
     }
     this.setUpgrade(upgrade);
     this.orbitAngle = 0;

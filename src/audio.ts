@@ -87,12 +87,6 @@ export class ScooterAudio {
           this.barkLoading = undefined;
           console.warn('Štekanie sa nepodarilo načítať.', error);
         });
-      if (!this.scooter) {
-        const source = context.createOscillator();
-        source.setPeriodicWave(context.createPeriodicWave(scooterCosine, scooterSine, { disableNormalization: true }));
-        source.frequency.value = this.rpm;
-        this.scooter = this.engine(context, source, 62);
-      }
     } catch {
       // Audio availability does not prevent driving.
     }
@@ -311,9 +305,23 @@ export class ScooterAudio {
     return { source, filter, output };
   }
 
+  stopEngines() {
+    this.scooter?.source.stop();
+    this.cruiser?.source.stop();
+    this.scooter = undefined;
+    this.cruiser = undefined;
+  }
+
   update(dt: number, driving: boolean, speed: number, throttle: boolean) {
     const context = this.context;
-    if (!context || !this.scooter) return;
+    if (!context) return;
+    if (!this.scooter) {
+      if (!driving || this.muted) return;
+      const source = context.createOscillator();
+      source.setPeriodicWave(context.createPeriodicWave(scooterCosine, scooterSine, { disableNormalization: true }));
+      source.frequency.value = this.rpm;
+      this.scooter = this.engine(context, source, 62);
+    }
     const { source, filter, output } = this.scooter;
     const speedFraction = Math.min(1, speed / 25);
     const overspeed = Math.max(0, speed - 25);
