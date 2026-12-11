@@ -127,6 +127,7 @@ export type OnFoot = {
 export class Ride {
   readonly data;
   readonly sign;
+  upgrade: Upgrade | null;
   at: number;
   lane = 0;
   speed = 0;
@@ -156,10 +157,11 @@ export class Ride {
   private splashes = 0;
   constructor(
     readonly leg: Leg,
-    readonly upgrade: Upgrade | null,
+    upgrade: Upgrade | null,
     racing = false,
   ) {
     this.data = legPlan[leg];
+    this.upgrade = upgrade;
     this.timeLimit = leg === 'outbound' || leg === 'neighbor' ? null : RIDE_LIMITS[leg];
     this.sign = direction(leg);
     this.at = this.data.start;

@@ -95,7 +95,7 @@
       <p id="notification" class="notification" role="status" hidden></p>
       <section id="moat-hud" class="moat-hud" aria-label="Stretnutie pri priekope" hidden>
         <div id="fight-health" class="fight-health" hidden>
-          <label><span>Janko</span><meter id="janko-health" max="4" value="4"></meter></label>
+          <label><span id="fighter-name">Janko</span><meter id="janko-health" max="4" value="4"></meter></label>
           <label><span>Krokodíl</span><meter id="crocodile-health" max="4" value="4"></meter></label>
         </div>
         <p id="fight-announcement" class="fight-announcement" role="status" hidden>Fight!</p>
@@ -143,6 +143,27 @@
               <span class="tool-icon tape-icon" aria-hidden="true"></span> Lepiaca páska
             </button>
           </div>
+        </div>
+      </dialog>
+      <dialog id="game-options" class="game-options" aria-labelledby="game-options-title">
+        <h2 id="game-options-title">Vodič a odmena</h2>
+        <div id="game-options-menu" class="game-option-actions">
+          <button type="button" class="action" data-options-page="drivers">Vybrať vodiča</button>
+          <button type="button" class="action" data-options-page="rewards">Zmeniť odmenu</button>
+        </div>
+        <div id="game-options-drivers" class="driver-tiles" hidden></div>
+        <div id="game-options-rewards" class="game-option-actions" hidden>
+          <button type="button" class="reward" data-change-upgrade="sidecar">
+            <strong>Sajdkára</strong><small>Psík cestuje s tebou.</small>
+          </button>
+          <button type="button" class="reward" data-change-upgrade="helmet">
+            <strong>Prilba</strong><small>Prilba na cestu.</small>
+          </button>
+        </div>
+        <p id="game-options-status" role="status" hidden></p>
+        <div class="game-options-footer">
+          <button type="button" class="action secondary" id="game-options-back" hidden>Späť</button>
+          <button type="button" class="action secondary" id="game-options-close">Pokračovať</button>
         </div>
       </dialog>
       <aside id="keyboard" class="keyboard" aria-label="Ovládanie klávesnicou" hidden>

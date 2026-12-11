@@ -7,6 +7,8 @@ export class CakeGame {
   private readonly action = document.querySelector<HTMLButtonElement>('#cake-action')!;
   private plates: HTMLButtonElement[] = [];
   private round: Round = 'preview';
+  private motions: Animation[] = [];
+  private paused = false;
   private selected: Cake | null = null;
   private onEat?: (homemade: boolean) => void;
 
@@ -56,13 +58,28 @@ export class CakeGame {
     this.action.focus({ preventScroll: true });
   }
 
+  setPaused(paused: boolean) {
+    this.paused = paused;
+    for (const motion of this.motions) {
+      if (paused) motion.pause();
+      else motion.play();
+    }
+  }
+
+  private async waitForMotions(motions: Animation[]) {
+    this.motions = motions;
+    if (this.paused) this.setPaused(true);
+    await Promise.all(motions.map(({ finished }) => finished));
+    this.motions = [];
+  }
+
   private async shuffle() {
     this.round = 'shuffling';
     this.table.dataset.covered = 'true';
     this.action.disabled = true;
     this.instruction.textContent = 'Sleduj pokrievky.';
     for (const plate of this.plates) plate.setAttribute('aria-label', 'Zakrytá bábovka');
-    await new Promise((resolve) => window.setTimeout(resolve, 290));
+    await this.waitForMotions([this.table.animate([], 290)]);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const pairs = [
       [0, 1],
@@ -85,7 +102,7 @@ export class CakeGame {
           { duration, easing: 'ease-in-out', fill: 'both' },
         );
       const motions = [move(a, dx, -29), move(b, -dx, 29)];
-      await Promise.all(motions.map(({ finished }) => finished));
+      await this.waitForMotions(motions);
       [a.dataset.slot, b.dataset.slot] = [b.dataset.slot, a.dataset.slot];
       for (const motion of motions) motion.cancel();
     }

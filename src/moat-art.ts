@@ -111,7 +111,7 @@ export class MoatStage extends Group {
   private impactTime = -2;
   private impactX = 0;
 
-  constructor(private readonly driver: Driver, private readonly rig: Group, private readonly carrier: ReturnType<typeof sidecar>) {
+  constructor(private readonly rig: Group, private readonly carrier: ReturnType<typeof sidecar>) {
     super();
     this.add(this.crocodile, this.bridge, this.spray);
     for (let i = 0; i < 21; i++) {
@@ -152,7 +152,7 @@ export class MoatStage extends Group {
     this.impactTime = -2;
   }
 
-  render(ride: Ride, encounter: MoatEncounter, dt: number, aspect: number) {
+  render(ride: Ride, encounter: MoatEncounter, dt: number, aspect: number, driver: Driver) {
     this.visible = true;
     const route = ride.data.route;
     const sidecar = encounter.dog;
@@ -173,17 +173,17 @@ export class MoatStage extends Group {
     this.rig.position.copy(this.localToWorld(new Vector3(scooterX, ground(scooterX) + 0.036, sidecar ? -0.29 : -1.03)));
     this.rig.rotation.set(0, this.rotation.y + (sidecar ? Math.PI * 0.39 : Math.PI * 0.42), 0);
     if (sidecar) {
-      this.driver.position.set(0, 0, 0);
-      this.driver.rotation.set(0, 0, 0);
-      this.driver.pose(dt, null, null, false);
+      driver.position.set(0, 0, 0);
+      driver.rotation.set(0, 0, 0);
+      driver.pose(dt, null, null, false);
       this.animateDog(time, encounter.crocodileX);
     } else {
-      if (this.driver.parent !== this) this.add(this.driver);
+      if (driver.parent !== this) this.add(driver);
       const swingReach = 0.36 * (1 - Math.abs(encounter.swing * 2 - 1));
-      this.driver.position.set(encounter.playerX + swingReach - hit * 0.29,
+      driver.position.set(encounter.playerX + swingReach - hit * 0.29,
         ground(encounter.playerX) + Math.max(0.045, encounter.jumpHeight - fall), 0.06);
-      this.driver.rotation.set(0, Math.PI * 0.46, hit * 0.18 + fall * Math.PI * 0.47);
-      this.driver.fightPose(dt, MathUtils.smoothstep(time, 1.05, MOAT_INTRO), encounter.swing,
+      driver.rotation.set(0, Math.PI * 0.46, hit * 0.18 + fall * Math.PI * 0.47);
+      driver.fightPose(dt, MathUtils.smoothstep(time, 1.05, MOAT_INTRO), encounter.swing,
         encounter.jumpHeight, hit, !!fall, encounter.playerPace, encounter.playerStride);
     }
     this.bridge.position.set(bank.x + encounter.moat.gap / 2, bank.y, bank.z - 1.32);

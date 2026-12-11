@@ -1,19 +1,28 @@
 import {
+  AmbientLight,
   AnimationClip,
   AnimationMixer,
   Bone,
   BoxGeometry,
+  Color,
+  DirectionalLight,
   ExtrudeGeometry,
   Group,
   MathUtils,
   Mesh,
   MeshStandardMaterial,
   Object3D,
+  OrthographicCamera,
   Quaternion,
+  Scene,
   Shape,
+  SRGBColorSpace,
   Vector3,
+  type WebGLRenderer,
+  WebGLRenderTarget,
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { box, fuelCanister, helmet } from './art';
 import { aimArm, type ArmBones } from './arm-pose';
 import { rucksack, tapeRoll, wrench } from './repair-art';
@@ -59,6 +68,8 @@ export class Driver extends Group {
   private readonly arms;
   private readonly legs;
   private readonly animationPose;
+  private readonly portraitModel;
+  private portraitUrl?: string;
   private readonly face: Mesh[] = [];
   private readonly headgear = helmet();
   private readonly canister = fuelCanister();
@@ -74,6 +85,7 @@ export class Driver extends Group {
   constructor({ scene, animations }: GLTF) {
     super();
     this.name = 'Driver';
+    this.portraitModel = clone(scene);
     this.add(scene, this.canister, this.wrench, this.tape, this.cake, this.machete);
     const bone = (name: string) => {
       const part = scene.getObjectByName(name);
@@ -134,6 +146,50 @@ export class Driver extends Group {
   setHelmet(wearingHelmet: boolean) {
     this.headgear.visible = wearingHelmet;
     for (const mesh of this.face) mesh.visible = !wearingHelmet;
+  }
+
+  portrait(renderer: WebGLRenderer) {
+    if (this.portraitUrl) return this.portraitUrl;
+    const size = 200;
+    const stage = new Scene();
+    const camera = new OrthographicCamera(-0.33, 0.33, 0.33, -0.33, 0.05, 6);
+    stage.add(this.portraitModel);
+    const head = this.portraitModel.getObjectByName('Head')!.getWorldPosition(new Vector3());
+    const focus = head.add(new Vector3(0, -0.095, 0));
+    camera.position.copy(focus).add(new Vector3(0.6, 0.15, 2.5));
+    camera.lookAt(focus);
+    const key = new DirectionalLight(0xffedcd, 2.5);
+    key.position.set(-2, 4, 4);
+    stage.add(key, new AmbientLight(0xf6f5eb, 1.65));
+
+    const target = new WebGLRenderTarget(size, size);
+    target.texture.colorSpace = SRGBColorSpace;
+    const previous = renderer.getRenderTarget();
+    const clearColor = renderer.getClearColor(new Color());
+    const clearAlpha = renderer.getClearAlpha();
+    try {
+      renderer.setRenderTarget(target);
+      renderer.setClearColor(0, 0);
+      renderer.render(stage, camera);
+      const pixels = new Uint8Array(size * size * 4);
+      renderer.readRenderTargetPixels(target, 0, 0, size, size, pixels);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext('2d')!;
+      const image = ctx.createImageData(size, size);
+      for (let y = 0; y < size; y++) {
+        const row = (size - y - 1) * size * 4;
+        image.data.set(pixels.subarray(row, row + size * 4), y * size * 4);
+      }
+      ctx.putImageData(image, 0, 0);
+      this.portraitUrl = canvas.toDataURL();
+      return this.portraitUrl;
+    } finally {
+      renderer.setRenderTarget(previous);
+      renderer.setClearColor(clearColor, clearAlpha);
+      this.portraitModel.removeFromParent();
+      target.dispose();
+    }
   }
 
   private grip(arm: Arm, center: Vector3, fingers = down) {

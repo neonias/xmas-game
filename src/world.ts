@@ -37,7 +37,6 @@ import {
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import mayorUrl from '../assets/mayor.png?url';
 import scooterUrl from '../assets/yamaha-xmax.glb?url';
-import driverUrl from '../assets/driver-2.glb?url';
 import neighborUrl from '../assets/neighbor.glb?url';
 import sisterUrl from '../assets/sister.glb?url';
 import {
@@ -60,6 +59,7 @@ import {
 } from './art';
 import { Neighbor } from './neighbor';
 import { Driver } from './driver';
+import { drivers, type DriverId } from './driver-options';
 import { Sister } from './sister';
 import { GrandmotherRacer } from './grandmother-racer';
 import { MoatStage } from './moat-art';
@@ -845,7 +845,9 @@ export class World {
   private readonly ambient = new HemisphereLight(0xc0d9e8, 0xa19976, 2.05);
   private readonly rig = new Group();
   private readonly body = new Group();
-  private readonly driver: Driver;
+  private driver: Driver;
+  private currentDriver: DriverId;
+  private readonly driverModels = new Map<DriverId, Promise<Driver>>();
   private readonly grandmotherRacer = new GrandmotherRacer();
   private readonly driverPosition = new Vector3();
   private readonly cargo = pizzaBox();
@@ -880,28 +882,37 @@ export class World {
   private lastShot: Shot | null = null;
   private orbitAngle = 0;
 
-  static async create(canvas: HTMLCanvasElement) {
+  static async create(canvas: HTMLCanvasElement, preferredDriver: DriverId) {
     const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     const loader = new GLTFLoader();
+    const load = async (id: DriverId) => ({
+      id, model: new Driver(await loader.loadAsync(drivers[id].url)),
+    });
     const [scooter, driver, neighbor, sister] = await Promise.all([
       loader.loadAsync(scooterUrl),
-      loader.loadAsync(driverUrl),
+      load(preferredDriver).catch((error: unknown) => {
+        if (preferredDriver === 'janko') throw error;
+        console.warn('Vybraného vodiča sa nepodarilo načítať.', error);
+        return load('janko');
+      }),
       loader.loadAsync(neighborUrl),
       loader.loadAsync(sisterUrl),
     ]);
-    return new World(renderer, scooter.scene, new Driver(driver), new Neighbor(neighbor), sister);
+    return new World(renderer, scooter.scene, driver, new Neighbor(neighbor), sister);
   }
 
   private constructor(
     renderer: WebGLRenderer,
     scooter: Object3D,
-    driver: Driver,
+    driver: { id: DriverId; model: Driver },
     neighbor: Neighbor,
     sister: GLTF,
   ) {
     this.renderer = renderer;
     this.scooter = scooter;
-    this.driver = driver;
+    this.driver = driver.model;
+    this.currentDriver = driver.id;
+    this.driverModels.set(driver.id, Promise.resolve(driver.model));
     const nodes = new Map<string, Object3D>();
     scooter.traverse((node) => nodes.set(node.userData.name ?? node.name, node));
     const named = (name: string) => {
@@ -914,7 +925,7 @@ export class World {
     this.frontWheel = named('Front wheel');
     this.rearWheel = named('Rear wheel');
     this.passenger = sidecar(named('Sidecar front mount').position, named('Sidecar rear mount').position);
-    this.moatStage = new MoatStage(this.driver, this.rig, this.passenger);
+    this.moatStage = new MoatStage(this.rig, this.passenger);
     this.scene.add(this.moatStage);
     this.realmSetup();
     this.realms = {
@@ -1038,6 +1049,39 @@ export class World {
   setUpgrade(upgrade: Upgrade | null) {
     this.driver.setHelmet(upgrade === 'helmet' && this.activeLeg !== 'neighbor');
     this.passenger.group.visible = upgrade === 'sidecar';
+  }
+
+  get driverId() {
+    return this.currentDriver;
+  }
+
+  private loadDriver(id: DriverId) {
+    const cached = this.driverModels.get(id);
+    if (cached) return cached;
+    const model = new GLTFLoader().loadAsync(drivers[id].url)
+      .then((asset) => new Driver(asset))
+      .catch((error: unknown) => {
+        this.driverModels.delete(id);
+        throw error;
+      });
+    this.driverModels.set(id, model);
+    return model;
+  }
+
+  async driverPortrait(id: DriverId) {
+    return (await this.loadDriver(id)).portrait(this.renderer);
+  }
+
+  async selectDriver(id: DriverId, upgrade: Upgrade | null) {
+    if (id === this.currentDriver) return;
+    const next = await this.loadDriver(id);
+    next.position.copy(this.driver.position);
+    next.quaternion.copy(this.driver.quaternion);
+    this.driver.parent?.add(next);
+    this.driver.removeFromParent();
+    this.driver = next;
+    this.currentDriver = id;
+    this.setUpgrade(upgrade);
   }
 
   quotePoint(speaker: 'home' | 'grandmother' | 'driver' | 'racer') {
@@ -1184,7 +1228,8 @@ export class World {
     this.exhaustFlame.visible = this.fallenEgg.visible = false;
     this.body.rotation.set(0, 0, 0);
     this.body.position.y = 0;
-    this.moatStage.render(ride, encounter, dt, this.camera.aspect);
+    this.setUpgrade(encounter.dog ? 'sidecar' : ride.upgrade && 'helmet');
+    this.moatStage.render(ride, encounter, dt, this.camera.aspect, this.driver);
     this.sky.position.copy(this.moatStage.camera.position);
     this.sunlight.target.position.copy(this.rig.position);
     this.sunlight.position.copy(this.rig.position).add(new Vector3(-15, 23, 11));
@@ -1219,6 +1264,7 @@ export class World {
   ) {
     if (this.moatStage.visible) {
       this.moatStage.finish();
+      this.setUpgrade(ride.upgrade);
       this.active.moatForeground.visible = this.reactions.stage.visible = true;
       this.ready = false;
     }

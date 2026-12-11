@@ -4,6 +4,8 @@ import { CakeGame } from './cake-game';
 import { renderCakes, type Cake } from './cake-art';
 import { ExhaustPreview } from './exhaust-preview';
 import { readGamepad } from './gamepad';
+import { drivers, loadDriverPreference, saveDriverPreference, type DriverId } from './driver-options';
+import { GameOptions } from './game-options';
 import { loadRecords, recordFinish, type RecordLeg } from './records';
 import { EGG_HANDOFF_DURATION, EGG_HANDOFF_GROWTH_END, SPEAKER_OFF_TIME, World, type Shot } from './world';
 import { EGG_RACE_INTRO } from './egg-race';
@@ -74,6 +76,7 @@ const moatCue = element('moat-cue');
 const fightHealth = element('fight-health');
 const fightAnnouncement = element('fight-announcement');
 const jankoHealth = element<HTMLMeterElement>('janko-health');
+const fighterName = element('fighter-name');
 const crocodileHealth = element<HTMLMeterElement>('crocodile-health');
 const fightControls = element('fight-controls');
 const fightSwingKey = element('fight-swing').querySelector('kbd')!;
@@ -140,6 +143,7 @@ let ride = new Ride('outbound', null);
 let screen: Screen = 'welcome';
 let shot: Shot = 'home';
 let world: World;
+const gameOptions = new GameOptions(() => world, changeDriver, changeReward);
 let exhaustPreview: ExhaustPreview | undefined;
 let paintBackdrop = true;
 let lastFrame = 0;
@@ -274,7 +278,7 @@ function speakerPowered() {
 }
 
 function syncSpeakerAudio() {
-  audio.setSpeaker(speakerPowered(), screen === 'paused' || document.hidden);
+  audio.setSpeaker(speakerPowered(), screen === 'paused' || gameOptions.dialog.open || document.hidden);
 }
 
 function syncFightAudio() {
@@ -282,8 +286,36 @@ function syncFightAudio() {
   if (!encounter || encounter.dog || encounter.outcome) {
     audio.setFightMusic('idle');
   } else {
-    audio.setFightMusic(screen === 'moat' && !document.hidden && encounter.active ? 'playing' : 'paused');
+    audio.setFightMusic(
+      screen === 'moat' && !gameOptions.dialog.open && !document.hidden && encounter.active ? 'playing' : 'paused',
+    );
   }
+}
+
+async function changeDriver(id: DriverId) {
+  await world.selectDriver(id, ride.upgrade);
+  fighterName.textContent = drivers[id].name;
+  saveDriverPreference(id);
+  paintBackdrop = true;
+}
+
+function changeReward(upgrade: Upgrade) {
+  if (!checkpoint.upgrade || checkpoint.upgrade === upgrade) return;
+  commit({ ...checkpoint, upgrade });
+  ride.upgrade = upgrade;
+  world.setUpgrade(upgrade);
+  paintBackdrop = true;
+  if (screen === 'equipped') showEquipped(upgrade);
+}
+
+function openGameOptions() {
+  if (!world) return;
+  clearInput();
+  gameOptions.show(checkpoint.upgrade);
+  cakes.setPaused(true);
+  audio.stopEngines();
+  syncSpeakerAudio();
+  syncFightAudio();
 }
 
 function visual(next: Screen, camera: Shot) {
@@ -587,7 +619,12 @@ function options() {
 function equip(upgrade: Upgrade) {
   audio.reward();
   commit({ phase: 'eggs', upgrade });
+  ride.upgrade = upgrade;
   world.setUpgrade(upgrade);
+  showEquipped(upgrade);
+}
+
+function showEquipped(upgrade: Upgrade) {
   overlay(
     'equipped',
     'upgrade',
@@ -802,6 +839,7 @@ function restore() {
   }
 }
 function pause() {
+  if (gameOptions.dialog.open) return;
   if (screen === 'moat') {
     overlay('moat-paused', 'ride', 'Priekopa', 'Hra pozastavená', '', [
       { label: 'Pokračovať', handler: resumeMoat },
@@ -1282,15 +1320,17 @@ function updateGamepad() {
   const current = gamepad;
   const before = current.index === previous?.index ? previous : null;
   const justPressed = (action: Exclude<keyof typeof current, 'index'>) => current[action] && !before?.[action];
-  if (!inventory.open && justPressed('menu')) {
-    togglePause();
+  const optionsOpen = gameOptions.dialog.open;
+  if ((optionsOpen || !inventory.open) && justPressed('menu')) {
+    if (optionsOpen) gameOptions.dialog.close();
+    else togglePause();
     return;
   }
-  if (!inventory.open && screen === 'riding') {
+  if (!optionsOpen && !inventory.open && screen === 'riding') {
     if (justPressed('a')) interact();
     return;
   }
-  if (screen === 'moat') {
+  if (!optionsOpen && screen === 'moat') {
     if (justPressed('up')) fightJump();
     if (justPressed('a')) fightSwing();
     return;
@@ -1301,7 +1341,10 @@ function updateGamepad() {
   const select = justPressed('a');
   if (!forward && !back && !select) return;
 
-  const buttons = inventory.open
+  const buttons = optionsOpen
+    ? [...gameOptions.dialog.querySelectorAll<HTMLButtonElement>('button:enabled')]
+        .filter((button) => !button.closest('[hidden]'))
+    : inventory.open
     ? inventoryTools
     : [
         ...(!panel.hidden ? content.querySelectorAll<HTMLButtonElement>('button:enabled') : []),
@@ -1322,6 +1365,10 @@ function frame(now: number) {
   const dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 1 / 60;
   lastFrame = now;
   updateGamepad();
+  if (gameOptions.dialog.open) {
+    requestAnimationFrame(frame);
+    return;
+  }
   if (screen === 'moat' && !document.hidden) stepMoat(dt);
   if (screen === 'riding' && !document.hidden) {
     remainder += dt;
@@ -1463,6 +1510,13 @@ function labelSound() {
   soundButton.setAttribute('aria-pressed', String(audio.muted));
 }
 labelSound();
+gameOptions.dialog.addEventListener('close', () => {
+  clearInput();
+  lastFrame = 0;
+  cakes.setPaused(false);
+  syncSpeakerAudio();
+  syncFightAudio();
+});
 soundButton.addEventListener('click', () => {
   audio.toggle();
   labelSound();
@@ -1470,6 +1524,21 @@ soundButton.addEventListener('click', () => {
   syncFightAudio();
 });
 window.addEventListener('keydown', (event) => {
+  if (event.code === 'Backquote' || event.key === '`') {
+    event.preventDefault();
+    if (!event.repeat) {
+      if (gameOptions.dialog.open) gameOptions.dialog.close();
+      else openGameOptions();
+    }
+    return;
+  }
+  if (gameOptions.dialog.open) {
+    if (event.code === 'Escape') {
+      event.preventDefault();
+      if (!event.repeat) gameOptions.dialog.close();
+    }
+    return;
+  }
   if (inventory.open) {
     if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
       event.preventDefault();
@@ -1477,7 +1546,7 @@ window.addEventListener('keydown', (event) => {
     }
     return;
   }
-  if (event.code === 'Escape') togglePause();
+  if (event.code === 'Escape' && !event.repeat) togglePause();
   if (screen === 'moat' && (event.code === 'ArrowUp' || event.code === 'KeyE')) {
     event.preventDefault();
     if (!event.repeat) (event.code === 'ArrowUp' ? fightJump : fightSwing)();
@@ -1560,9 +1629,10 @@ for (const name of ['pointerup', 'pointercancel'] as const) {
 }
 
 game.dataset.screen = 'panel';
-World.create(canvas)
+World.create(canvas, loadDriverPreference())
   .then((created) => {
     world = created;
+    fighterName.textContent = drivers[world.driverId].name;
     welcome();
     requestAnimationFrame(frame);
   })
