@@ -23,8 +23,9 @@ import {
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { box, fuelCanister, helmet } from './art';
+import { box, fuelCanister, helmet, oval } from './art';
 import { aimArm, type ArmBones } from './arm-pose';
+import { cakeMaggot } from './cake-art';
 import type { DriverId } from './driver-options';
 import { pikachuCap } from './pikachu-cap';
 import { rucksack, tapeRoll, wrench } from './repair-art';
@@ -83,6 +84,7 @@ export class Driver extends Group {
     new BoxGeometry(0.11, 0.063, 0.08),
     new MeshStandardMaterial({ color: 0xbf7c3b }),
   );
+  private readonly spoiledCrumbs = new Group();
 
   constructor(asset: GLTF, id: DriverId) {
     super();
@@ -91,6 +93,14 @@ export class Driver extends Group {
     const scene = clone(asset.scene);
     this.portraitModel = clone(asset.scene);
     this.add(scene, this.canister, this.wrench, this.tape, this.cake, this.machete);
+    this.cake.add(this.spoiledCrumbs);
+    oval(this.spoiledCrumbs, 0x668271, -0.024, 0.031, 0.013, 0.025, 0.004, 0.021);
+    oval(this.spoiledCrumbs, 0x304335, 0.023, 0.031, -0.012, 0.02, 0.004, 0.018);
+    const maggot = cakeMaggot();
+    maggot.scale.setScalar(0.33);
+    maggot.position.set(-0.002, 0.035, 0.006);
+    maggot.rotation.y = -0.5;
+    this.spoiledCrumbs.add(maggot);
     const bone = (name: string) => {
       const part = scene.getObjectByName(name);
       if (!(part instanceof Bone)) throw new Error(`The driver model is missing the "${name}" bone.`);
@@ -347,6 +357,7 @@ export class Driver extends Group {
     );
     this.cake.visible = time < 0.91;
     this.cake.position.copy(grip).add(new Vector3(-0.014, 0.04, 0.023));
-    this.cake.material.color.setHex(homemade ? 0x86a24d : 0xbf7c3b);
+    this.cake.material.color.setHex(homemade ? 0x6c6541 : 0xbf7c3b);
+    this.spoiledCrumbs.visible = homemade;
   }
 }

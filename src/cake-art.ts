@@ -4,6 +4,8 @@ import {
   Color,
   DirectionalLight,
   Float32BufferAttribute,
+  Group,
+  MathUtils,
   Mesh,
   MeshStandardMaterial,
   OrthographicCamera,
@@ -13,13 +15,14 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
+import { oval } from './art';
 
 export type Cake = 'vanilla' | 'cocoa' | 'homemade';
 
 const crusts = {
   vanilla: [0x9d4b1d, 0xd89043, 0xffe6bc],
   cocoa: [0x532c20, 0xa2623b, 0xe9bc89],
-  homemade: [0x4b5025, 0x929858, 0xb8a979],
+  homemade: [0x4f3423, 0x85804a, 0xb8bca3],
 } satisfies Record<Cake, number[]>;
 
 // The profile crosses the bottom, rises over the flutes and folds into the center chimney.
@@ -43,12 +46,36 @@ const profile = [
   [0.25, 0.08, 0],
 ];
 
+const moldPatches = [
+  [0.25, 8, 0.42, 4.1],
+  [1.32, 10, 0.56, 4.2],
+  [2.28, 7, 0.39, 3.8],
+  [3.05, 11, 0.48, 3.3],
+  [4.23, 8, 0.58, 4.6],
+  [5.51, 10, 0.47, 3.4],
+];
+
+export function cakeMaggot() {
+  const maggot = new Group();
+  for (let segment = 0; segment < 9; segment++) {
+    const along = segment / 8;
+    const thickness = 0.012 + Math.sin(along * Math.PI) * 0.015;
+    const color = segment === 0 ? 0x9c7450 : segment % 2 ? 0xefe3b5 : 0xe6d6a5;
+    const body = oval(maggot, color, (along - 0.5) * 0.2, 0.014, Math.sin(along * Math.PI) * 0.044,
+      0.021, thickness, thickness);
+    body.rotation.y = Math.atan(-0.69 * Math.cos(along * Math.PI));
+  }
+  return maggot;
+}
+
 function babovka(cake: Cake) {
   const segments = 192;
   const vertices: number[] = [];
   const colors: number[] = [];
   const indices: number[] = [];
   const [base, gold, dust] = crusts[cake].map((hex) => new Color(hex));
+  const rot = new Color(0x263e2b);
+  const mildew = new Color(0x648671);
   const color = new Color();
   for (const [ring, [radius, height, depth]] of profile.entries()) {
     for (let i = 0; i < segments; i++) {
@@ -60,11 +87,22 @@ function babovka(cake: Cake) {
       vertices.push(Math.cos(t) * r, height + raised * depth * 0.15, Math.sin(t) * r);
       const grain = 0.5 + 0.5 * Math.sin(i * 42.741 + ring * 71.19);
       color.copy(base).lerp(gold, Math.min(1, 0.16 + height * 0.77 + raised * 0.16 + grain * 0.26));
-      const bloom =
-        cake === 'homemade'
-          ? Math.max(0, Math.sin(t * 7 + ring * 0.84) * Math.cos(t * 3.2 - ring * 0.43))
-          : Math.max(0, (raised * 0.3 + grain * 0.44) * (1 - Math.abs(ring - 9) / 5));
-      color.lerp(dust, bloom * (cake === 'homemade' ? 0.32 : cake === 'vanilla' ? 0.85 : 0.36));
+      if (cake === 'homemade') {
+        let distance = 2;
+        for (const [angle, center, width, spread] of moldPatches) {
+          const arc = Math.atan2(Math.sin(t - angle), Math.cos(t - angle));
+          distance = Math.min(distance, Math.hypot(arc / width, (ring - center) / spread));
+        }
+        distance += (grain - 0.5) * 0.36 + Math.sin(t * 41 - ring) * 0.09;
+        const patch = 1 - MathUtils.smoothstep(distance, 0.53, 1.12);
+        const core = 1 - MathUtils.smoothstep(distance, 0.22, 0.68);
+        color.lerp(mildew, patch * 0.9).lerp(rot, core * 0.93);
+        const fringe = patch * (1 - core) * grain * grain;
+        color.lerp(dust, fringe * 0.86);
+      } else {
+        const bloom = Math.max(0, (raised * 0.3 + grain * 0.44) * (1 - Math.abs(ring - 9) / 5));
+        color.lerp(dust, bloom * (cake === 'vanilla' ? 0.85 : 0.36));
+      }
       colors.push(color.r, color.g, color.b);
       const a = ring * segments + i;
       const b = ring * segments + ((i + 1) % segments);
@@ -78,7 +116,23 @@ function babovka(cake: Cake) {
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  return new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: 0.93 }));
+  const mesh = new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: 0.93 }));
+  if (cake === 'homemade') {
+    for (const [angle, radius, size, turn] of [
+      [0.18, 0.46, 0.86, 0.4],
+      [1.05, 0.51, 1.08, 0.1],
+      [1.98, 0.49, 0.89, -0.3],
+      [3.02, 0.48, 1.04, 0.35],
+      [4.16, 0.52, 0.88, -0.14],
+    ]) {
+      const maggot = cakeMaggot();
+      maggot.position.set(radius * Math.cos(angle), 0.592, radius * Math.sin(angle));
+      maggot.rotation.y = -angle - Math.PI / 2 + turn;
+      maggot.scale.setScalar(size);
+      mesh.add(maggot);
+    }
+  }
+  return mesh;
 }
 
 export function renderCakes(renderer: WebGLRenderer): Record<Cake, string> {

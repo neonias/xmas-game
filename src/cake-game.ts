@@ -45,14 +45,14 @@ export class CakeGame {
       plate.append(pastry, cover);
       plate.setAttribute(
         'aria-label',
-        cake === 'homemade' ? 'Podozrivá zelená bábovka' : 'Bábovka z obchodu',
+        cake === 'homemade' ? 'Pokazená bábovka s larvami' : 'Bábovka z obchodu',
       );
       plate.addEventListener('click', () => this.choose(plate, cake));
       return plate;
     });
     this.table.dataset.covered = 'false';
     this.table.replaceChildren(...this.plates);
-    this.instruction.textContent = 'Dve bábovky sú z obchodu. Zapamätaj si, kde je tá zelená.';
+    this.instruction.textContent = 'Dve bábovky sú z obchodu. Zapamätaj si, kde je tá pokazená.';
     this.action.textContent = 'Zamiešať';
     this.action.disabled = false;
     this.action.focus({ preventScroll: true });
@@ -125,7 +125,7 @@ export class CakeGame {
     for (const item of this.plates) item.disabled = true;
     this.instruction.textContent =
       cake === 'homemade'
-        ? 'Vybral si susedovu zelenú bábovku. Tak dobrú chuť!'
+        ? 'Vybral si susedovu pokazenú bábovku. Tak dobrú chuť!'
         : 'Vybral si bábovku z obchodu.';
     this.action.disabled = false;
     this.action.textContent = 'Zjesť bábovku';
