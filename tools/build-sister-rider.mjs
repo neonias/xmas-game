@@ -854,34 +854,42 @@ function scalpHair(angle, y) {
   const t = 0.12 + 0.25 * smoothstep(-y, -0.05, 0.06) + 0.15 * streak;
   return hairSrgb(t, 0.9 + 0.2 * streak);
 }
+/** Skin and photo colour of the head surface at (angle, y), before the scalp hair is painted on. */
+function facePaint(angle, y, base, mottling) {
+  const local = headLocal(angle, y);
+  const normal = headNormal(angle, y);
+  const facing = normal.dot(photoView);
+  const downward = smoothstep(-normal.y, 0.3, 0.65);
+  let color = base;
+  const [px, py] = toPhoto(local);
+  const around = facing > 0.05 ? blurredSkin(px, py) : null;
+  if (around) {
+    const k = around.coverage * smoothstep(facing, 0.05, 0.35);
+    const tone = around.color.map((c, i) => lerp(c, skinSrgb[i] * 0.97, downward));
+    color = color.map((c, i) => lerp(c, tone[i] + mottling * 0.5, k));
+  }
+  const inside = polygonDistance(faceOutline, px, py);
+  const photoWeight = smoothstep(facing, 0.3, 0.6) * smoothstep(inside, 0, 5) * (1 - 0.85 * downward);
+  if (photoWeight > 0) {
+    const sample = photoColor(px, py);
+    color = color.map((c, i) => lerp(c, sample[i], photoWeight));
+  }
+  return color;
+}
 for (let row = 0; row < HEAD_ROWS; row++) {
   const v = (row + 0.5) / HEAD_ROWS;
   const y = lerp(HEAD_TOP, HEAD_BOTTOM, v);
   for (let col = 0; col < ATLAS_W; col++) {
     const u = (col + 0.5) / ATLAS_W;
     const angle = (u - 0.5) * TAU;
-    const local = headLocal(angle, y);
-    const normal = headNormal(angle, y);
-    const facing = normal.dot(photoView);
-    const downward = smoothstep(-normal.y, 0.3, 0.65);
     const mottling = (valueNoise(u * 180, v * 90) - 0.5) * 6;
-    let color = [skinSrgb[0] + mottling, skinSrgb[1] + mottling * 0.8, skinSrgb[2] + mottling * 0.8];
-    const [px, py] = toPhoto(local);
-    const around = facing > 0.05 ? blurredSkin(px, py) : null;
-    if (around) {
-      const k = around.coverage * smoothstep(facing, 0.05, 0.35);
-      const tone = around.color.map((c, i) => lerp(c, skinSrgb[i] * 0.97, downward));
-      color = color.map((c, i) => lerp(c, tone[i] + mottling * 0.5, k));
-    }
+    const base = [skinSrgb[0] + mottling, skinSrgb[1] + mottling * 0.8, skinSrgb[2] + mottling * 0.8];
+    // One cheek of the photo carries a dark mark, so the whole face takes the photo from her clean right
+    // side (-X); the head shape is symmetric, so mirroring the angle mirrors the point.
+    let color = facePaint(-Math.abs(angle), y, base, mottling);
     const line = hairline(angle) + (valueNoise(angle * 40, 3) - 0.5) * 0.006 + (valueNoise(angle * 260, y * 90) - 0.5) * 0.008;
     const coverage = smoothstep(y - line, -0.004, 0.01);
     if (coverage > 0) color = color.map((c, i) => lerp(c, scalpHair(angle, y)[i], coverage));
-    const inside = polygonDistance(faceOutline, px, py);
-    const photoWeight = smoothstep(facing, 0.3, 0.6) * smoothstep(inside, 0, 5) * (1 - 0.85 * downward);
-    if (photoWeight > 0) {
-      const sample = photoColor(px, py);
-      color = color.map((c, i) => lerp(c, sample[i], photoWeight));
-    }
     atlas.set([...color.map((c) => clamp(Math.round(c), 0, 255)), 255], (row * ATLAS_W + col) * 4);
   }
 }
