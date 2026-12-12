@@ -124,11 +124,20 @@ type Quote = { speaker: 'home' | 'grandmother' | 'driver' | 'racer'; text: strin
 const quotes: Partial<Record<Screen, Quote>> = {
   welcome: { speaker: 'home', text: 'Dala by som si pizzu!' },
   'pizza-home': { speaker: 'home', text: 'Dik. Môže byť.' },
-  'eggs-pickup': { speaker: 'grandmother', text: 'Povedz Janke, že keď chce mať cici aj rici, musí jesť!' },
-  gift: { speaker: 'home', text: 'Dik. No čo, chutilo, Janko?' },
 };
+
+function screenQuote(screen: Screen, driver: DriverId): Quote | undefined {
+  if (screen === 'gift') {
+    return { speaker: 'home', text: `Dik. No čo, chutilo, ${drivers[driver].name}?` };
+  }
+  if (screen === 'eggs-pickup') {
+    const recipient = driver === 'janka' ? 'Mirke' : 'Janke';
+    return { speaker: 'grandmother', text: `Povedz ${recipient}, že keď chce mať cici aj rici, musí jesť!` };
+  }
+  return quotes[screen];
+}
+
 const cakePraise: Quote = { speaker: 'driver', text: 'Mňam.' };
-const raceLaugh: Quote = { speaker: 'racer', text: 'Ha, ha, ha! Predbehla som ťa, Janko!' };
 const eggThanks: Quote = { speaker: 'home', text: 'Dik za vajcá. Teraz mám fakt cici aj rici.' };
 
 type Action = { label: string; handler: () => void };
@@ -297,6 +306,7 @@ async function changeDriver(id: DriverId) {
   fighterName.textContent = drivers[id].name;
   saveDriverPreference(id);
   paintBackdrop = true;
+  if (screen === 'equipped' && checkpoint.upgrade === 'helmet') showEquipped('helmet');
 }
 
 function changeReward(upgrade: Upgrade) {
@@ -327,7 +337,7 @@ function visual(next: Screen, camera: Shot) {
   raceBanner.hidden = true;
   racePosition.hidden = true;
   characterQuote.hidden = true;
-  characterQuote.textContent = quotes[next]?.text ?? '';
+  characterQuote.textContent = screenQuote(next, world.driverId)?.text ?? '';
   exhaustPreview?.dispose();
   exhaustPreview = undefined;
   paintBackdrop = true;
@@ -625,14 +635,17 @@ function equip(upgrade: Upgrade) {
 }
 
 function showEquipped(upgrade: Upgrade) {
+  const pikachu = world.driverId === 'janka' && upgrade === 'helmet';
+  const title = upgrade === 'sidecar' ? 'Pozri, kto ide s tebou!' : pikachu ? 'Pikachu čiapka nasadená' : 'Prilba nasadená';
+  const detail = upgrade === 'sidecar'
+    ? 'Psík v sajdkáre zašteká, keď začne padať strom alebo do niečoho narazíš.'
+    : pikachu ? 'Máš na hlave Pikachu čiapku. Môžeš vyraziť.' : 'Novú prilbu máš na hlave. Môžeš vyraziť.';
   overlay(
     'equipped',
     'upgrade',
     'Odmena odomknutá',
-    upgrade === 'sidecar' ? 'Pozri, kto ide s tebou!' : 'Prilba nasadená',
-    upgrade === 'sidecar'
-      ? 'Psík v sajdkáre zašteká, keď začne padať strom alebo do niečoho narazíš.'
-      : 'Novú prilbu máš na hlave. Môžeš vyraziť.',
+    title,
+    detail,
     [{ label: 'Prejsť na 2. úroveň', handler: prepareEggs }],
   );
 }
@@ -657,7 +670,7 @@ function pickupEggs() {
     'grandmother',
     'Stará mama',
     'Stará mama sa ťa ale pýta, či to chceš trochu okkoreniť?',
-    `Tvojou úlohou je zaniesť Janke vajcia. Máš ${STARTING_EGGS} vajec, musíš jej ich priniesť aspoň ${REQUIRED_EGGS}. Vždy, keď nabúraš, jedno sa rozbije.`,
+    `Tvojou úlohou je doniesť vajcia domov. Máš ${STARTING_EGGS} vajec, musíš ich priniesť aspoň ${REQUIRED_EGGS}. Vždy, keď nabúraš, jedno sa rozbije.`,
     [
       { label: 'Akceptujem výzvu!', handler: () => chooseEggReturn(true) },
       { label: 'Nie, som slabčák, len zanesiem vajcia.', handler: () => chooseEggReturn(false) },
@@ -744,8 +757,8 @@ function showStreetReturn() {
     'neighbor',
     labels.neighbor[0],
     'Na ulici je konečne ticho',
-    'Sused vypol reproduktor. Vráť sa cez cestu k Janke.',
-    [{ label: 'Vrátiť sa k Janke', handler: () => rideFrom('neighbor') }],
+    'Sused vypol reproduktor. Vráť sa cez cestu domov.',
+    [{ label: 'Vrátiť sa domov', handler: () => rideFrom('neighbor') }],
   );
 }
 
@@ -1184,7 +1197,9 @@ function tick() {
       audio.crash(ride.damage === 'glass');
       if (ride.upgrade === 'sidecar') {
         audio.bark();
-        message('Hav! Janko, ty si pil?', true);
+        const driver = world.driverId;
+        const verb = driver === 'janko' ? 'pil' : 'pila';
+        message(`Hav! ${drivers[driver].name}, ty si ${verb}?`, true);
       } else {
         message(
           ride.damage === 'wheel'
@@ -1263,7 +1278,7 @@ function refreshHud() {
           : 'Vezmi kanister'
         : 'Natankuj'
       : ride.streetReturning
-        ? 'Vráť sa cez cestu k Janke'
+        ? 'Vráť sa cez cestu domov'
         : labels[ride.leg][1];
   if (objective.textContent !== task) objective.textContent = task;
   speedValue.textContent = String(Math.round(ride.speed * 3.6));
@@ -1454,14 +1469,14 @@ function frame(now: number) {
     audio.updateCruiser(Infinity);
   }
   exhaustPreview?.render(dt);
-  const quote =
+  const quote: Quote | undefined =
     screen === 'cake-bite' && cakeBite && !cakeBite.homemade && cakeBite.time >= 1.13
       ? cakePraise
       : screen === 'eggs-handoff' && handoffTime >= EGG_HANDOFF_GROWTH_END
         ? eggThanks
         : screen === 'eggs-handoff' && ride.race?.finished && handoffTime >= 4.12
-          ? raceLaugh
-          : quotes[screen];
+          ? { speaker: 'racer', text: `Ha, ha, ha! Predbehla som ťa, ${drivers[world.driverId].name}!` }
+          : screenQuote(screen, world.driverId);
   if (quote) {
     const point = world.quotePoint(quote.speaker);
     if (point) {

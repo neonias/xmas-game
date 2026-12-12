@@ -493,6 +493,8 @@ function addNeighbor(source: Group, actors: Group, route: Route, neighbor: Neigh
 type SceneScenery = {
   group: Group;
   actors: Group;
+  homeActor: Sister;
+  mirkaAtHome?: Sister;
   moatForeground: Group;
   focus: Map<string, Vector3>;
   fuelCan?: Group;
@@ -741,7 +743,7 @@ function scenery(route: Route, sister: Sister, neighborModel?: Neighbor) {
   moatAndRamp(source, foreground, route);
   const moatForeground = bake(foreground);
   group.add(bake(source), moatForeground, actors);
-  return { group, actors, moatForeground, focus, fuelCan, neighbor } satisfies SceneScenery;
+  return { group, actors, homeActor: sister, moatForeground, focus, fuelCan, neighbor } satisfies SceneScenery;
 }
 
 function eventScenery(leg: Leg) {
@@ -836,6 +838,17 @@ export type Shot =
   | 'street'
   | 'tasting'
   | 'neighbor';
+
+type LoadDriverAsset = (id: DriverId) => Promise<GLTF>;
+
+async function makeDriver(id: DriverId, loadAsset: LoadDriverAsset) {
+  const [asset, mirka] = await Promise.all([
+    loadAsset(id),
+    id === 'janka' ? loadAsset('mirka') : null,
+  ]);
+  return { id, model: new Driver(asset, id), mirka };
+}
+
 export class World {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -847,7 +860,7 @@ export class World {
   private readonly body = new Group();
   private driver: Driver;
   private currentDriver: DriverId;
-  private readonly driverModels = new Map<DriverId, Promise<Driver>>();
+  private readonly driverModels = new Map<DriverId, ReturnType<typeof makeDriver>>();
   private readonly grandmotherRacer = new GrandmotherRacer();
   private readonly driverPosition = new Vector3();
   private readonly cargo = pizzaBox();
@@ -885,34 +898,43 @@ export class World {
   static async create(canvas: HTMLCanvasElement, preferredDriver: DriverId) {
     const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     const loader = new GLTFLoader();
-    const load = async (id: DriverId) => ({
-      id, model: new Driver(await loader.loadAsync(drivers[id].url)),
-    });
+    const assets = new Map<DriverId, Promise<GLTF>>();
+    const loadAsset: LoadDriverAsset = (id) => {
+      const cached = assets.get(id);
+      if (cached) return cached;
+      const pending = loader.loadAsync(drivers[id].url).catch((error: unknown) => {
+        assets.delete(id);
+        throw error;
+      });
+      assets.set(id, pending);
+      return pending;
+    };
     const [scooter, driver, neighbor, sister] = await Promise.all([
       loader.loadAsync(scooterUrl),
-      load(preferredDriver).catch((error: unknown) => {
+      makeDriver(preferredDriver, loadAsset).catch((error: unknown) => {
         if (preferredDriver === 'janko') throw error;
         console.warn('Vybraného vodiča sa nepodarilo načítať.', error);
-        return load('janko');
+        return makeDriver('janko', loadAsset);
       }),
       loader.loadAsync(neighborUrl),
       loader.loadAsync(sisterUrl),
     ]);
-    return new World(renderer, scooter.scene, driver, new Neighbor(neighbor), sister);
+    return new World(renderer, scooter.scene, driver, new Neighbor(neighbor), sister, loadAsset);
   }
 
   private constructor(
     renderer: WebGLRenderer,
     scooter: Object3D,
-    driver: { id: DriverId; model: Driver },
+    driver: Awaited<ReturnType<typeof makeDriver>>,
     neighbor: Neighbor,
     sister: GLTF,
+    private readonly loadDriverAsset: LoadDriverAsset,
   ) {
     this.renderer = renderer;
     this.scooter = scooter;
     this.driver = driver.model;
     this.currentDriver = driver.id;
-    this.driverModels.set(driver.id, Promise.resolve(driver.model));
+    this.driverModels.set(driver.id, Promise.resolve(driver));
     const nodes = new Map<string, Object3D>();
     scooter.traverse((node) => nodes.set(node.userData.name ?? node.name, node));
     const named = (name: string) => {
@@ -932,6 +954,7 @@ export class World {
       pizza: scenery(pizzaRoute, new Sister(sister)),
       eggs: scenery(eggRoute, new Sister(sister), neighbor),
     };
+    this.updateHomeActors(driver.mirka);
     this.active = this.realms.pizza;
     this.scene.add(this.active.group, this.reactions.stage);
     new ResizeObserver(() => this.resize()).observe(this.renderer.domElement);
@@ -1047,7 +1070,7 @@ export class World {
   }
 
   setUpgrade(upgrade: Upgrade | null) {
-    this.driver.setHelmet(upgrade === 'helmet' && this.activeLeg !== 'neighbor');
+    this.driver.setHelmet(upgrade === 'helmet' && (this.activeLeg !== 'neighbor' || this.currentDriver === 'janka'));
     this.passenger.group.visible = upgrade === 'sidecar';
   }
 
@@ -1058,30 +1081,51 @@ export class World {
   private loadDriver(id: DriverId) {
     const cached = this.driverModels.get(id);
     if (cached) return cached;
-    const model = new GLTFLoader().loadAsync(drivers[id].url)
-      .then((asset) => new Driver(asset))
-      .catch((error: unknown) => {
-        this.driverModels.delete(id);
-        throw error;
-      });
+    const model = makeDriver(id, this.loadDriverAsset).catch((error: unknown) => {
+      this.driverModels.delete(id);
+      throw error;
+    });
     this.driverModels.set(id, model);
     return model;
   }
 
   async driverPortrait(id: DriverId) {
-    return (await this.loadDriver(id)).portrait(this.renderer);
+    return (await this.loadDriver(id)).model.portrait(this.renderer);
   }
 
   async selectDriver(id: DriverId, upgrade: Upgrade | null) {
     if (id === this.currentDriver) return;
-    const next = await this.loadDriver(id);
+    const { model: next, mirka } = await this.loadDriver(id);
     next.position.copy(this.driver.position);
     next.quaternion.copy(this.driver.quaternion);
     this.driver.parent?.add(next);
     this.driver.removeFromParent();
     this.driver = next;
     this.currentDriver = id;
+    this.updateHomeActors(mirka);
     this.setUpgrade(upgrade);
+  }
+
+  private updateHomeActors(mirka: GLTF | null) {
+    for (const realm of Object.values(this.realms)) {
+      const home = realm.homeActor;
+      let resident = home;
+      if (mirka) {
+        if (!realm.mirkaAtHome) {
+          const alternate = new Sister(mirka);
+          alternate.name = home.name;
+          alternate.homePosition.copy(home.homePosition);
+          alternate.position.copy(home.homePosition);
+          alternate.userData.restYaw = home.userData.restYaw;
+          alternate.rotation.y = home.userData.restYaw;
+          realm.mirkaAtHome = alternate;
+        }
+        resident = realm.mirkaAtHome;
+      }
+      if (resident.parent === realm.actors) continue;
+      realm.actors.getObjectByName('home')?.removeFromParent();
+      realm.actors.add(resident);
+    }
   }
 
   quotePoint(speaker: 'home' | 'grandmother' | 'driver' | 'racer') {

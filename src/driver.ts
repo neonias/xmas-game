@@ -25,6 +25,8 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { box, fuelCanister, helmet } from './art';
 import { aimArm, type ArmBones } from './arm-pose';
+import type { DriverId } from './driver-options';
+import { pikachuCap } from './pikachu-cap';
 import { rucksack, tapeRoll, wrench } from './repair-art';
 import type { OnFoot, Repair } from './ride';
 
@@ -71,7 +73,7 @@ export class Driver extends Group {
   private readonly portraitModel;
   private portraitUrl?: string;
   private readonly face: Mesh[] = [];
-  private readonly headgear = helmet();
+  private readonly headgear;
   private readonly canister = fuelCanister();
   private readonly wrench = wrench();
   private readonly tape = tapeRoll();
@@ -82,10 +84,12 @@ export class Driver extends Group {
     new MeshStandardMaterial({ color: 0xbf7c3b }),
   );
 
-  constructor({ scene, animations }: GLTF) {
+  constructor(asset: GLTF, id: DriverId) {
     super();
     this.name = 'Driver';
-    this.portraitModel = clone(scene);
+    const { animations } = asset;
+    const scene = clone(asset.scene);
+    this.portraitModel = clone(asset.scene);
     this.add(scene, this.canister, this.wrench, this.tape, this.cake, this.machete);
     const bone = (name: string) => {
       const part = scene.getObjectByName(name);
@@ -119,14 +123,18 @@ export class Driver extends Group {
     const pack = rucksack();
     pack.position.set(0, -0.035, -0.139);
     this.chest.add(pack);
-    this.headgear.position.set(0, 0.058, 0.01);
-    this.headgear.scale.set(1.09, 1.08, 1.12);
+    this.headgear = id === 'janka' ? pikachuCap() : helmet();
+    if (id !== 'janka') {
+      this.headgear.position.set(0, 0.058, 0.01);
+      this.headgear.scale.set(1.09, 1.08, 1.12);
+    }
     this.head.add(this.headgear);
     this.traverse((part) => {
       if (!(part instanceof Mesh)) return;
-      part.castShadow = true;
+      part.castShadow = part.parent !== this.headgear ||
+        !(part.material instanceof MeshStandardMaterial && part.material.transparent);
       part.receiveShadow = true;
-      if (!Array.isArray(part.material) && part.material.name === 'Face and hair (photo)')
+      if (id !== 'janka' && !Array.isArray(part.material) && part.material.name === 'Face and hair (photo)')
         this.face.push(part);
     });
     this.setHelmet(false);
