@@ -115,6 +115,8 @@ export class MoatStage extends Group {
   private readonly ripples: Mesh<RingGeometry, MeshBasicMaterial>[] = [];
   private readonly spray = new Group();
   private impactTime = -2;
+  /** Where the current vehicle seats the driver. */
+  readonly seat = new Vector3();
   private impactX = 0;
 
   constructor(private readonly rig: Group, private readonly carrier: ReturnType<typeof sidecar>) {
@@ -183,7 +185,7 @@ export class MoatStage extends Group {
     this.rig.position.copy(this.localToWorld(new Vector3(scooterX, ground(scooterX) + 0.036, sidecar ? -0.29 : -1.03)));
     this.rig.rotation.set(0, this.rotation.y + (sidecar ? Math.PI * 0.39 : Math.PI * 0.42), 0);
     if (sidecar) {
-      driver.position.set(0, 0, 0);
+      driver.position.copy(this.seat);
       driver.rotation.set(0, 0, 0);
       driver.pose(dt, null, null, false);
       this.animateDog(time, encounter.crocodileX);

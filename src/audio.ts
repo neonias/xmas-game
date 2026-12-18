@@ -2,6 +2,14 @@ import barkUrl from '../assets/audio/dog-bark.mp3';
 import musicUrl from '../assets/audio/neighbor-music.mp3';
 import fightMusicUrl from '../assets/audio/music-fight.mp3';
 import festiveMusicUrl from '../assets/audio/xmas-song.mp3';
+import type { VehicleSound } from './vehicles';
+
+// Engine-based vehicles share the scooter's waveform at a different pitch and brightness.
+const enginePitch: Partial<Record<VehicleSound, { pitch: number; tone: number; level: number }>> = {
+  scooter: { pitch: 1, tone: 1, level: 1 },
+  car: { pitch: 1.25, tone: 0.75, level: 0.8 },
+  tractor: { pitch: 0.48, tone: 0.55, level: 1.25 },
+};
 
 type Engine<Source extends AudioScheduledSourceNode> = { source: Source; filter: BiquadFilterNode; output: GainNode };
 type FightMusicMode = 'idle' | 'paused' | 'playing';
@@ -64,6 +72,9 @@ export class ScooterAudio {
   private fightMusicOffset = 0;
   private fightMusicStartedAt = 0;
   private rpm = 27;
+  private sound: VehicleSound = 'scooter';
+  private hum?: { source: AudioScheduledSourceNode; filter: BiquadFilterNode; output: GainNode };
+  private hoofClock = 0;
   private lastScheduledRpm = 0;
   muted = false;
 
@@ -358,19 +369,128 @@ export class ScooterAudio {
   stopEngines() {
     this.scooter?.source.stop();
     this.cruiser?.source.stop();
+    this.hum?.source.stop();
     this.scooter = undefined;
     this.cruiser = undefined;
+    this.hum = undefined;
+  }
+
+  setVehicleSound(sound: VehicleSound) {
+    if (sound === this.sound) return;
+    this.sound = sound;
+    this.stopEngines();
+  }
+
+  /** A short squeaky raspberry when the unicorn fires its rainbow. */
+  fart() {
+    const context = this.context;
+    if (this.muted || context?.state !== 'running') return;
+    const now = context.currentTime;
+    const buzz = context.createOscillator();
+    buzz.type = 'sawtooth';
+    buzz.frequency.setValueAtTime(95, now);
+    buzz.frequency.linearRampToValueAtTime(150, now + 0.25);
+    buzz.frequency.linearRampToValueAtTime(70, now + 0.55);
+    const wobble = context.createOscillator();
+    wobble.frequency.value = 23;
+    const depth = context.createGain();
+    depth.gain.value = 30;
+    wobble.connect(depth).connect(buzz.frequency);
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 900;
+    const level = context.createGain();
+    level.gain.setValueAtTime(0.001, now);
+    level.gain.exponentialRampToValueAtTime(0.4, now + 0.03);
+    level.gain.setValueAtTime(0.4, now + 0.4);
+    level.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+    buzz.connect(filter).connect(level).connect(context.destination);
+    for (const node of [buzz, wobble]) {
+      node.start(now);
+      node.stop(now + 0.62);
+    }
+  }
+
+  private clop(context: AudioContext, strength: number) {
+    const now = context.currentTime;
+    const knock = context.createOscillator();
+    knock.frequency.setValueAtTime(420, now);
+    knock.frequency.exponentialRampToValueAtTime(160, now + 0.05);
+    const envelope = context.createGain();
+    envelope.gain.setValueAtTime(0.001, now);
+    envelope.gain.exponentialRampToValueAtTime(0.22 * strength, now + 0.004);
+    envelope.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    knock.connect(envelope).connect(context.destination);
+    knock.start(now);
+    knock.stop(now + 0.09);
+  }
+
+  /** Vacuum whine, broom wind and hoofbeats for the vehicles without an engine. */
+  private updateOther(context: AudioContext, dt: number, driving: boolean, speedFraction: number, throttle: boolean) {
+    const now = context.currentTime;
+    if (this.sound === 'hooves') {
+      if (!driving || this.muted || speedFraction < 0.02) return;
+      // Gallop: four beats per stride, faster with speed.
+      this.hoofClock += dt * (3 + speedFraction * 9);
+      while (this.hoofClock >= 1) {
+        this.hoofClock -= 1;
+        this.clop(context, 0.6 + Math.random() * 0.4);
+      }
+      return;
+    }
+    if (!this.hum) {
+      if (!driving || this.muted) return;
+      let source: AudioScheduledSourceNode;
+      if (this.sound === 'vacuum') {
+        const whine = context.createOscillator();
+        whine.type = 'sawtooth';
+        whine.frequency.value = 380;
+        source = whine;
+      } else {
+        const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+        const samples = buffer.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+        const noise = context.createBufferSource();
+        noise.buffer = buffer;
+        noise.loop = true;
+        source = noise;
+      }
+      const filter = context.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.value = this.sound === 'vacuum' ? 2.5 : 0.8;
+      const output = context.createGain();
+      output.gain.value = 0;
+      source.connect(filter).connect(output).connect(context.destination);
+      source.start();
+      this.hum = { source, filter, output };
+    }
+    const { source, filter, output } = this.hum;
+    const on = driving && !this.muted;
+    if (this.sound === 'vacuum') {
+      (source as OscillatorNode).frequency.setTargetAtTime(380 + speedFraction * 300 + (throttle ? 60 : 0), now, 0.15);
+      filter.frequency.setTargetAtTime(1200 + speedFraction * 900, now, 0.15);
+      output.gain.setTargetAtTime(on ? 0.05 + speedFraction * 0.06 : 0, now, 0.12);
+    } else {
+      filter.frequency.setTargetAtTime(300 + speedFraction * 1100, now, 0.15);
+      output.gain.setTargetAtTime(on ? 0.02 + speedFraction * 0.22 : 0, now, 0.12);
+    }
   }
 
   update(dt: number, driving: boolean, speed: number, throttle: boolean) {
     const context = this.context;
     if (!context) return;
+    const engine = enginePitch[this.sound];
+    if (!engine) {
+      this.updateOther(context, dt, driving, Math.min(1, speed / 25), throttle);
+      return;
+    }
     if (!this.scooter) {
       if (!driving || this.muted) return;
       const source = context.createOscillator();
       source.setPeriodicWave(context.createPeriodicWave(scooterCosine, scooterSine, { disableNormalization: true }));
-      source.frequency.value = this.rpm;
+      source.frequency.value = this.rpm * engine.pitch;
       this.scooter = this.engine(context, source, 62);
+      this.lastScheduledRpm = this.rpm;
     }
     const { source, filter, output } = this.scooter;
     const speedFraction = Math.min(1, speed / 25);
@@ -385,12 +505,14 @@ export class ScooterAudio {
 
     const moment = context.currentTime;
     if (this.rpm !== this.lastScheduledRpm) {
-      source.frequency.setTargetAtTime(this.rpm, moment, 0.07);
+      source.frequency.setTargetAtTime(this.rpm * engine.pitch, moment, 0.07);
       this.lastScheduledRpm = this.rpm;
     }
-    filter.frequency.setTargetAtTime(730 + speedFraction * 890 + (throttle ? 640 : 0), moment, 0.1);
+    filter.frequency.setTargetAtTime((730 + speedFraction * 890 + (throttle ? 640 : 0)) * engine.tone, moment, 0.1);
     output.gain.setTargetAtTime(
-      driving && !this.muted ? (throttle ? 0.44 + speedFraction * 0.14 : 0.25 + speedFraction * 0.11) : 0,
+      driving && !this.muted
+        ? (throttle ? 0.44 + speedFraction * 0.14 : 0.25 + speedFraction * 0.11) * engine.level
+        : 0,
       moment,
       0.095,
     );

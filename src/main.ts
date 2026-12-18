@@ -7,6 +7,7 @@ import { readGamepad } from './gamepad';
 import { drivers, loadDriverPreference, saveDriverPreference, type DriverId } from './driver-options';
 import { GameOptions } from './game-options';
 import { loadThemePreference, saveThemePreference, type Theme } from './theme';
+import { loadVehiclePreference, saveVehiclePreference, vehicles, type VehicleId } from './vehicle-specs';
 import { loadRecords, recordFinish, type RecordLeg } from './records';
 import { EGG_HANDOFF_DURATION, EGG_HANDOFF_GROWTH_END, SPEAKER_OFF_TIME, World, type Shot } from './world';
 import { EGG_RACE_INTRO } from './egg-race';
@@ -153,7 +154,8 @@ let ride = new Ride('outbound', null);
 let screen: Screen = 'welcome';
 let shot: Shot = 'home';
 let world: World;
-const gameOptions = new GameOptions(() => world, changeDriver, changeReward, changeTheme);
+const gameOptions = new GameOptions(() => world, changeDriver, changeReward, changeTheme, changeVehicle);
+let wasBoosting = false;
 let repaintUnderOptions = false;
 let exhaustPreview: ExhaustPreview | undefined;
 let paintBackdrop = true;
@@ -286,6 +288,7 @@ function setRide(leg: Leg) {
   }
   world.setLeg(leg, checkpoint.upgrade);
   ride.icy = world.currentTheme === 'winter';
+  ride.vehicle = vehicles[world.vehicleId];
 }
 
 function speakerPowered() {
@@ -309,6 +312,15 @@ function syncFestiveMusic() {
 
 function themedCakes(theme: Theme) {
   return (cakeImages[theme] ??= renderCakes(world.renderer, theme));
+}
+
+function changeVehicle(id: VehicleId) {
+  if (!world) return;
+  world.selectVehicle(id);
+  ride.vehicle = vehicles[id];
+  audio.setVehicleSound(world.vehicleSound);
+  saveVehiclePreference(id);
+  paintBackdrop = repaintUnderOptions = true;
 }
 
 async function changeTheme(theme: Theme) {
@@ -1136,7 +1148,9 @@ function useTool() {
       break;
     case 'wrong-tool':
       openInventory(
-        ride.damage === 'wheel' ? 'Na koleso potrebuješ kľúč.' : 'Na čelné sklo potrebuješ lepiacu pásku.',
+        ride.damage === 'wheel'
+          ? `Na ${ride.vehicle.parts.wheel} potrebuješ kľúč.`
+          : `Na ${ride.vehicle.parts.glass} potrebuješ lepiacu pásku.`,
       );
       break;
   }
@@ -1240,12 +1254,7 @@ function tick() {
         const verb = driver === 'janko' ? 'pil' : 'pila';
         message(`Hav! ${drivers[driver].name}, ty si ${verb}?`, true);
       } else {
-        message(
-          ride.damage === 'wheel'
-            ? 'Výmol poškodil predné koleso. Zosadni a oprav ho kľúčom.'
-            : 'Náraz praskol čelné sklo. Zosadni a zalep ho páskou.',
-          true,
-        );
+        message(ride.damage === 'wheel' ? ride.vehicle.damage.wheel : ride.vehicle.damage.glass, true);
       }
     }
     if (event === 'egg-lost') {
@@ -1312,7 +1321,7 @@ function refreshHud() {
     if (footStatus.textContent !== status) footStatus.textContent = status;
   }
   level.textContent = labels[ride.leg][0];
-  const damageTask = ride.damage === 'wheel' ? 'Oprav predné koleso' : 'Oprav čelné sklo';
+  const damageTask = `Oprav ${ride.damage === 'wheel' ? ride.vehicle.parts.wheel : ride.vehicle.parts.glass}`;
   const task = ride.damage
     ? damageTask
     : ride.lowFuel
@@ -1446,6 +1455,8 @@ function frame(now: number) {
     }
   }
   const driving = screen === 'riding' && !document.hidden;
+  if (driving && ride.boosting && !wasBoosting && world.vehicleId === 'unicorn') audio.fart();
+  wasBoosting = driving && ride.boosting;
   if (hippoTalk !== null && screen === 'riding' && !document.hidden) {
     const before = hippoTalk;
     hippoTalk += dt;
@@ -1713,9 +1724,11 @@ for (const name of ['pointerup', 'pointercancel'] as const) {
 }
 
 game.dataset.screen = 'panel';
-World.create(canvas, loadDriverPreference(), loadThemePreference())
+World.create(canvas, loadDriverPreference(), loadThemePreference(), loadVehiclePreference())
   .then((created) => {
     world = created;
+    ride.vehicle = vehicles[world.vehicleId];
+    audio.setVehicleSound(world.vehicleSound);
     fighterName.textContent = drivers[world.driverId].name;
     welcome();
     requestAnimationFrame(frame);

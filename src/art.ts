@@ -501,9 +501,13 @@ export function sidecar(frontMount: Vector3, rearMount: Vector3) {
     tongue.position.y = 0.258 - bark * 0.022;
   }
   dogPose(0, 0);
-  g.add(dog);
+  // The sidecar body is its own group so other vehicles can carry the dog without it.
+  const shell = new Group();
+  shell.name = 'Sidecar';
+  for (const part of [...g.children]) shell.add(part);
+  g.add(shell, dog);
   g.visible = false;
-  return { group: g, wheel, dog, dogPose };
+  return { group: g, shell, wheel, dog, dogPose };
 }
 
 export function exhaust() {

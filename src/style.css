@@ -781,6 +781,9 @@ kbd {
 .driver-tiles {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+.vehicle-tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .driver-tile {
   display: grid;
   grid-template-rows: 1fr auto;

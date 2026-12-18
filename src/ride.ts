@@ -1,5 +1,6 @@
 import { MathUtils } from 'three';
 import { EggRace } from './egg-race';
+import { vehicles, type VehicleSpec } from './vehicle-specs';
 import {
   type Leg,
   type Moat,
@@ -157,6 +158,8 @@ export class Ride {
   streetReturning = false;
   /** Ice patches exist only in the Christmas theme. */
   icy = false;
+  /** The vehicle's size and repair spots. Switching vehicles mid-ride swaps it. */
+  vehicle: VehicleSpec = vehicles.scooter;
   onIce = false;
   /** Sideways slide in metres per second, relative to the rider. */
   slide = 0;
@@ -293,8 +296,8 @@ export class Ride {
   private repairScooter(dt: number, repair: Repair, foot: OnFoot) {
     repair.progress = Math.min(1, repair.progress + dt / (repair.damage === 'wheel' ? 2 : 2.45));
     const approach = MathUtils.smoothstep(repair.progress, 0, 0.22);
-    foot.at = MathUtils.lerp(repair.fromAt, this.at + this.sign * 0.68, approach);
-    foot.lane = MathUtils.lerp(repair.fromLane, this.lane - this.sign * 0.55, approach);
+    foot.at = MathUtils.lerp(repair.fromAt, this.at + this.sign * this.vehicle.repair.ahead, approach);
+    foot.lane = MathUtils.lerp(repair.fromLane, this.lane - this.sign * this.vehicle.repair.right, approach);
     const turn = Math.PI / 2 - repair.fromFacing;
     foot.facing = repair.fromFacing + Math.atan2(Math.sin(turn), Math.cos(turn)) * approach;
     foot.stride += dt * 13;
@@ -348,7 +351,7 @@ export class Ride {
       const step = MathUtils.smoothstep(foot.transition, 0, 1);
       const gettingOff = foot.mode === 'dismounting';
       foot.at = MathUtils.lerp(foot.fromAt, this.at, step);
-      foot.lane = MathUtils.lerp(foot.fromLane, this.lane - (gettingOff ? this.sign * 1.04 : 0), step);
+      foot.lane = MathUtils.lerp(foot.fromLane, this.lane - (gettingOff ? this.sign * this.vehicle.dismount : 0), step);
       foot.facing = MathUtils.lerp(foot.fromFacing, gettingOff ? -Math.PI / 2 : 0, step);
       foot.stride += dt * 13;
       foot.pace = Math.sin(step * Math.PI) * 0.85;
@@ -432,7 +435,7 @@ export class Ride {
     this.onIce = !!patch;
     const topSpeed = wasLow
       ? MathUtils.lerp(8, 24, MathUtils.smoothstep(fuel, 0.04, FUEL_WARNING))
-      : (this.upgrade === 'sidecar' ? 23.5 : 25) + (this.boosting ? 7.5 : 0);
+      : (this.upgrade === 'sidecar' ? this.vehicle.sidecar.topSpeed : 25) + (this.boosting ? 7.5 : 0);
     const targetSpeed = input.brake ? 0 : throttle ? topSpeed : 0;
     const rate = (input.brake ? 27 : this.boosting ? 20 : throttle ? 12 : 4.4) * (patch ? 0.4 : 1);
     this.speed = fuel > 0 ? this.speed + MathUtils.clamp(targetSpeed - this.speed, -rate * dt, rate * dt) : 0;
@@ -446,7 +449,7 @@ export class Ride {
     }
     if (!wasLow && this.lowFuel) events.push('fuel-low');
     const halfWidth = this.data.route.halfWidth(this.at);
-    const rightMargin = this.upgrade === 'sidecar' ? 1.28 : 0.46;
+    const rightMargin = this.upgrade === 'sidecar' ? this.vehicle.sidecar.rightMargin : this.vehicle.rightMargin;
     const steerSpeed = Math.min(7.7, this.speed * 0.43);
     if (patch) {
       if (!this.iceVisits.has(patch)) {
@@ -515,8 +518,8 @@ export class Ride {
       this.slope = rampSlope + Math.atan(this.data.route.grade(this.at) * this.sign);
     }
 
-    const playerHalfWidth = this.upgrade === 'sidecar' ? 0.74 : 0.37;
-    const collisionLane = this.lane + (this.upgrade === 'sidecar' ? this.sign * 0.37 : 0);
+    const playerHalfWidth = this.upgrade === 'sidecar' ? this.vehicle.sidecar.halfWidth : this.vehicle.halfWidth;
+    const collisionLane = this.lane + (this.upgrade === 'sidecar' ? this.sign * this.vehicle.sidecar.offset : 0);
     for (const [index, hazard] of this.data.hazards.entries()) {
       if (this.upgrade === 'sidecar' && hazard.kind === 'tree' && !this.warnedTrees.has(index)) {
         const distance = (hazard.at - this.at) * this.sign;

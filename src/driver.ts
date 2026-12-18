@@ -226,10 +226,27 @@ export class Driver extends Group {
     return this.worldToLocal(arm.hand.localToWorld(arm.fingers.clone().multiplyScalar(0.08)));
   }
 
-  followHandlebar(handlebar: Object3D) {
+  /** Spreads the legs around a wide saddle and lets them hang down, for vehicles other than the scooter. */
+  straddle(spread: number, dangle: number) {
+    if (!spread && !dangle) return;
+    this.updateMatrixWorld(true);
+    const facing = this.getWorldQuaternion(new Quaternion());
+    const forwardAxis = new Vector3(0, 0, 1).applyQuaternion(facing);
+    const sideAxis = new Vector3(1, 0, 0).applyQuaternion(facing);
+    for (const [i, { upper }] of this.legs.entries()) {
+      const side = i === 0 ? -1 : 1;
+      const parent = upper.parent!.getWorldQuaternion(new Quaternion()).invert();
+      const turn = new Quaternion()
+        .setFromAxisAngle(sideAxis.clone().applyQuaternion(parent), dangle)
+        .premultiply(new Quaternion().setFromAxisAngle(forwardAxis.clone().applyQuaternion(parent), side * spread));
+      upper.quaternion.premultiply(turn);
+    }
+  }
+
+  followHandlebar(handlebar: Object3D, spread = 0.272) {
     for (const arm of this.arms) {
       const palm = arm.hand.getWorldQuaternion(new Quaternion());
-      const target = handlebar.localToWorld(new Vector3(arm.side * 0.272, 0.005, -0.105));
+      const target = handlebar.localToWorld(new Vector3(arm.side * spread, 0.005, -0.105));
       aimArm(arm, target, this.localToWorld(new Vector3(arm.side * 0.7, 0.85, -0.25)));
       arm.hand.quaternion.copy(arm.lower.getWorldQuaternion(new Quaternion()).invert().multiply(palm));
     }

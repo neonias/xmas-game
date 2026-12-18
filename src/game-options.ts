@@ -1,12 +1,14 @@
 import { driverIds, drivers, type DriverId } from './driver-options';
 import type { Upgrade } from './ride';
 import type { Theme } from './theme';
+import { vehicleIds, vehicles, type VehicleId } from './vehicle-specs';
 import type { World } from './world';
 
-type OptionsPage = 'menu' | 'drivers' | 'rewards' | 'themes';
+type OptionsPage = 'menu' | 'drivers' | 'vehicles' | 'rewards' | 'themes';
 const titles: Record<OptionsPage, string> = {
   menu: 'Nastavenia',
   drivers: 'Vybrať vodiča',
+  vehicles: 'Vybrať vozidlo',
   rewards: 'Zmeniť odmenu',
   themes: 'Zmeniť prostredie',
 };
@@ -19,6 +21,7 @@ export class GameOptions {
   private readonly pages = {
     menu: this.dialog.querySelector<HTMLElement>('#game-options-menu')!,
     drivers: this.dialog.querySelector<HTMLElement>('#game-options-drivers')!,
+    vehicles: this.dialog.querySelector<HTMLElement>('#game-options-vehicles')!,
     rewards: this.dialog.querySelector<HTMLElement>('#game-options-rewards')!,
     themes: this.dialog.querySelector<HTMLElement>('#game-options-themes')!,
   };
@@ -26,6 +29,7 @@ export class GameOptions {
   private readonly rewardLink = this.pages.menu.querySelector<HTMLButtonElement>('[data-options-page="rewards"]')!;
   private readonly rewardButtons = this.pages.rewards.querySelectorAll<HTMLButtonElement>('[data-change-upgrade]');
   private readonly portraits = new Map<DriverId, string>();
+  private readonly vehiclePortraits = new Map<VehicleId, string>();
   private driverPageLoad = 0;
 
   constructor(
@@ -33,7 +37,9 @@ export class GameOptions {
     private readonly changeDriver: (id: DriverId) => Promise<void>,
     private readonly changeReward: (upgrade: Upgrade) => void,
     private readonly changeTheme: (theme: Theme) => Promise<void>,
+    private readonly changeVehicle: (vehicle: VehicleId) => void,
   ) {
+    this.pages.menu.querySelector('[data-options-page="vehicles"]')!.addEventListener('click', () => this.showVehicles());
     this.pages.menu.querySelector('[data-options-page="themes"]')!.addEventListener('click', () => {
       this.markTheme();
       this.showPage('themes');
@@ -102,6 +108,35 @@ export class GameOptions {
   private notice(text: string) {
     this.status.textContent = text;
     this.status.hidden = !text;
+  }
+
+  private showVehicles() {
+    const world = this.getWorld();
+    const tiles = vehicleIds.map((id) => {
+      const tile = document.createElement('button');
+      tile.className = 'driver-tile';
+      tile.type = 'button';
+      tile.dataset.vehicle = id;
+      tile.setAttribute('aria-pressed', String(world.vehicleId === id));
+      const portrait = document.createElement('img');
+      portrait.alt = '';
+      let url = this.vehiclePortraits.get(id);
+      if (!url) {
+        url = world.vehiclePortrait(id);
+        this.vehiclePortraits.set(id, url);
+      }
+      portrait.src = url;
+      const label = document.createElement('strong');
+      label.textContent = vehicles[id].name;
+      tile.append(portrait, label);
+      tile.addEventListener('click', () => {
+        this.changeVehicle(id);
+        for (const choice of tiles) choice.setAttribute('aria-pressed', String(choice.dataset.vehicle === id));
+      });
+      return tile;
+    });
+    this.pages.vehicles.replaceChildren(...tiles);
+    this.showPage('vehicles');
   }
 
   private showDrivers() {

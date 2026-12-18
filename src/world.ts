@@ -41,6 +41,7 @@ import mayorUrl from '../assets/mayor.png?url';
 import scooterUrl from '../assets/yamaha-xmax.glb?url';
 import neighborUrl from '../assets/neighbor.glb?url';
 import sisterUrl from '../assets/sister.glb?url';
+import unicornUrl from '../assets/unicorn.glb?url';
 import {
   box,
   canvasMaterial,
@@ -102,6 +103,11 @@ import {
 } from './route';
 import { REQUIRED_EGGS, type Ride, type Upgrade } from './ride';
 import { windscreenDamage } from './repair-art';
+import { buildVehicle, NitroTrail, scooterRig, vehiclePortrait, type VehicleAssets, type VehicleRig } from './vehicles';
+import type { VehicleId } from './vehicle-specs';
+
+// Where the dog sits inside the sidecar group.
+const DOG_IN_SIDECAR = new Vector3(0.785, 0.548, -0.21);
 
 function rng(seed: number) {
   return () => {
@@ -1087,12 +1093,11 @@ export class World {
   private readonly wrappedGift = new Group();
   private readonly ray = new Raycaster();
   private projectionShot: Shot | null = null;
-  private readonly scooter: Object3D;
-  private readonly frontWheel: Object3D;
-  private readonly rearWheel: Object3D;
+  private vehicle: VehicleRig;
+  private readonly vehicleRigs = new Map<VehicleId, VehicleRig>();
+  private readonly frontRest = { position: new Vector3(), scale: new Vector3(1, 1, 1) };
+  private readonly trail = new NitroTrail();
   private readonly windscreen = windscreenDamage();
-  private readonly steering: Object3D;
-  private readonly handlebar: Object3D;
   private readonly passenger;
   private readonly moatStage;
   private readonly billboards: Partial<Record<Theme, Group>> = {};
@@ -1109,7 +1114,7 @@ export class World {
   private lastShot: Shot | null = null;
   private orbitAngle = 0;
 
-  static async create(canvas: HTMLCanvasElement, preferredDriver: DriverId, theme: Theme) {
+  static async create(canvas: HTMLCanvasElement, preferredDriver: DriverId, theme: Theme, vehicle: VehicleId) {
     const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     const loader = new GLTFLoader();
     const assets = new Map<DriverId, Promise<GLTF>>();
@@ -1123,7 +1128,7 @@ export class World {
       assets.set(id, pending);
       return pending;
     };
-    const [scooter, driver, neighbor, sister] = await Promise.all([
+    const [scooter, driver, neighbor, sister, unicorn] = await Promise.all([
       loader.loadAsync(scooterUrl),
       makeDriver(preferredDriver, loadAsset).catch((error: unknown) => {
         if (preferredDriver === 'janko') throw error;
@@ -1132,8 +1137,16 @@ export class World {
       }),
       loader.loadAsync(neighborUrl),
       loader.loadAsync(sisterUrl),
+      loader.loadAsync(unicornUrl),
     ]);
-    return new World(renderer, scooter.scene, driver, neighbor, sister, loadAsset, theme);
+    const world = new World(renderer, scooter.scene, driver, neighbor, sister, loadAsset, theme, { unicorn });
+    try {
+      world.selectVehicle(vehicle);
+    } catch (error) {
+      // A vehicle that fails to build should not stop the game: ride the scooter instead.
+      console.warn('Vybrané vozidlo sa nepodarilo pripraviť.', error);
+    }
+    return world;
   }
 
   private constructor(
@@ -1144,10 +1157,12 @@ export class World {
     private readonly sisterAsset: GLTF,
     private readonly loadDriverAsset: LoadDriverAsset,
     theme: Theme,
+    private readonly vehicleAssets: VehicleAssets,
   ) {
     this.renderer = renderer;
     this.theme = theme;
-    this.scooter = scooter;
+    this.vehicle = scooterRig(scooter);
+    this.vehicleRigs.set('scooter', this.vehicle);
     this.driver = driver.model;
     this.currentDriver = driver.id;
     this.driverModels.set(driver.id, Promise.resolve(driver));
@@ -1158,10 +1173,6 @@ export class World {
       if (!node) throw new Error(`Scooter asset is missing "${name}"`);
       return node;
     };
-    this.steering = named('Steering');
-    this.handlebar = named('Handlebar');
-    this.frontWheel = named('Front wheel');
-    this.rearWheel = named('Rear wheel');
     this.passenger = sidecar(named('Sidecar front mount').position, named('Sidecar rear mount').position);
     this.moatStage = new MoatStage(this.rig, this.passenger);
     this.scene.add(this.moatStage);
@@ -1213,7 +1224,7 @@ export class World {
     this.hippo.rotation.y = spot.yaw + Math.PI / 2 + 1.1;
     this.scene.add(this.heldBasket, this.snack, this.fallenEgg);
     this.rig.add(this.body);
-    this.body.add(this.scooter, this.driver, this.passenger.group);
+    this.body.add(this.vehicle.root, this.driver, this.passenger.group);
     this.body.traverse((node) => {
       if (node instanceof Mesh) {
         const mat = node.material;
@@ -1221,22 +1232,17 @@ export class World {
         node.receiveShadow = true;
       }
     });
-    this.scooter.add(this.windscreen.cracks, this.windscreen.patch);
-    this.cargo.position.set(0, 0.828, -0.687);
-    this.cargo.rotation.x = 0.11;
     box(this.cargo, 0x595343, -0.13, 0.076, 0, 0.023, 0.007, 0.365);
     box(this.cargo, 0x595343, 0.13, 0.076, 0, 0.023, 0.007, 0.365);
     this.cargo.traverse((node) => {
       if (node instanceof Mesh) node.castShadow = true;
     });
-    this.eggs.position.set(0, 0.903, -0.708);
     this.eggs.traverse((node) => {
       if (node instanceof Mesh) node.castShadow = true;
     });
     this.body.add(this.cargo, this.eggs, this.exhaustFlame, this.headlight, this.headlight.target);
-    this.headlight.position.set(0, 1.02, 0.92);
-    this.headlight.target.position.set(0, 0.1, 13);
-    this.exhaustFlame.position.set(-0.155, 0.342, -1.019);
+    this.scene.add(this.trail);
+    this.mountVehicle();
 
     const wrapping = 0xb43e42,
       ribbon = 0xf5c969;
@@ -1365,9 +1371,75 @@ export class World {
     twinkle(this.clock);
   }
 
+  get vehicleId() {
+    return this.vehicle.id;
+  }
+
+  get vehicleSound() {
+    return this.vehicle.sound;
+  }
+
+  private vehicleRig(id: VehicleId) {
+    let rig = this.vehicleRigs.get(id);
+    if (!rig) {
+      rig = buildVehicle(id as Exclude<VehicleId, 'scooter'>, this.vehicleAssets);
+      this.vehicleRigs.set(id, rig);
+    }
+    return rig;
+  }
+
+  vehiclePortrait(id: VehicleId) {
+    return vehiclePortrait(this.renderer, this.vehicleRig(id));
+  }
+
+  /** Swaps the vehicle under the driver; the ride, cargo and dog carry over. */
+  selectVehicle(id: VehicleId) {
+    if (id === this.vehicle.id) return;
+    const next = this.vehicleRig(id);
+    this.vehicle.root.removeFromParent();
+    this.restoreFrontWheel();
+    this.body.add(next.root);
+    this.vehicle = next;
+    this.mountVehicle();
+    this.showCarrier();
+  }
+
+  /** The tractor's trailer and the vacuum's bag appear only while the dog rides along. */
+  private showCarrier() {
+    if (this.vehicle.carrier) this.vehicle.carrier.visible = this.passenger.group.visible;
+  }
+
+  private restoreFrontWheel() {
+    const wheel = this.vehicle.frontWheel;
+    if (!wheel) return;
+    wheel.position.copy(this.frontRest.position);
+    wheel.scale.copy(this.frontRest.scale);
+    wheel.rotation.z = 0;
+  }
+
+  private mountVehicle() {
+    const v = this.vehicle;
+    v.glass.add(this.windscreen.cracks, this.windscreen.patch);
+    this.cargo.position.copy(v.pizza.position);
+    this.cargo.rotation.x = v.pizza.tilt;
+    this.eggs.position.copy(v.eggs);
+    this.exhaustFlame.position.copy(v.exhaust);
+    this.headlight.position.copy(v.headlight);
+    this.headlight.target.position.set(v.headlight.x, 0.1, v.headlight.z + 12);
+    if (v.dogSeat) this.passenger.group.position.copy(v.dogSeat).sub(DOG_IN_SIDECAR);
+    else this.passenger.group.position.set(0, 0, 0);
+    this.passenger.shell.visible = !v.dogSeat;
+    this.moatStage.seat.copy(v.seat);
+    if (v.frontWheel) {
+      this.frontRest.position.copy(v.frontWheel.position);
+      this.frontRest.scale.copy(v.frontWheel.scale);
+    }
+  }
+
   setUpgrade(upgrade: Upgrade | null) {
     this.driver.setHelmet(upgrade === 'helmet' && (this.activeLeg !== 'neighbor' || this.currentDriver === 'janka'));
     this.passenger.group.visible = upgrade === 'sidecar';
+    this.showCarrier();
   }
 
   get driverId() {
@@ -1653,7 +1725,7 @@ export class World {
     if (grandmotherBasket) grandmotherBasket.visible = !carryingEggs;
     const sellerCargo = this.active.actors.getObjectByName('Krabica s pizzou');
     if (sellerCargo) sellerCargo.visible = !carryingPizza;
-    this.exhaustFlame.visible = driving && ride.boosting;
+    this.exhaustFlame.visible = driving && ride.boosting && this.vehicle.nitro === 'flame';
     if (this.exhaustFlame.visible) {
       this.exhaustFlame.scale.set(
         0.91 + Math.sin(this.clock * 54) * 0.17,
@@ -1662,20 +1734,22 @@ export class World {
       );
     }
     const momentum = (ride.speed * dt) / 0.28;
-    this.frontWheel.rotation.x += momentum;
-    this.rearWheel.rotation.x += momentum;
+    for (const wheel of this.vehicle.wheels) wheel.rotation.x += (ride.speed * dt) / this.vehicle.wheelRadius;
     const repair = ride.repair;
     const wheelDamage =
       ride.damage === 'wheel' ? 1 - (repair ? MathUtils.smoothstep(repair.progress, 0.66, 0.85) : 0) : 0;
-    this.frontWheel.rotation.z = wheelDamage * 0.29;
-    this.frontWheel.scale.set(1, 1 - wheelDamage * 0.33, 1 - wheelDamage * 0.13);
-    this.frontWheel.position.y = -wheelDamage * 0.047;
+    const bent = this.vehicle.frontWheel;
+    if (bent) {
+      bent.rotation.z = wheelDamage * 0.29;
+      bent.scale.copy(this.frontRest.scale).multiply(new Vector3(1, 1 - wheelDamage * 0.33, 1 - wheelDamage * 0.13));
+      bent.position.copy(this.frontRest.position);
+      bent.position.y -= wheelDamage * 0.047;
+    }
     this.windscreen.cracks.visible = ride.damage === 'glass' || ride.glassPatched;
     this.windscreen.patch.visible =
       ride.damage !== 'glass' ? ride.glassPatched : !!repair && repair.progress >= 0.81;
     this.passenger.wheel.rotation.x += momentum;
-    this.steering.rotation.y = -ride.steer * 0.19;
-    this.handlebar.rotation.y = 0;
+    for (const { node, factor } of this.vehicle.steering) node.rotation.y = ride.steer * factor;
     const road = ride.data.route,
       sign = direction(ride.leg);
     const routePoint = road.coord(ride.at, ride.lane, ride.height + 0.041);
@@ -1695,7 +1769,7 @@ export class World {
       this.driver.position.copy(walkingPoint.position);
       this.driver.rotation.y = walkingPoint.yaw + (sign < 0 ? Math.PI : 0) + foot.facing;
     } else {
-      this.driver.position.set(0, 0, 0);
+      this.driver.position.copy(this.vehicle.seat);
       this.driver.rotation.y = 0;
     }
     this.rig.position.copy(routePoint.position);
@@ -1706,14 +1780,25 @@ export class World {
     this.rig.quaternion.copy(this.heading);
     this.body.rotation.z = MathUtils.damp(
       this.body.rotation.z,
-      ride.steer * (this.passenger.group.visible ? 0.08 : 0.22),
+      ride.steer * (this.passenger.group.visible && !this.vehicle.dogSeat ? 0.08 : this.vehicle.lean),
       8,
       dt,
     );
     this.body.rotation.x = MathUtils.damp(this.body.rotation.x, -ride.slope, 10, dt);
-    this.body.position.y = ride.recovery * Math.sin(this.clock * 45) * 0.045;
+    this.body.position.y =
+      ride.recovery * Math.sin(this.clock * 45) * 0.045 + this.vehicle.animate(this.clock, ride.speed, ride.steer);
     this.driver.pose(driving || cakeBite ? dt : 0, foot, repair, ride.carryingFuel);
-    if (!foot && Math.abs(ride.steer) > 0.02) this.driver.followHandlebar(this.handlebar);
+    if (!foot) {
+      this.driver.straddle(this.vehicle.legSpread, this.vehicle.legDangle);
+      if (this.vehicle.alwaysGrip || Math.abs(ride.steer) > 0.02) {
+        this.driver.followHandlebar(this.vehicle.handlebar, this.vehicle.gripSpread);
+      }
+    }
+    this.vehicle.root.updateMatrixWorld(true);
+    const nozzle = this.vehicle.root.localToWorld(this.vehicle.exhaust.clone());
+    const back = new Vector3(0, 0, -1).applyQuaternion(this.rig.quaternion);
+    const carry = back.clone().multiplyScalar(-ride.speed);
+    this.trail.update(dt, driving && ride.boosting ? this.vehicle.nitro : null, nozzle, back, carry);
     if (cakeBite) this.driver.eatCake(cakeBite.time, cakeBite.homemade, this.theme === 'winter');
     for (const [id, coin] of this.reactions.coins) {
       coin.visible = !ride.collected.has(id);
