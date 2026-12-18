@@ -8,6 +8,7 @@ import {
   fuelStation,
   fuelTurnout,
   hippoSpot,
+  mayorSpot,
   iceAt,
   type IcePatch,
   legPlan,
@@ -27,6 +28,8 @@ export type Checkpoint =
   | { phase: 'outbound' | 'delivery' | 'pizza-home' | 'choose'; upgrade: null }
   | { phase: 'eggs' | 'neighbor' | 'cake' | 'neighbor-return' | 'gift' | 'revealed'; upgrade: Upgrade }
   | { phase: 'eggs-return'; upgrade: Upgrade; pickup: EggPickup; race?: boolean };
+/** Seconds the scooter stays put while the driver finds the handbrake. */
+export const HANDBRAKE_HOLD = 2.2;
 export type DriveInput = { throttle: boolean; brake: boolean; nitro: boolean; steer: number };
 export type Tool = 'wrench' | 'tape';
 export type Damage = 'wheel' | 'glass';
@@ -51,6 +54,10 @@ export type RideEvent =
   | 'fuel-empty'
   | 'ice'
   | 'hippo'
+  | 'handbrake'
+  | 'mayor-out'
+  | 'mayor-hit'
+  | 'mayor-miss'
   | 'repaired';
 export const PRICE = 10;
 export const STARTING_EGGS = 5;
@@ -165,6 +172,12 @@ export class Ride {
   slide = 0;
   private readonly iceVisits = new Set<IcePatch>();
   private greetedHippo = false;
+  /** The mayor waits in his bush on this ride. */
+  mayorAhead = false;
+  private mayorState: 'hidden' | 'out' | 'done' = 'hidden';
+  /** The handbrake is still on: the first try to ride off goes nowhere. */
+  handbrakeOn = false;
+  private handbrakeHold = 0;
   private fuelFillAt: number | null = null;
   readonly collected = new Set<string>();
   private readonly impacts = new Set<number>();
@@ -429,7 +442,16 @@ export class Ride {
     if (this.boosting) this.nitroCharge = Math.max(0, this.nitroCharge - dt / 2.4);
     else if (!input.nitro) this.nitroCharge = Math.min(1, this.nitroCharge + dt / 6);
 
-    const throttle = input.throttle || this.boosting;
+    if (this.handbrakeOn && (input.throttle || this.boosting) && this.speed < 0.5) {
+      this.handbrakeOn = false;
+      this.handbrakeHold = HANDBRAKE_HOLD;
+      events.push('handbrake');
+    }
+    if (this.handbrakeHold > 0) {
+      this.handbrakeHold = Math.max(0, this.handbrakeHold - dt);
+      this.boosting = false;
+    }
+    const throttle = (input.throttle || this.boosting) && this.handbrakeHold === 0;
     const patch =
       this.icy && !this.airborne && this.height < 0.05 ? iceAt(this.data.route, this.at, this.lane) : undefined;
     this.onIce = !!patch;
@@ -555,6 +577,19 @@ export class Ride {
       if (ahead < Math.max(32, this.speed * 2.7) && ahead > 6) {
         this.greetedHippo = true;
         events.push('hippo');
+      }
+    }
+    if (this.mayorAhead && this.mayorState !== 'done') {
+      const ahead = (mayorSpot.at - this.at) * this.sign;
+      if (this.mayorState === 'hidden' && ahead < Math.max(30, this.speed * 1.8) && ahead > 5) {
+        this.mayorState = 'out';
+        events.push('mayor-out');
+      } else if (this.mayorState === 'out' && ahead <= 0.4) {
+        // He steps into the right half of the road; keep to the middle to get past him.
+        this.mayorState = 'done';
+        const width = this.upgrade === 'sidecar' ? this.vehicle.sidecar.halfWidth : this.vehicle.halfWidth;
+        const hit = Math.abs(collisionLane - mayorSpot.roadLane) < width + 0.35 && this.height < 0.6;
+        events.push(hit ? 'mayor-hit' : 'mayor-miss');
       }
     }
     if (this.leg === 'outbound') {

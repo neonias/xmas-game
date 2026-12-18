@@ -1837,3 +1837,35 @@ body.secret-locked #game {
     bottom: 140px;
   }
 }
+
+/* The mayor's leaflet, pressed onto the screen and then blown away. */
+.mayor-leaflet {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 6;
+  width: min(34vw, 300px);
+  pointer-events: none;
+  box-shadow: 0 12px 34px rgb(0 0 0 / 45%);
+  transform: translate(-50%, -50%);
+}
+.mayor-leaflet[hidden] {
+  display: none;
+}
+.mayor-leaflet img,
+.mayor-leaflet canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 6px solid #fff;
+}
+.mayor-leaflet.slap {
+  animation: mayor-slap 2.6s ease-in forwards;
+}
+@keyframes mayor-slap {
+  0% { transform: translate(-50%, -50%) scale(2.6) rotate(-24deg); opacity: 0; }
+  10% { transform: translate(-50%, -50%) scale(1) rotate(-6deg); opacity: 1; }
+  14% { transform: translate(-50%, -50%) scale(1.06) rotate(-5deg); }
+  70% { transform: translate(-50%, -50%) scale(1) rotate(-4deg); opacity: 1; }
+  100% { transform: translate(140%, -160%) scale(0.5) rotate(70deg); opacity: 0; }
+}

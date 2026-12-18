@@ -1,4 +1,6 @@
 import './style.css';
+import mayorPosterUrl from '../assets/mayor.png?url';
+import { drawCartoonPoster } from './cartoon-art';
 import { ScooterAudio } from './audio';
 import { CakeGame } from './cake-game';
 import { renderCakes, type Cake } from './cake-art';
@@ -50,6 +52,8 @@ const pauseButton = element<HTMLButtonElement>('pause');
 const notice = element('notification');
 const characterQuote = element('character-quote');
 const dogQuote = element('dog-quote');
+const mayorQuote = element('mayor-quote');
+const mayorLeaflet = element('mayor-leaflet');
 const speed = element('speed');
 const speedValue = element('speed-value');
 const footStatus = element('foot-status');
@@ -124,7 +128,7 @@ type Screen =
   | 'moat-paused'
   | 'moat-lost'
   | 'paused';
-type Quote = { speaker: 'home' | 'grandmother' | 'driver' | 'racer' | 'dog'; text: string };
+type Quote = { speaker: 'home' | 'grandmother' | 'driver' | 'racer' | 'dog' | 'mayor'; text: string };
 const quotes: Partial<Record<Screen, Quote>> = {
   welcome: { speaker: 'home', text: 'Dala by som si pizzu!' },
   'pizza-home': { speaker: 'home', text: 'Dik. Môže byť.' },
@@ -174,6 +178,36 @@ let hippoTalk: number | null = null;
 // The dog answers 1.5 s after the driver's greeting.
 const HIPPO_REPLY = 1.5;
 const HIPPO_END = 5.5;
+// Seconds since the mayor jumped out of his bush, and how the meeting went.
+let mayorTalk: { time: number; outcome: 'out' | 'hit' | 'miss' } | null = null;
+const MAYOR_LANDED = 1.3;
+const MAYOR_END = 5;
+const MAYOR_AMBUSH = false;
+// Seconds since the driver noticed the handbrake was still on.
+let handbrakeTalk: number | null = null;
+const HANDBRAKE_TALK_END = 3.2;
+
+/** His leaflet slapped across the screen: the real poster, or its cartoon in the cartoon theme. */
+function slapLeaflet() {
+  mayorLeaflet.replaceChildren();
+  if (world.currentTheme === 'cartoon') {
+    const canvas = document.createElement('canvas');
+    canvas.width = 300;
+    canvas.height = 420;
+    drawCartoonPoster(canvas.getContext('2d')!, 300, 420);
+    mayorLeaflet.append(canvas);
+  } else {
+    const image = new Image();
+    image.src = mayorPosterUrl;
+    image.alt = 'Leták kandidáta na starostu';
+    mayorLeaflet.append(image);
+  }
+  mayorLeaflet.hidden = false;
+  mayorLeaflet.classList.remove('slap');
+  void mayorLeaflet.offsetWidth;
+  mayorLeaflet.classList.add('slap');
+}
+mayorLeaflet.addEventListener('animationend', () => (mayorLeaflet.hidden = true));
 const cakeImages: Partial<Record<Theme, Record<Cake, string>>> = {};
 let speakerSwitchTime = 0;
 let selectedTool: Tool | null = null;
@@ -284,6 +318,10 @@ function setRide(leg: Leg) {
   moatEncounter = null;
   ride = new Ride(leg, checkpoint.upgrade, checkpoint.phase === 'eggs-return' && checkpoint.race);
   hippoTalk = null;
+  mayorTalk = null;
+  if (handbrakeTalk !== null) characterQuote.hidden = true;
+  handbrakeTalk = null;
+  mayorQuote.hidden = mayorLeaflet.hidden = true;
   setSelectedTool(null);
   if (leg === 'neighbor') {
     audio.stopEngines();
@@ -292,6 +330,10 @@ function setRide(leg: Leg) {
   world.setLeg(leg, checkpoint.upgrade);
   ride.icy = world.currentTheme === 'winter';
   ride.vehicle = vehicles[world.vehicleId];
+  // Andrej Vanderflit's ambush from the bush is switched off for now; set MAYOR_AMBUSH to bring it back.
+  ride.mayorAhead = MAYOR_AMBUSH && leg === 'eggs';
+  // Zdenka and the sisters set off at the start of a level with the handbrake still on.
+  ride.handbrakeOn = (leg === 'outbound' || leg === 'eggs') && world.driverId !== 'janko';
 }
 
 function speakerPowered() {
@@ -1276,6 +1318,23 @@ function tick() {
       world.hippoRun();
       hippoTalk = -HIPPO_RUN_TIME;
     }
+    if (event === 'handbrake') handbrakeTalk = 0;
+    if (event === 'mayor-out') {
+      world.mayorOut(ride.sign);
+      mayorTalk = { time: 0, outcome: 'out' };
+    }
+    if (event === 'mayor-hit' && mayorTalk) {
+      world.mayorHit();
+      audio.crash(false);
+      mayorTalk.outcome = 'hit';
+      mayorTalk.time = 0;
+    }
+    if (event === 'mayor-miss' && mayorTalk) {
+      world.mayorMiss();
+      slapLeaflet();
+      mayorTalk.outcome = 'miss';
+      mayorTalk.time = 0;
+    }
     if (event === 'ice') {
       audio.skid();
       message('Poľadovica! Skúter sa šmýka, zatáčaj jemne.', true);
@@ -1475,6 +1534,24 @@ function frame(now: number) {
       characterQuote.hidden = dogQuote.hidden = true;
     }
   }
+  if (handbrakeTalk !== null && screen === 'riding' && !document.hidden) {
+    handbrakeTalk += dt;
+    if (handbrakeTalk >= HANDBRAKE_TALK_END) {
+      // Nothing else hides the driver's bubble once her line is over.
+      handbrakeTalk = null;
+      characterQuote.hidden = true;
+    }
+  }
+  if (mayorTalk !== null && screen === 'riding' && !document.hidden) {
+    const before = mayorTalk.time;
+    mayorTalk.time += dt;
+    const dogSpeaks = mayorTalk.outcome === 'hit' && ride.upgrade === 'sidecar';
+    if (dogSpeaks && before < MAYOR_LANDED + 1.2 && mayorTalk.time >= MAYOR_LANDED + 1.2) audio.bark();
+    if (mayorTalk.outcome !== 'out' && mayorTalk.time >= MAYOR_END) {
+      mayorTalk = null;
+      mayorQuote.hidden = dogQuote.hidden = true;
+    }
+  }
   if (screen === 'egg-race-intro' && !document.hidden) {
     raceIntroTime += dt;
     if (raceIntroTime >= EGG_RACE_INTRO) {
@@ -1561,15 +1638,33 @@ function frameTail(dt: number, driving: boolean) {
         ? eggThanks
         : screen === 'eggs-handoff' && ride.race?.finished && handoffTime >= 4.12
           ? { speaker: 'racer', text: `Ha, ha, ha! Predbehla som ťa, ${drivers[world.driverId].name}!` }
-          : screen === 'riding' && hippoTalk !== null && hippoTalk >= 0
-            ? { speaker: 'driver', text: 'Ahoj, Gabina!' }
-            : screenQuote(screen, world.driverId);
+          : screen === 'riding' && handbrakeTalk !== null
+            ? { speaker: 'driver', text: 'Ach, zase som zabudla dať ručnú dole.' }
+            : screen === 'riding' && hippoTalk !== null && hippoTalk >= 0
+              ? { speaker: 'driver', text: 'Ahoj, Gabina!' }
+              : screenQuote(screen, world.driverId);
   const driverTop = quote ? placeBubble(characterQuote, quote) : null;
   const dogLine: Quote | null =
     screen === 'riding' && hippoTalk !== null && hippoTalk >= HIPPO_REPLY
       ? { speaker: 'dog', text: `To je hroch, ${drivers[world.driverId].name}.` }
       : null;
+  const talk = screen === 'riding' ? mayorTalk : null;
+  const mayorLine: Quote | null = !talk
+    ? null
+    : talk.outcome === 'out'
+      ? { speaker: 'mayor', text: 'Stoj! Mám pre teba leták!' }
+      : talk.outcome === 'miss'
+        ? { speaker: 'mayor', text: 'Šťastná je tá dedina, ktorá volí Andina!' }
+        : talk.time >= MAYOR_LANDED
+          ? { speaker: 'mayor', text: 'Aj tak ma voľte!' }
+          : null;
+  if (!mayorLine || placeBubble(mayorQuote, mayorLine) === null) mayorQuote.hidden = true;
+  const mayorDog: Quote | null =
+    talk?.outcome === 'hit' && ride.upgrade === 'sidecar' && talk.time >= MAYOR_LANDED + 1.2
+      ? { speaker: 'dog', text: 'Hav! Starostu sme zrazili!' }
+      : null;
   if (dogLine) placeBubble(dogQuote, dogLine, driverTop);
+  else if (mayorDog) placeBubble(dogQuote, mayorDog);
   else dogQuote.hidden = true;
   requestAnimationFrame(frame);
 }

@@ -106,6 +106,8 @@ export function fuelTurnout(at: number) {
 export const EGG_FINISH = 719;
 /** Gabina the hippo grazes right at the edge of the road after the stream (home-to-grandmother-6.png). */
 export const hippoSpot = { at: 410, lane: -5.2 };
+/** The mayor hides in a bush by the road and jumps out to hand riders a leaflet. */
+export const mayorSpot = { at: 100, bushLane: -7.3, roadLane: -2.6 };
 export const eggRoute = new Route(
   eggRoutePoints,
   [

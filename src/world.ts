@@ -44,12 +44,18 @@ import sisterUrl from '../assets/sister.glb?url';
 import unicornUrl from '../assets/unicorn.glb?url';
 import sisterCartoonUrl from '../assets/sister-cartoon.glb?url';
 import neighborCartoonUrl from '../assets/neighbor-cartoon.glb?url';
+import mayorModelUrl from '../assets/mayor.glb?url';
+import mayorCartoonUrl from '../assets/mayor-cartoon.glb?url';
 
 /** Janka at home and the neighbour, drawn for the cartoon theme; loaded when the theme is first used. */
-type CartoonPeople = { sister: GLTF; neighbor: GLTF };
+type CartoonPeople = { sister: GLTF; neighbor: GLTF; mayor: GLTF };
 const loadCartoonPeople = async (loader: GLTFLoader): Promise<CartoonPeople> => {
-  const [sister, neighbor] = await Promise.all([loader.loadAsync(sisterCartoonUrl), loader.loadAsync(neighborCartoonUrl)]);
-  return { sister, neighbor };
+  const [sister, neighbor, mayor] = await Promise.all([
+    loader.loadAsync(sisterCartoonUrl),
+    loader.loadAsync(neighborCartoonUrl),
+    loader.loadAsync(mayorCartoonUrl),
+  ]);
+  return { sister, neighbor, mayor };
 };
 import {
   box,
@@ -87,6 +93,7 @@ import {
   snowman,
 } from './winter-art';
 import { Neighbor } from './neighbor';
+import { MayorAmbush } from './mayor';
 import { Hippo } from './hippo';
 import { Driver } from './driver';
 import { drivers, type DriverId } from './driver-options';
@@ -101,6 +108,7 @@ import {
   fuelStation,
   fuelTurnout,
   hippoSpot,
+  mayorSpot,
   icePatches,
   type Leg,
   legPlan,
@@ -564,11 +572,12 @@ type SceneScenery = {
   focus: Map<string, Vector3>;
   fuelCan?: Group;
   neighbor?: ReturnType<typeof addNeighbor>;
+  mayor?: MayorAmbush;
 };
-function scenery(route: Route, sister: Sister, theme: Theme, neighborModel?: Neighbor) {
+function scenery(route: Route, sister: Sister, theme: Theme, neighborModel?: Neighbor, mayorModel?: GLTF) {
   const built = withWinterArt(theme === 'winter', () =>
     withCartoonArt(theme === 'cartoon', () =>
-      buildScenery(route, sister, theme === 'winter', theme === 'cartoon', neighborModel),
+      buildScenery(route, sister, theme === 'winter', theme === 'cartoon', neighborModel, mayorModel),
     ),
   );
   if (theme === 'cartoon') setToon(built.group, true);
@@ -577,7 +586,14 @@ function scenery(route: Route, sister: Sister, theme: Theme, neighborModel?: Nei
 
 // Winter additions draw from their own random streams so every shared tree, house
 // and pole keeps exactly the same place in both themes.
-function buildScenery(route: Route, sister: Sister, winter: boolean, cartoon: boolean, neighborModel?: Neighbor) {
+function buildScenery(
+  route: Route,
+  sister: Sister,
+  winter: boolean,
+  cartoon: boolean,
+  neighborModel?: Neighbor,
+  mayorModel?: GLTF,
+) {
   const group = new Group(),
     actors = new Group(),
     source = new Group(),
@@ -633,6 +649,13 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, cartoon: bo
     // Gabina grazes on either verge, so keep both clear.
     reserve(hippoSpot.at, hippoSpot.lane, 5);
     reserve(hippoSpot.at, -hippoSpot.lane, 5);
+  }
+  // Andrej Vanderflit waits for voters in a bush just past his billboard.
+  const mayor = real && mayorModel ? new MayorAmbush(route, mayorSpot, mayorModel, winter) : undefined;
+  if (mayor) {
+    actors.add(mayor);
+    reserve(mayorSpot.at, mayorSpot.bushLane, 3.5);
+    reserve(mayorSpot.at + 8, mayorSpot.bushLane - 6, 6);
   }
   const random = rng(route === pizzaRoute ? 583 : 1277);
   const dashGeometry = new BoxGeometry(0.125, 0.01, 2.4);
@@ -984,7 +1007,7 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, cartoon: bo
   const moatForeground = bake(foreground);
   // The traced village spreads trees over the whole map: larger cells keep draw calls down.
   group.add(bake(source, real ? 150 : 68), moatForeground, actors);
-  return { group, actors, homeActor: sister, moatForeground, focus, fuelCan, neighbor } satisfies SceneScenery;
+  return { group, actors, homeActor: sister, moatForeground, focus, fuelCan, neighbor, mayor } satisfies SceneScenery;
 }
 
 function eventScenery(leg: Leg, theme: Theme) {
@@ -1173,7 +1196,7 @@ export class World {
       assets.set(url, pending);
       return pending;
     };
-    const [scooter, driver, neighbor, sister, unicorn, cartoonPeople] = await Promise.all([
+    const [scooter, driver, neighbor, sister, unicorn, mayor, cartoonPeople] = await Promise.all([
       loader.loadAsync(scooterUrl),
       makeDriver(preferredDriver, loadAsset, theme === 'cartoon').catch((error: unknown) => {
         if (preferredDriver === 'janko') throw error;
@@ -1183,9 +1206,10 @@ export class World {
       loader.loadAsync(neighborUrl),
       loader.loadAsync(sisterUrl),
       loader.loadAsync(unicornUrl),
+      loader.loadAsync(mayorModelUrl),
       theme === 'cartoon' ? loadCartoonPeople(loader) : undefined,
     ]);
-    const world = new World(renderer, scooter.scene, driver, neighbor, sister, loadAsset, theme, { unicorn }, cartoonPeople);
+    const world = new World(renderer, scooter.scene, driver, neighbor, sister, mayor, loadAsset, theme, { unicorn }, cartoonPeople);
     try {
       world.selectVehicle(vehicle);
     } catch (error) {
@@ -1201,6 +1225,7 @@ export class World {
     driver: Awaited<ReturnType<typeof makeDriver>>,
     private readonly neighborAsset: GLTF,
     private readonly sisterAsset: GLTF,
+    private readonly mayorAsset: GLTF,
     private readonly loadDriverAsset: LoadDriverAsset,
     theme: Theme,
     private readonly vehicleAssets: VehicleAssets,
@@ -1336,6 +1361,7 @@ export class World {
       this.activeLeg = leg;
     }
     this.placeBillboard();
+    this.active.mayor?.reset();
     this.hippoRunning = null;
     this.hippoLane = leg === 'eggs-return' ? -hippoSpot.lane : hippoSpot.lane;
     this.hippoYaw = eggRoute.coord(hippoSpot.at).yaw + (leg === 'eggs-return' ? 0.18 : Math.PI - 0.18);
@@ -1381,7 +1407,8 @@ export class World {
       let neighbor: Neighbor | undefined;
       if (kind === 'eggs') neighbor = new Neighbor(this.useAsset(cartoon ? cartoon.neighbor : this.neighborAsset));
       const sister = new Sister(cartoon ? cartoon.sister : this.sisterAsset);
-      realm = scenery(kind === 'eggs' ? eggRoute : pizzaRoute, sister, theme, neighbor);
+      const mayor = kind === 'eggs' ? this.useAsset(cartoon ? cartoon.mayor : this.mayorAsset) : undefined;
+      realm = scenery(kind === 'eggs' ? eggRoute : pizzaRoute, sister, theme, neighbor, mayor);
       realms[kind] = realm;
       this.placeResident(realm, theme);
       if (theme === 'cartoon') setToon(realm.actors, true);
@@ -1517,6 +1544,21 @@ export class World {
     }
   }
 
+  /** The mayor leaps out of his bush towards a rider coming from `sign`. */
+  mayorOut(sign: number) {
+    this.active.mayor?.jumpOut(sign);
+  }
+
+  /** The rider caught the mayor: he sails into the field. */
+  mayorHit() {
+    this.active.mayor?.knockOver();
+  }
+
+  /** The rider got by; the mayor's leaflet is now on their screen. */
+  mayorMiss() {
+    this.active.mayor?.handOver();
+  }
+
   /** Gabina gallops across the road to the other verge. */
   hippoRun() {
     if (this.hippoRunning) return;
@@ -1630,7 +1672,17 @@ export class World {
     realm.actors.add(resident);
   }
 
-  quotePoint(speaker: 'home' | 'grandmother' | 'driver' | 'racer' | 'dog') {
+  quotePoint(speaker: 'home' | 'grandmother' | 'driver' | 'racer' | 'dog' | 'mayor') {
+    if (speaker === 'mayor') {
+      const mayor = this.active.mayor?.speaker;
+      if (!mayor?.visible) return null;
+      // Lying in the grass, his voice comes from his head, wherever that ended up.
+      const head = mayor.getObjectByName('Head');
+      const point = head ? head.getWorldPosition(new Vector3()).add(new Vector3(0, 0.45, 0)) : mayor.localToWorld(new Vector3(0, 1.95, 0));
+      point.project(this.camera);
+      // Once he is behind the camera his bubble would wander across the screen.
+      return point.z < 1 ? point : null;
+    }
     if (speaker === 'racer') return this.grandmotherRacer.localToWorld(new Vector3(0, 1.59, 0)).project(this.camera);
     if (speaker === 'dog') return this.passenger.dog.localToWorld(new Vector3(0, 0.62, 0.05)).project(this.camera);
     const actor = speaker === 'driver' ? this.driver : this.active.actors.getObjectByName(speaker);
@@ -1822,6 +1874,7 @@ export class World {
     this.hippo.visible =
       (this.activeLeg === 'eggs' || this.activeLeg === 'eggs-return') && this.passenger.group.visible;
     if (this.hippo.visible) this.animateHippo(dt);
+    this.active.mayor?.update(dt);
     this.animateNeighbor(ride.data.route, dt, speakerSwitchTime, speakerOn);
     for (const [i, wave] of (this.active.neighbor?.waves ?? []).entries()) {
       wave.visible = speakerOn;
