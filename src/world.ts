@@ -36,6 +36,7 @@ import {
   ACESFilmicToneMapping,
 } from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import mayorUrl from '../assets/mayor.png?url';
 import scooterUrl from '../assets/yamaha-xmax.glb?url';
@@ -1184,7 +1185,7 @@ export class World {
 
   static async create(canvas: HTMLCanvasElement, preferredDriver: DriverId, theme: Theme, vehicle: VehicleId) {
     const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    const loader = new GLTFLoader();
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const assets = new Map<string, Promise<GLTF>>();
     const loadAsset: LoadDriverAsset = (id, cartoon = false) => {
       const url = (cartoon && drivers[id].cartoon) || drivers[id].url;
@@ -1378,7 +1379,7 @@ export class World {
   /** Swaps the environment in place. The ride, the camera and every character stay as they are. */
   async setTheme(theme: Theme) {
     if (theme === this.theme) return;
-    if (theme === 'cartoon') this.cartoonPeople ??= await loadCartoonPeople(new GLTFLoader());
+    if (theme === 'cartoon') this.cartoonPeople ??= await loadCartoonPeople(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder));
     this.theme = theme;
     const next = this.realm(theme, realmKind(this.activeLeg));
     next.moatForeground.visible = this.active.moatForeground.visible;

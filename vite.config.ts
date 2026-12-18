@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
+// @ts-expect-error The compressor is a plain script for Node.
+import { compressGlb } from './tools/compress-glb.mjs';
 
 const ASSETS_DIR = 'game-assets';
 const PACKED_TYPES: Record<string, string> = { '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg' };
@@ -28,9 +30,11 @@ function packedAssets(): Plugin {
     async load(id) {
       if (!id.startsWith(PACKED_PREFIX)) return null;
       const file = id.slice(PACKED_PREFIX.length);
-      const bytes = await readFile(file);
-      const hash = createHash('sha256').update(bytes).digest('base64url').slice(0, 8);
       const extension = extname(file);
+      const original = await readFile(file);
+      // Models are compressed on the way (see tools/compress-glb.mjs); the originals stay as they are.
+      const bytes = extension === '.glb' ? await compressGlb(original) : original;
+      const hash = createHash('sha256').update(bytes).digest('base64url').slice(0, 8);
       const script = `${ASSETS_DIR}/${basename(file, extension)}${extension.replace('.', '_')}-${hash}.js`;
       this.emitFile({
         type: 'asset',
