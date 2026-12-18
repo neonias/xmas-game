@@ -620,7 +620,8 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
     } else if (kind === 'fork') {
       const g = new Group();
       orient(g, route, at, side * 7.7, -0.85 * side);
-      box(g, 0x939587, 0, -0.019, 0, 4.0, 0.14, 21);
+      // Side roads sit above the field, so in winter they would show as raised slabs.
+      if (!winter) box(g, 0x939587, 0, -0.019, 0, 4.0, 0.14, 21);
       box(g, 0x5b5948, 2.1, 1.07, 1, 0.075, 2.15, 0.075);
       box(g, 0xd18d37, 2.1, 1.58, 1, 0.122, 0.28, 0.111);
       source.add(g);
@@ -655,7 +656,7 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
         focus.set(kind, actor.position.clone().add(new Vector3(0, 1.02, 0)));
         const paving = new Group();
         orient(paving, route, at, side * (route.halfWidth(at) + 2.25), (-side * Math.PI) / 2);
-        box(paving, 0xb6ab8e, 0, -0.015, 0, kind === 'hubert' ? 16 : 6.4, 0.15, 3.8);
+        box(paving, winter ? shoulder : 0xb6ab8e, 0, -0.015, 0, kind === 'hubert' ? 16 : 6.4, 0.15, 3.8);
         source.add(paving);
       }
     }
@@ -684,7 +685,7 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
   }
 
   if (route === eggRoute) {
-    for (const at of [153, 306]) {
+    for (const at of winter ? [] : [153, 306]) {
       const driveway = new Group();
       orient(driveway, route, at, 7.7, 0.16);
       box(driveway, 0x939587, 0, -0.031, 0, 9, 0.12, 3.8);
@@ -765,12 +766,9 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
           0.075,
         );
         leaf.rotation.z = (random() - 0.5) * 0.8;
-        if (winter) {
-          // Grass tufts are buried: keep a low drift of snow in the same spot.
-          leaf.scale.set(leaf.scale.x * 4, 0.05, leaf.scale.z * 3);
-          leaf.position.y = field.position.y + 0.02;
-          leaf.rotation.z = 0;
-        }
+        // Grass tufts are buried under the snow. Their random draws above still
+        // happen, so the rest of the layout matches the classic theme.
+        if (winter) leaf.removeFromParent();
       }
     }
   }
