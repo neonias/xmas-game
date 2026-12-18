@@ -1,0 +1,221 @@
+<!doctype html>
+<!--
+  Extracts building footprints, roof colours and tree cover for the egg route from the
+  local reference maps in pictures/ (they are not published). Open it in Chromium started
+  with --allow-file-access-from-files, or run tools/trace-egg-map.mjs, which writes
+  src/egg-map.ts from the JSON this page puts in <pre id="out">.
+-->
+<html>
+  <body>
+    <pre id="out">working…</pre>
+    <script>
+      const load = (src) =>
+        new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = reject;
+          img.src = src;
+        });
+      const pixels = (img) => {
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        return { w: c.width, h: c.height, d: ctx.getImageData(0, 0, c.width, c.height).data };
+      };
+
+      // Route centreline clicked off the Google map, from 18 m behind home to grandmother's gate.
+      const route = [
+        [376, 43], [405, 57], [520, 112], [600, 150], [668, 184], [690, 202], [703, 226], [700, 252],
+        [689, 292], [671, 348], [648, 420], [622, 506], [598, 563], [565, 641], [539, 703], [515, 766],
+        [510, 806], [519, 853], [505, 893], [485, 923], [462, 940], [438, 945], [380, 940], [315, 930],
+        [272, 923], [236, 917],
+      ];
+      // Side streets as [half width in metres, ...points]. They meet the route but never cross the stream.
+      const sideRoads = [
+        [2.6, [376, 43], [335, 22], [300, 3], [280, -8]],
+        [2, [333, 28], [328, 80], [322, 142]],
+        [2.2, [704, 224], [722, 195], [745, 160], [775, 120], [812, 90], [850, 62], [856, 30], [858, -5]],
+        [2.2, [850, 62], [905, 105], [960, 150], [1030, 210], [1112, 282]],
+        [2.6, [612, 522], [650, 532], [700, 548], [800, 598], [900, 650], [990, 700], [1112, 772]],
+        [2.4, [1110, 300], [1080, 400], [1055, 490], [1025, 580], [995, 690], [930, 800], [880, 890], [842, 995]],
+        [1.9, [930, 430], [990, 460], [1055, 495]],
+        [2, [215, 458], [300, 500], [400, 550], [480, 590], [560, 630]],
+        [1.9, [520, 862], [545, 895], [570, 935], [598, 995]],
+        [1.9, [236, 917], [190, 924], [140, 938]],
+        [1.9, [930, 800], [880, 870], [830, 910], [900, 935], [962, 948]],
+      ];
+      // Buildings the colour test misses because a label covers them: Potraviny Anmize.
+      const manual = [
+        { x: 688, y: 150, w: 50, d: 30, angle: 0.47 },
+        { x: 668, y: 118, w: 26, d: 20, angle: 0.47 },
+      ];
+      // Map pixels to satellite pixels, fitted on the route ends and two labelled places.
+      const pairs = [
+        [[405, 57], [422, 57]],
+        [[315, 930], [327, 943]],
+        [[609, 119], [630, 121]],
+        [[748, 563], [765, 566]],
+      ];
+
+      function affine(pairs) {
+        // Least squares for sx = a x + b y + c, sy = d x + e y + f.
+        const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], bx = [0, 0, 0], by = [0, 0, 0];
+        for (const [[x, y], [u, v]] of pairs) {
+          const r = [x, y, 1];
+          for (let i = 0; i < 3; i++) {
+            for (let j = 0; j < 3; j++) A[i][j] += r[i] * r[j];
+            bx[i] += r[i] * u;
+            by[i] += r[i] * v;
+          }
+        }
+        const solve = (M, b) => {
+          const m = M.map((row, i) => [...row, b[i]]);
+          for (let i = 0; i < 3; i++) {
+            let p = i;
+            for (let k = i + 1; k < 3; k++) if (Math.abs(m[k][i]) > Math.abs(m[p][i])) p = k;
+            [m[i], m[p]] = [m[p], m[i]];
+            for (let k = 0; k < 3; k++) {
+              if (k === i) continue;
+              const f = m[k][i] / m[i][i];
+              for (let j = i; j < 4; j++) m[k][j] -= f * m[i][j];
+            }
+          }
+          return m.map((row, i) => row[3] / row[i]);
+        };
+        const [a, b, c] = solve(A, bx), [d, e, f] = solve(A, by);
+        return ([x, y]) => [a * x + b * y + c, d * x + e * y + f];
+      }
+
+      function hull(points) {
+        points.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+        const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+        const lower = [], upper = [];
+        for (const p of points) {
+          while (lower.length >= 2 && cross(lower.at(-2), lower.at(-1), p) <= 0) lower.pop();
+          lower.push(p);
+        }
+        for (const p of points.slice().reverse()) {
+          while (upper.length >= 2 && cross(upper.at(-2), upper.at(-1), p) <= 0) upper.pop();
+          upper.push(p);
+        }
+        return lower.slice(0, -1).concat(upper.slice(0, -1));
+      }
+
+      function minRect(points) {
+        const h = hull(points);
+        let best = null;
+        for (let i = 0; i < h.length; i++) {
+          const [x0, y0] = h[i], [x1, y1] = h[(i + 1) % h.length];
+          const angle = Math.atan2(y1 - y0, x1 - x0);
+          const c = Math.cos(angle), s = Math.sin(angle);
+          let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+          for (const [x, y] of h) {
+            const u = x * c + y * s, v = -x * s + y * c;
+            minU = Math.min(minU, u); maxU = Math.max(maxU, u);
+            minV = Math.min(minV, v); maxV = Math.max(maxV, v);
+          }
+          const area = (maxU - minU) * (maxV - minV);
+          if (!best || area < best.area) {
+            const cu = (minU + maxU) / 2, cv = (minV + maxV) / 2;
+            best = { area, angle, w: maxU - minU + 1, d: maxV - minV + 1, cx: cu * c - cv * s, cy: cu * s + cv * c };
+          }
+        }
+        return best;
+      }
+
+      (async () => {
+        const map = pixels(await load('../pictures/home-to-grandmother-top-view-map.png'));
+        const sat = pixels(await load('../pictures/home-to-grandmother-top-view-satellite.png'));
+        const toSat = affine(pairs);
+        const at = (img, x, y) => {
+          const i = (Math.round(y) * img.w + Math.round(x)) * 4;
+          return [img.d[i], img.d[i + 1], img.d[i + 2]];
+        };
+        // Grey buildings, and the pale yellow of shops and businesses.
+        const fill = (r, g, b) =>
+          (Math.abs(r - 232) <= 2 && Math.abs(g - 233) <= 2 && Math.abs(b - 237) <= 2) ||
+          (Math.abs(r - 253) <= 2 && Math.abs(g - 249) <= 2 && Math.abs(b - 239) <= 3);
+        // The blue-grey building outline, but not roads (r below 200), parks (green above blue) or the route.
+        const edge = (r, g, b) => r >= 203 && r <= 233 && b - r >= 3 && b >= 226 && g >= 212 && g <= b + 1;
+        const mask = new Uint8Array(map.w * map.h);
+        for (let y = 0; y < map.h; y++)
+          for (let x = 0; x < map.w; x++) {
+            const [r, g, b] = at(map, x, y);
+            if (fill(r, g, b)) mask[y * map.w + x] = 2;
+            else if (edge(r, g, b)) mask[y * map.w + x] = 1;
+          }
+        const seen = new Uint8Array(map.w * map.h);
+        const buildings = [];
+        for (let start = 0; start < mask.length; start++) {
+          if (!mask[start] || seen[start]) continue;
+          const stack = [start], points = [];
+          let core = 0;
+          seen[start] = 1;
+          while (stack.length) {
+            const p = stack.pop();
+            const x = p % map.w, y = (p / map.w) | 0;
+            points.push([x, y]);
+            if (mask[p] === 2) core++;
+            for (const q of [p - 1, p + 1, p - map.w, p + map.w]) {
+              if (q >= 0 && q < mask.length && mask[q] && !seen[q] && Math.abs((q % map.w) - x) <= 1) {
+                seen[q] = 1;
+                stack.push(q);
+              }
+            }
+          }
+          if (core < 25 || points.length < 45) continue;
+          const rect = minRect(points);
+          // A real footprint fills most of its rectangle; road edges and labels do not.
+          if (points.length / rect.area < 0.55 || Math.min(rect.w, rect.d) < 5) continue;
+          // Roof colour: median of the satellite inside the inner part of the footprint.
+          const c = Math.cos(rect.angle), s = Math.sin(rect.angle);
+          const samples = [];
+          for (let i = -2; i <= 2; i++)
+            for (let j = -2; j <= 2; j++) {
+              const u = (i / 2) * rect.w * 0.3, v = (j / 2) * rect.d * 0.3;
+              const [sx, sy] = toSat([rect.cx + u * c - v * s, rect.cy + u * s + v * c]);
+              if (sx >= 0 && sy >= 0 && sx < sat.w && sy < sat.h) samples.push(at(sat, sx, sy));
+            }
+          const median = (k) => samples.map((p) => p[k]).sort((a, b) => a - b)[samples.length >> 1] ?? 150;
+          buildings.push({
+            x: +rect.cx.toFixed(1), y: +rect.cy.toFixed(1),
+            w: +rect.w.toFixed(1), d: +rect.d.toFixed(1), angle: +rect.angle.toFixed(3),
+            roof: samples.length ? [median(0), median(1), median(2)] : null,
+          });
+        }
+        for (const rect of manual) {
+          const [sx, sy] = toSat([rect.x, rect.y]);
+          buildings.push({ ...rect, roof: at(sat, sx, sy) });
+        }
+        // Tree cover: dark, saturated green on the satellite, away from roads and buildings.
+        const trees = [];
+        const step = 9;
+        for (let y = step / 2; y < map.h; y += step)
+          for (let x = step / 2; x < map.w; x += step) {
+            const jx = x + ((Math.sin(x * 12.9 + y * 78.2) * 43758.5) % 1) * step * 0.6;
+            const jy = y + ((Math.sin(x * 39.3 + y * 11.1) * 24634.6) % 1) * step * 0.6;
+            const [mr, mg, mb] = at(map, jx, jy);
+            if (fill(mr, mg, mb) || edge(mr, mg, mb) || (mr < 200 && mb > mr + 10)) continue;
+            const [sx, sy] = toSat([jx, jy]);
+            if (sx < 2 || sy < 2 || sx >= sat.w - 2 || sy >= sat.h - 2) continue;
+            let r = 0, g = 0, b = 0, sq = 0;
+            for (let i = -2; i <= 2; i++)
+              for (let j = -2; j <= 2; j++) {
+                const p = at(sat, sx + i, sy + j);
+                r += p[0]; g += p[1]; b += p[2];
+                sq += ((p[0] + p[1] + p[2]) / 3) ** 2;
+              }
+            r /= 25; g /= 25; b /= 25;
+            const light = (r + g + b) / 3;
+            // Canopies are dark and mottled with shadow; crop fields are smooth.
+            const texture = Math.sqrt(Math.max(0, sq / 25 - light * light));
+            if (g > r + 6 && g > b + 4 && light < 88 && light > 25 && texture > 11)
+              trees.push([+jx.toFixed(1), +jy.toFixed(1), +(light / 92).toFixed(2)]);
+          }
+        document.querySelector('#out').textContent = JSON.stringify({ route, buildings, trees, sideRoads });
+      })().catch((error) => (document.querySelector('#out').textContent = 'ERROR ' + error));
+    </script>
+  </body>
+</html>

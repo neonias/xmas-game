@@ -61,6 +61,8 @@ import {
   withWinterArt,
 } from './art';
 import { bulb, twinkle } from './lights';
+import { eggHouses, eggSideRoads, eggTrees } from './egg-map';
+import { insideFootprint, routeDistance, sideStreets, tracedVillage, type Footprint } from './village';
 import type { Theme } from './theme';
 import {
   icePatch,
@@ -132,15 +134,16 @@ function grain(color: number, strength: number, repeat: number) {
   return tex;
 }
 
-function bake(group: Group) {
+// Meshes are instanced per ground cell, so off-screen cells can be culled.
+function bake(group: Group, cell = 68) {
   const replacement = new Group();
   const batches = new Map<string, { mesh: Mesh; matrices: Matrix4[] }>();
   group.updateMatrixWorld(true);
   group.traverse((object) => {
     if (!(object instanceof Mesh) || Array.isArray(object.material)) return;
     const center = object.matrixWorld.elements;
-    const column = Math.floor(center[12] / 68);
-    const row = Math.floor(center[14] / 74);
+    const column = Math.floor(center[12] / cell);
+    const row = Math.floor(center[14] / (cell * 1.09));
     const key = `${object.geometry.id}/${object.material.id}/${column}/${row}`;
     const batch = batches.get(key) ?? { mesh: object, matrices: [] as Matrix4[] };
     batch.matrices.push(object.matrixWorld.clone());
@@ -583,12 +586,21 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
   surfaceStrip(route, group, edge, route.length, shoulder, (s) => route.halfWidth(s) + 0.72, -0.035);
   const fuelCan = turnout ? addFuelStation(source, actors, route) : undefined;
   const neighbor = neighborModel ? addNeighbor(source, actors, route, neighborModel) : undefined;
+  // The egg route is traced from the real map: its houses, side streets and trees.
+  const real = route === eggRoute;
+  const reserved: { x: number; z: number; r: number }[] = [];
+  const reserve = (at: number, lane: number, r: number) => {
+    const { position } = route.coord(at, lane);
+    reserved.push({ x: position.x, z: position.z, r });
+  };
+  if (neighbor) reserve(neighborStop.at, 12.35, 9);
+  if (real) reserve(81, -route.halfWidth(81) - 2.8, 4);
   const random = rng(route === pizzaRoute ? 583 : 1277);
   const dashGeometry = new BoxGeometry(0.125, 0.01, 2.4);
   for (let s = 5; s < route.length - 3; s += 7.8) {
     if (
       route.moats.some((m) => Math.abs(s - m.at) < m.gap / 2 + RAMP_LENGTH + 1) ||
-      (route === eggRoute && s > 330)
+      (real && s > route.moats[0].at)
     )
       continue;
     const dash = new Mesh(dashGeometry, roadPaint);
@@ -618,13 +630,16 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
       }
       source.add(g);
     } else if (kind === 'fork') {
-      const g = new Group();
-      orient(g, route, at, side * 7.7, -0.85 * side);
-      // Side roads sit above the field, so in winter they would show as raised slabs.
-      if (!winter) box(g, 0x939587, 0, -0.019, 0, 4.0, 0.14, 21);
-      box(g, 0x5b5948, 2.1, 1.07, 1, 0.075, 2.15, 0.075);
-      box(g, 0xd18d37, 2.1, 1.58, 1, 0.122, 0.28, 0.111);
-      source.add(g);
+      // Striped guide posts on the grass between the two roads (home-to-grandmother-8.png).
+      for (const [dAt, lane] of [
+        [3, route.halfWidth(at) + 1.4],
+        [9, route.halfWidth(at) + 3.2],
+      ]) {
+        const g = new Group();
+        orient(g, route, at + dAt, side * lane);
+        for (let i = 0; i < 6; i++) drum(g, i % 2 ? 0x1f1f1f : 0xe58a26, 0, 0.12 + i * 0.22, 0, 0.05, 0.22);
+        source.add(g);
+      }
     } else if (kind === 'notice') {
       const g = new Group();
       orient(g, route, at, side * 5, Math.PI * 0.13);
@@ -636,8 +651,29 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
     } else {
       const g = house(kind);
       const lane =
-        side * (kind === 'home' ? 11 : kind === 'hubert' ? 13 : kind === 'grandmother' ? 10.1 : 12.6);
+        side *
+        (kind === 'home'
+          ? 11
+          : kind === 'hubert'
+            ? 13
+            : kind === 'grandmother'
+              ? 10.1
+              : kind === 'busstop'
+                ? route.halfWidth(at) + 2.6
+                : kind === 'pavilion'
+                  ? 15
+                  : kind === 'hall'
+                    ? 13.5
+                    : 12.6);
       orient(g, route, at, lane, (-side * Math.PI) / 2);
+      if (landmark.place) {
+        const [x, z, yaw] = landmark.place;
+        g.position.set(x, route.terrainHeight(z), z);
+        g.rotation.y = yaw;
+        reserved.push({ x, z, r: 13 });
+      } else {
+        reserve(at, lane, kind === 'busstop' ? 3.5 : kind === 'grandmother' ? 7 : 9);
+      }
       source.add(g);
       if (kind === 'home' || kind === 'hubert' || kind === 'grandmother') {
         const actor = kind === 'home' ? sister : person(kind === 'hubert' ? 'seller' : 'grandmother');
@@ -684,21 +720,43 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
     }
   }
 
-  if (route === eggRoute) {
-    for (const at of winter ? [] : [153, 306]) {
-      const driveway = new Group();
-      orient(driveway, route, at, 7.7, 0.16);
-      box(driveway, 0x939587, 0, -0.031, 0, 9, 0.12, 3.8);
-      source.add(driveway);
+  let footprints: Footprint[] = [];
+  const toRoad = routeDistance(route);
+  const nearStreet = (() => {
+    const points: [number, number, number][] = [];
+    if (real) {
+      for (const [halfWidth, ...line] of eggSideRoads) {
+        for (let i = 1; i < line.length; i++) {
+          const [ax, az] = line[i - 1],
+            [bx, bz] = line[i];
+          const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 2);
+          for (let j = 0; j <= steps; j++) points.push([MathUtils.lerp(ax, bx, j / steps), MathUtils.lerp(az, bz, j / steps), halfWidth]);
+        }
+      }
     }
-    for (let j = 0; j < 20; j++) {
-      const at = 488 + j * 2.7;
-      const loc = route.coord(at, -route.halfWidth(at) - 1.23);
-      oval(source, winter ? 0xeef3f7 : j % 3 === 0 ? 0xc1aa39 : 0x9ca145, loc.position.x, 0.63, loc.position.z, 1.02, 0.92, 1.61);
-      oval(source, winter ? 0x52684f : 0x668045, loc.position.x - 0.49, 0.56, loc.position.z - 0.53, 0.94, 0.9, 1.52);
+    return (x: number, z: number, margin: number) =>
+      points.some(([px, pz, halfWidth]) => (px - x) ** 2 + (pz - z) ** 2 < (halfWidth + margin) ** 2);
+  })();
+  if (real) {
+    const village = tracedVillage(
+      route,
+      eggHouses,
+      (x, z, radius) => reserved.some((zone) => Math.hypot(zone.x - x, zone.z - z) < zone.r + radius * 0.7),
+      winter,
+    );
+    footprints = village.footprints;
+    source.add(village.group);
+    group.add(sideStreets(route, eggSideRoads, winter ? shoulder : asphalt));
+    // A hedge before grandmother's gate (home-to-grandmother-9.png).
+    for (let j = 0; j < 12; j++) {
+      const at = 652 + j * 2.6;
+      const loc = route.coord(at, route.halfWidth(at) + 1.5);
+      oval(source, winter ? 0xeef3f7 : 0x5f7d45, loc.position.x, loc.position.y + 0.55, loc.position.z, 1.0, 0.85, 1.5);
+      oval(source, winter ? 0x52684f : 0x4d6b3b, loc.position.x + 0.3, loc.position.y + 0.5, loc.position.z - 0.4, 0.9, 0.8, 1.4);
     }
+    // The old willow across from the notice board (home-to-grandmother-10.png).
     const roadside = new Group();
-    orient(roadside, route, 624, -route.halfWidth(624) - 2.5);
+    orient(roadside, route, 700, -route.halfWidth(700) - 2.5);
     rod(roadside, 0x75624c, [0, 0, 0], [0.15, 7.6, 0.38], 0.45, true);
     for (const dir of [-1, 1]) {
       rod(roadside, 0x75624c, [0, 2.5, 0], [dir * 1.05, 5.25, 0.25], 0.21, true);
@@ -707,6 +765,16 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
       rod(roadside, 0x786952, [dir * 0.78, 7.0, 0.95], [dir * 1.4, 8.35, 1.8], 0.068, true);
     }
     source.add(roadside);
+    // Tall pines on the right after the bend (home-to-grandmother-4.png).
+    for (const [at, lane, height] of [
+      [226, 6.6, 11.5],
+      [233, 8.4, 13],
+      [240, 6.9, 12],
+    ]) {
+      const pine = tree(height, 1.9, 3, true, winter && at === 233);
+      orient(pine, route, at, -lane);
+      source.add(pine);
+    }
   }
 
   for (let at = 63; at < route.length - 13; at += 33) {
@@ -718,6 +786,7 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
     const side = at % 2 > 0 ? 1 : -1;
     if (turnout && side < 0 && at >= fuelStation.entry - 8 && at <= fuelStation.exit + 4) continue;
     const loc = route.coord(at, side * (route.halfWidth(at) + 2.48));
+    if (insideFootprint(footprints, loc.position.x, loc.position.z, 0.6)) continue;
     const pole = box(source, 0x797367, loc.position.x, loc.position.y + 2.9, loc.position.z, 0.157, 6, 0.156);
     pole.rotation.z = (random() - 0.5) * 0.045;
     box(source, 0x635c50, loc.position.x, loc.position.y + 5.75, loc.position.z, 1.38, 0.092, 0.1);
@@ -732,7 +801,25 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
   const trees = Array.from({ length: 10 }, (_, i) =>
     tree(4.0 + i * 0.38, 1.32 + (i % 3) * 0.29, i, winter ? i % 2 === 0 : i % 4 === 0, winter && (i === 0 || i === 6)),
   );
+  if (real) {
+    // Trees where the satellite shows canopy, thinned further from the road.
+    for (const [i, [x, z, shade]] of eggTrees.entries()) {
+      const near = toRoad(x, z);
+      const hash = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+      if (near.distance > 120 && hash > 0.45) continue;
+      if (near.distance < route.halfWidth(near.at) + 3.4) continue;
+      if (insideFootprint(footprints, x, z, 1.6) || nearStreet(x, z, 1.4)) continue;
+      if (reserved.some((zone) => Math.hypot(zone.x - x, zone.z - z) < zone.r)) continue;
+      if (route.moats.some((moat) => Math.abs(near.at - moat.at) < 10 && near.distance < 20)) continue;
+      const sample = trees[Math.floor(hash * 997) % trees.length].clone();
+      sample.position.set(x, route.terrainHeight(z), z);
+      sample.rotation.y = hash * 6.28;
+      sample.scale.setScalar(0.75 + (1 - shade) * 0.45 + hash * 0.25);
+      sceneryAt(near.at).add(sample);
+    }
+  }
   for (let s = 7; s < route.length - 5; s += 5.8) {
+    if (real) break;
     for (const sign of [-1, 1]) {
       if (turnout && sign < 0 && s >= fuelStation.entry - 5 && s <= fuelStation.exit + 4) continue;
       const clear =
@@ -774,7 +861,7 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
   }
 
   for (let s = 0; s < route.length; s += 13) {
-    const onVillage = route === eggRoute ? s < 215 || s > 470 : s < 77 || s > 507;
+    const onVillage = !real && (s < 77 || s > 507);
     if (!onVillage || route.landmarks.some((p) => Math.abs(p.at - s) < 20)) continue;
     if (random() > 0.28) {
       const sign = random() > 0.47 ? 1 : -1;
@@ -786,17 +873,36 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
   }
   for (const sign of [-1, 1]) {
     for (let i = 0; i < 20; i++) {
-      const x = sign * (sign < 0 ? 120 : 174) + sign * random() * 100;
+      // The traced village spans about 600 m, so the egg route's hills stand beyond it.
+      const x = real ? 25 + sign * (390 + random() * 120) : sign * (sign < 0 ? 120 : 174) + sign * random() * 100;
+      const z = real ? -220 + i * 48 : -30 + i * 39;
       oval(
         source,
         (winter ? [0xcdd6df, 0xc3ccd6, 0xd6dee6, 0xbfc9d3] : [0x788365, 0x748468, 0x818b6d, 0x829077])[i % 4],
         x,
-        -9,
-        -30 + i * 39,
+        -9 + route.terrainHeight(z),
+        z,
         30 + random() * 40,
         14 + random() * 21,
         42 + random() * 75,
       );
+    }
+  }
+  if (real) {
+    for (let i = 0; i < 14; i++) {
+      const x = -280 + i * 50 + random() * 20;
+      for (const z of [-260, 760]) {
+        oval(
+          source,
+          (winter ? [0xcdd6df, 0xc3ccd6, 0xd6dee6] : [0x788365, 0x748468, 0x818b6d])[i % 3],
+          x,
+          -9 + route.terrainHeight(z),
+          z,
+          40 + random() * 30,
+          16 + random() * 20,
+          30 + random() * 30,
+        );
+      }
     }
   }
   if (winter) {
@@ -812,8 +918,11 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
         (turnout && side < 0 && at >= fuelStation.entry - 8 && at <= fuelStation.exit + 4)
       )
         continue;
+      const lane = side * (route.halfWidth(at) + 1.55 + festive() * 1.2);
+      const spot = route.coord(at, lane).position;
+      if (insideFootprint(footprints, spot.x, spot.z, 1) || nearStreet(spot.x, spot.z, 1)) continue;
       const figure = snowman(count++);
-      orient(figure, route, at, side * (route.halfWidth(at) + 1.55 + festive() * 1.2), -side * Math.PI / 2 + (festive() - 0.5) * 0.9);
+      orient(figure, route, at, lane, -side * Math.PI / 2 + (festive() - 0.5) * 0.9);
       figure.position.y -= 0.12;
       figure.scale.setScalar(0.9 + festive() * 0.25);
       sceneryAt(at).add(figure);
@@ -828,7 +937,8 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
   }
   moatAndRamp(source, foreground, route, winter);
   const moatForeground = bake(foreground);
-  group.add(bake(source), moatForeground, actors);
+  // The traced village spreads trees over the whole map: larger cells keep draw calls down.
+  group.add(bake(source, real ? 150 : 68), moatForeground, actors);
   return { group, actors, homeActor: sister, moatForeground, focus, fuelCan, neighbor } satisfies SceneScenery;
 }
 

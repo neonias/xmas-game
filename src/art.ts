@@ -702,7 +702,8 @@ export function neighborHouse() {
   return g;
 }
 
-export function house(kind: 'home' | 'hubert' | 'grandmother' | 'church' | 'hall' | 'village') {
+export type HouseKind = 'home' | 'hubert' | 'grandmother' | 'church' | 'hall' | 'village' | 'busstop' | 'pavilion';
+export function house(kind: HouseKind) {
   const g = new Group();
   g.name = kind;
   if (kind === 'home') {
@@ -759,16 +760,90 @@ export function house(kind: 'home' | 'hubert' | 'grandmother' | 'church' | 'hall
       box(g, 0x9f9b8c, -2.41, 0.1 + i * 0.092, 4.08 - i * 0.239, 1.45, 0.2 + i * 0.18, 0.29);
     fence(g, 8.56, 4.81, 'wood');
   } else if (kind === 'church') {
-    box(g, 0xe1c7a6, 0, 2.3, 0, 9.7, 4.6, 6.18);
-    hipRoof(g, 10.24, 6.8, 4.55, 2.4);
-    box(g, 0xdcbd98, 3.95, 4.68, 0.78, 3.12, 9.36, 3.38);
-    hipRoof(g, 3.7, 4, 9.46, 0.75, 0x974f36, 0.2);
-    box(g, 0x7a7764, 3.95, 7.52, 2.5, 1.56, 1.16, 0.08);
-    for (const x of [-2.7, -0.15]) windowUnit(g, x, 2.52, 3.13, 0.92, 1.77);
+    // White village church with a front tower and a red onion dome (church-front-view.png).
+    const white = 0xf2efe6,
+      trim = 0xe2dccd,
+      dome = 0x9a3b2b;
+    box(g, 0xb9b3a5, 0, 0.3, -2.5, 8.4, 0.6, 15.4);
+    box(g, white, 0, 3.25, -3, 7.6, 5.9, 13.6);
+    hipRoof(g, 8.4, 14.4, 6.2, 3.1, 0x9b4f38, 0.62);
+    // Apse at the back.
+    box(g, white, 0, 2.7, -10.6, 5.2, 4.8, 2.6);
+    hipRoof(g, 5.8, 3.2, 5.1, 1.4, 0x9b4f38, 0.1);
+    for (const z of [-0.6, -4, -7.4]) {
+      for (const x of [-3.83, 3.83]) {
+        box(g, glassSurface(), x, 3.9, z, 0.06, 2.1, 0.95);
+        box(g, trim, x, 5.05, z, 0.08, 0.22, 1.2);
+      }
+    }
+    // The tower stands in front of the nave.
+    box(g, white, 0, 6.4, 4.85, 3.4, 12.8, 3.1);
+    for (const y of [4.3, 8.6, 12.4]) box(g, trim, 0, y, 4.85, 3.55, 0.22, 3.25);
+    box(g, 0x6d4a30, 0, 1.35, 6.42, 1.35, 2.7, 0.08);
+    oval(g, 0x6d4a30, 0, 2.7, 6.42, 0.68, 0.6, 0.06);
+    oval(g, trim, 0, 5.4, 6.43, 0.55, 0.55, 0.05);
+    box(g, glassSurface(), 0, 7.4, 6.42, 0.6, 1.4, 0.05);
+    for (const x of [-1.71, 1.71]) box(g, glassSurface(), x, 10.6, 4.85, 0.05, 1.2, 0.55);
+    box(g, glassSurface(), 0, 10.6, 6.42, 0.55, 1.2, 0.05);
+    drum(g, white, 0, 13.25, 4.85, 1.35, 0.9);
+    oval(g, dome, 0, 14.4, 4.85, 1.55, 1.25, 1.55);
+    drum(g, dome, 0, 15.5, 4.85, 0.42, 0.9, true);
+    oval(g, dome, 0, 16.2, 4.85, 0.5, 0.55, 0.5);
+    rod(g, dome, [0, 16.6, 4.85], [0, 17.3, 4.85], 0.12, true);
+    box(g, 0x4f4a3c, 0, 17.95, 4.85, 0.07, 1.25, 0.07);
+    box(g, 0x4f4a3c, 0, 18.2, 4.85, 0.6, 0.07, 0.07);
+    // Steps up to the door, with a wayside cross beside them.
+    for (let i = 0; i < 4; i++) box(g, 0xa9a293, 0, 0.12 + i * 0.16, 7.6 - i * 0.35, 4.4 - i * 0.3, 0.24, 1.4);
+    box(g, 0x3d3a34, 3.6, 1.5, 7.4, 0.12, 3, 0.12);
+    box(g, 0x3d3a34, 3.6, 2.4, 7.4, 1.1, 0.1, 0.1);
   } else if (kind === 'hall') {
-    box(g, 0xcdcebd, 0, 2.65, 0, 13.1, 5.3, 7.7);
-    box(g, winterArt ? snowRoof : 0x8c9185, 0, 5.26, 0, 13.5, 0.29, 8);
-    for (let i = 0; i < 3; i++) windowUnit(g, -4 + i * 3.86, 1.9, 3.89, 1.63, 0.88);
+    // Fire station with its hose tower and an aerial (home-to-grandmother-2.png).
+    const wall = 0xead9bd,
+      plinth = 0xc98c76;
+    box(g, plinth, 0, 0.45, 0, 11.2, 0.9, 7.2);
+    box(g, wall, 0, 2.05, 0, 11, 3.3, 7);
+    hipRoof(g, 11.9, 7.9, 3.7, 2.6, 0xb0563c, 0.45);
+    windowUnit(g, -3.4, 2.1, 3.56, 2.1, 1.0);
+    windowUnit(g, 0.2, 2.1, 3.56, 1.1, 1.1);
+    box(g, 0x5d4a3c, 2.9, 1.25, 3.56, 1.1, 2.3, 0.12);
+    const tower = new Group();
+    tower.position.set(4.6, 0, -1.2);
+    box(tower, wall, 0, 4.9, 0, 2.9, 9.8, 2.9);
+    box(tower, plinth, 0, 0.5, 0, 3, 1, 3);
+    for (const y of [5.6, 8.3]) {
+      box(tower, glassSurface(), -0.45, y, 1.47, 0.42, 1.1, 0.05);
+      box(tower, glassSurface(), 0.45, y, 1.47, 0.42, 1.1, 0.05);
+    }
+    hipRoof(tower, 3.4, 3.4, 9.8, 1.3, 0xb0563c, 0.05);
+    for (const x of [-0.25, 0.25]) rod(tower, 0xb6b8b4, [x, 10.6, -0.2], [x, 16.5, -0.2], 0.035);
+    for (let y = 11; y < 16.5; y += 0.7) box(tower, 0xb6b8b4, 0, y, -0.2, 0.55, 0.035, 0.035);
+    g.add(tower);
+  } else if (kind === 'busstop') {
+    // Bus shelter at the bend (home-to-grandmother-3.png).
+    const blue = 0x2f5f9e,
+      yellow = 0xe0b43c;
+    box(g, 0x9c9a92, 0, 0.05, 0, 3.6, 0.1, 1.9);
+    box(g, blue, 0, 1.2, -0.8, 3.3, 2.2, 0.1);
+    for (const x of [-1.62, 1.62]) box(g, yellow, x, 1.2, -0.15, 0.1, 2.2, 1.4);
+    box(g, blue, 0, 2.38, -0.2, 3.6, 0.14, 1.75);
+    box(g, yellow, 0, 2.28, 0.66, 3.6, 0.12, 0.06);
+    box(g, 0x8b6b48, 0, 0.5, -0.55, 2.6, 0.08, 0.4);
+    // The notice board beside it.
+    for (const x of [-3.4, -2.2]) box(g, 0x5e4d3e, x, 0.9, 0.2, 0.1, 1.8, 0.1);
+    box(g, 0x584536, -2.8, 1.45, 0.2, 1.35, 0.85, 0.1);
+    box(g, 0xf2e5bf, -2.8, 1.45, 0.26, 1.15, 0.65, 0.02);
+    box(g, 0x76604a, -2.8, 1.98, 0.2, 1.55, 0.1, 0.4);
+  } else if (kind === 'pavilion') {
+    // The low shop with a glazed porch after the bend (home-to-grandmother-4.png).
+    box(g, 0x8f8a80, 0, 0.3, 0, 12.6, 0.6, 7.2);
+    box(g, 0xd9d2c2, 0, 1.9, -1.2, 12, 2.6, 4.6);
+    box(g, 0xcfc6b4, 0, 3.32, 0, 12.8, 0.26, 7.6);
+    if (winterArt) box(g, snowRoof, 0, 3.5, 0, 12.6, 0.12, 7.4);
+    for (let i = 0; i < 7; i++) box(g, 0xb08a55, -6 + i * 2, 1.9, 3.4, 0.14, 2.6, 0.14);
+    box(g, 0xc29a62, 0, 3.05, 3.4, 12.2, 0.2, 0.18);
+    box(g, glassSurface(), 0, 1.95, 1.12, 11.4, 1.5, 0.05);
+    box(g, 0xa53b32, -3.6, 2.6, 1.2, 1.2, 0.55, 0.08);
+    box(g, 0x9aa09c, -5, 0.75, 3.9, 0.06, 0.9, 2.5);
   } else {
     box(g, facade, 0, 1.81, 0, 7.6, 3.62, 5.85);
     hipRoof(g, 8.45, 6.4, 3.57, 2.25, 0x746253);

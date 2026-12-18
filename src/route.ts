@@ -1,12 +1,24 @@
 import { CatmullRomCurve3, MathUtils, Vector3 } from 'three';
+import { eggRoutePoints } from './egg-map';
 
 export type Leg = 'outbound' | 'delivery' | 'eggs' | 'eggs-return' | 'neighbor';
 export type Hazard = { kind: 'pothole' | 'tree'; at: number; lane: number; width: number };
 export type Moat = { at: number; gap: number };
 export type Coin = { id: string; at: number; lane: number };
 export type LandmarkKind =
-  'home' | 'hubert' | 'grandmother' | 'church' | 'hall' | 'bridge' | 'fence' | 'fork' | 'notice';
-export type Landmark = { kind: LandmarkKind; at: number; side: number };
+  | 'home'
+  | 'hubert'
+  | 'grandmother'
+  | 'church'
+  | 'hall'
+  | 'bridge'
+  | 'fence'
+  | 'fork'
+  | 'notice'
+  | 'busstop'
+  | 'pavilion';
+/** `place` puts a landmark at a world position and facing instead of beside the road. */
+export type Landmark = { kind: LandmarkKind; at: number; side: number; place?: [x: number, z: number, yaw: number] };
 type Point = [x: number, z: number];
 
 export class Route {
@@ -88,48 +100,35 @@ export function fuelTurnout(at: number) {
   return 5.3 * MathUtils.smoothstep(at, entry, 205) * (1 - MathUtils.smoothstep(at, 224, exit));
 }
 
-// The second route compresses the ten reference views into connected drivable sections.
+// The second route follows Google Maps from Dolné Otrokovce 130 to grandmother's gate, 1:1.
+// The road drops from the bend at the bus stop to the stream and climbs again after the
+// western side road, up to grandmother's house.
+export const EGG_FINISH = 719;
 export const eggRoute = new Route(
-  [
-    [0, -18],
-    [0, 42],
-    [6, 105],
-    [28, 161],
-    [34, 214],
-    [11, 265],
-    [-7, 324],
-    [-13, 374],
-    [1, 415],
-    [25, 452],
-    [30, 504],
-    [45, 535],
-    [79, 566],
-    [90, 618],
-    [90, 660],
-  ],
+  eggRoutePoints,
   [
     [0, 4.7],
-    [295, 4.7],
-    [354, 3.65],
-    [461, 3.65],
-    [527, 3.35],
+    [352, 4.7],
+    [392, 3.65],
+    [575, 3.65],
     [600, 3.35],
   ],
   [
     { kind: 'home', at: 18, side: -1 },
-    { kind: 'church', at: 95, side: 1 },
-    { kind: 'hall', at: 160, side: -1 },
-    { kind: 'bridge', at: 295, side: 1 },
-    { kind: 'fence', at: 404, side: 1 },
-    { kind: 'fork', at: 472, side: 1 },
-    { kind: 'notice', at: 617, side: 1 },
-    { kind: 'grandmother', at: 692, side: 1 },
+    { kind: 'hall', at: 52, side: 1 },
+    // The church stands at the top of the side street that leaves the bend.
+    { kind: 'church', at: 188, side: 1, place: [132.8, 26.6, -0.39] },
+    { kind: 'busstop', at: 203, side: 1 },
+    { kind: 'pavilion', at: 240, side: 1 },
+    { kind: 'bridge', at: 362, side: 1 },
+    { kind: 'fence', at: 515, side: 1 },
+    { kind: 'fork', at: 577, side: 1 },
+    { kind: 'notice', at: 695, side: 1 },
+    { kind: 'grandmother', at: EGG_FINISH, side: 1 },
   ],
-  [
-    { at: 258, gap: 6.8 },
-    { at: 555, gap: 7 },
-  ],
-  (z) => 11 * MathUtils.smoothstep(z, 532, 648),
+  // The stream crosses the road once, at the old bridge by the 1325 junction.
+  [{ at: 362, gap: 6.8 }],
+  (z) => 7 * (1 - MathUtils.smoothstep(z, 88, 185)) + 12 * MathUtils.smoothstep(z, 338, 478),
 );
 
 export const pizzaCoins: Coin[] = [
@@ -187,35 +186,35 @@ export const legPlan: Record<Leg, { route: Route; start: number; finish: number;
   eggs: {
     route: eggRoute,
     start: 18,
-    finish: 692,
+    finish: EGG_FINISH,
     hazards: [
       { kind: 'pothole', at: 72, lane: 1.9, width: 0.82 },
       { kind: 'tree', at: 127, lane: -2.8, width: 1.55 },
       { kind: 'pothole', at: 183, lane: -0.8, width: 0.76 },
-      { kind: 'tree', at: 220, lane: 2.75, width: 1.55 },
-      { kind: 'pothole', at: 330, lane: 1.7, width: 0.63 },
-      { kind: 'tree', at: 392, lane: -2.4, width: 1.25 },
-      { kind: 'pothole', at: 455, lane: 0.95, width: 0.67 },
-      { kind: 'tree', at: 508, lane: 2.3, width: 1.18 },
-      { kind: 'pothole', at: 604, lane: -1.55, width: 0.75 },
-      { kind: 'tree', at: 656, lane: -2.2, width: 1.2 },
+      { kind: 'tree', at: 250, lane: 2.75, width: 1.55 },
+      { kind: 'pothole', at: 318, lane: 1.7, width: 0.63 },
+      { kind: 'tree', at: 430, lane: -2.4, width: 1.25 },
+      { kind: 'pothole', at: 492, lane: 0.95, width: 0.67 },
+      { kind: 'tree', at: 545, lane: 2.3, width: 1.18 },
+      { kind: 'pothole', at: 625, lane: -1.55, width: 0.75 },
+      { kind: 'tree', at: 680, lane: -2.2, width: 1.2 },
     ],
   },
   'eggs-return': {
     route: eggRoute,
-    start: 692,
+    start: EGG_FINISH,
     finish: 18,
     hazards: [
-      { kind: 'pothole', at: 648, lane: 1.65, width: 0.7 },
-      { kind: 'tree', at: 594, lane: 2.2, width: 1.25 },
-      { kind: 'pothole', at: 522, lane: -1.55, width: 0.72 },
-      { kind: 'tree', at: 475, lane: -2.35, width: 1.3 },
-      { kind: 'pothole', at: 410, lane: 0.6, width: 0.65 },
-      { kind: 'tree', at: 348, lane: 2.45, width: 1.3 },
-      { kind: 'pothole', at: 306, lane: -1.75, width: 0.74 },
-      { kind: 'tree', at: 203, lane: -2.75, width: 1.45 },
-      { kind: 'pothole', at: 145, lane: 2.3, width: 0.75 },
-      { kind: 'tree', at: 92, lane: 2.85, width: 1.55 },
+      { kind: 'pothole', at: 690, lane: 1.65, width: 0.7 },
+      { kind: 'tree', at: 640, lane: 2.2, width: 1.25 },
+      { kind: 'pothole', at: 585, lane: -1.55, width: 0.72 },
+      { kind: 'tree', at: 530, lane: -2.35, width: 1.3 },
+      { kind: 'pothole', at: 470, lane: 0.6, width: 0.65 },
+      { kind: 'tree', at: 425, lane: 2.45, width: 1.3 },
+      { kind: 'pothole', at: 330, lane: -1.75, width: 0.74 },
+      { kind: 'tree', at: 268, lane: -2.75, width: 1.45 },
+      { kind: 'pothole', at: 190, lane: 2.3, width: 0.75 },
+      { kind: 'tree', at: 140, lane: 2.85, width: 1.55 },
     ],
   },
 };
@@ -249,12 +248,12 @@ export const icePatches = new Map<Route, IcePatch[]>([
   [
     eggRoute,
     [
-      { at: 110, lane: 1.1, length: 6, halfWidth: 1.15, push: -1 },
-      { at: 164, lane: -1.3, length: 6.5, halfWidth: 1.2, push: 1 },
-      { at: 370, lane: 0.8, length: 5.5, halfWidth: 1.05, push: -1 },
-      { at: 432, lane: -0.9, length: 5.5, halfWidth: 1.05, push: 1 },
-      { at: 491, lane: 0.6, length: 5.5, halfWidth: 1.0, push: -1 },
-      { at: 626, lane: 0, length: 5.5, halfWidth: 1.0, push: 1 },
+      { at: 108, lane: 1.1, length: 6, halfWidth: 1.15, push: -1 },
+      { at: 160, lane: -1.3, length: 6.5, halfWidth: 1.2, push: 1 },
+      { at: 293, lane: 0.8, length: 6, halfWidth: 1.1, push: -1 },
+      { at: 452, lane: -0.9, length: 5.5, halfWidth: 1.05, push: 1 },
+      { at: 510, lane: 0.6, length: 5.5, halfWidth: 1.0, push: -1 },
+      { at: 606, lane: 0, length: 5.5, halfWidth: 1.0, push: 1 },
     ],
   ],
 ]);
