@@ -74,6 +74,7 @@ import {
   snowman,
 } from './winter-art';
 import { Neighbor } from './neighbor';
+import { Hippo } from './hippo';
 import { Driver } from './driver';
 import { drivers, type DriverId } from './driver-options';
 import { Sister } from './sister';
@@ -86,6 +87,7 @@ import {
   eggRoute,
   fuelStation,
   fuelTurnout,
+  hippoSpot,
   icePatches,
   type Leg,
   legPlan,
@@ -594,7 +596,10 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
     reserved.push({ x: position.x, z: position.z, r });
   };
   if (neighbor) reserve(neighborStop.at, 12.35, 9);
-  if (real) reserve(81, -route.halfWidth(81) - 2.8, 4);
+  if (real) {
+    reserve(81, -route.halfWidth(81) - 2.8, 4);
+    reserve(hippoSpot.at, hippoSpot.lane, 5);
+  }
   const random = rng(route === pizzaRoute ? 583 : 1277);
   const dashGeometry = new BoxGeometry(0.125, 0.01, 2.4);
   for (let s = 5; s < route.length - 3; s += 7.8) {
@@ -1068,6 +1073,7 @@ export class World {
   private currentDriver: DriverId;
   private readonly driverModels = new Map<DriverId, ReturnType<typeof makeDriver>>();
   private readonly grandmotherRacer = new GrandmotherRacer();
+  private readonly hippo = new Hippo();
   private readonly driverPosition = new Vector3();
   private readonly cargo = pizzaBox();
   private readonly eggs = new EggBasket();
@@ -1165,6 +1171,7 @@ export class World {
     this.active = this.realm(theme, 'pizza');
     this.reactions = eventScenery('outbound', theme);
     this.moatStage.setFestive(theme === 'winter');
+    this.hippo.setFestive(theme === 'winter');
     this.applyAtmosphere();
     this.scene.add(this.active.group, this.reactions.stage);
     new ResizeObserver(() => this.resize()).observe(this.renderer.domElement);
@@ -1199,7 +1206,11 @@ export class World {
     });
     this.sunlight.shadow.normalBias = 0.035;
     this.sunlight.shadow.bias = -0.00015;
-    this.scene.add(this.rig, this.grandmotherRacer);
+    this.scene.add(this.rig, this.grandmotherRacer, this.hippo);
+    const spot = eggRoute.coord(hippoSpot.at, hippoSpot.lane);
+    this.hippo.position.copy(spot.position);
+    // Side-on to the road with the head turned a little towards it.
+    this.hippo.rotation.y = spot.yaw + Math.PI / 2 + 1.1;
     this.scene.add(this.heldBasket, this.snack, this.fallenEgg);
     this.rig.add(this.body);
     this.body.add(this.scooter, this.driver, this.passenger.group);
@@ -1299,6 +1310,7 @@ export class World {
     this.scene.add(this.reactions.stage);
     this.placeBillboard();
     this.moatStage.setFestive(theme === 'winter');
+    this.hippo.setFestive(theme === 'winter');
     this.applyAtmosphere();
   }
 
@@ -1413,8 +1425,9 @@ export class World {
     realm.actors.add(resident);
   }
 
-  quotePoint(speaker: 'home' | 'grandmother' | 'driver' | 'racer') {
+  quotePoint(speaker: 'home' | 'grandmother' | 'driver' | 'racer' | 'dog') {
     if (speaker === 'racer') return this.grandmotherRacer.localToWorld(new Vector3(0, 1.59, 0)).project(this.camera);
+    if (speaker === 'dog') return this.passenger.dog.localToWorld(new Vector3(0, 0.62, 0.05)).project(this.camera);
     const actor = speaker === 'driver' ? this.driver : this.active.actors.getObjectByName(speaker);
     return actor ? actor.localToWorld(new Vector3(0, 1.79, 0)).project(this.camera) : null;
   }
@@ -1600,6 +1613,13 @@ export class World {
     }
     this.clock += Math.min(0.1, dt);
     this.animateRacer(ride, shot, raceIntroTime, handoffTime, driving);
+    // Gabina grazes beside the egg route only when the dog rides along.
+    this.hippo.visible =
+      (this.activeLeg === 'eggs' || this.activeLeg === 'eggs-return') && this.passenger.group.visible;
+    if (this.hippo.visible) {
+      const gap = this.hippo.position.distanceTo(this.rig.position);
+      this.hippo.pose(this.clock, 1 - MathUtils.smoothstep(gap, 9, 24));
+    }
     this.animateNeighbor(ride.data.route, dt, speakerSwitchTime, speakerOn);
     for (const [i, wave] of (this.active.neighbor?.waves ?? []).entries()) {
       wave.visible = speakerOn;

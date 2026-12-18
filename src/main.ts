@@ -121,7 +121,7 @@ type Screen =
   | 'moat-paused'
   | 'moat-lost'
   | 'paused';
-type Quote = { speaker: 'home' | 'grandmother' | 'driver' | 'racer'; text: string };
+type Quote = { speaker: 'home' | 'grandmother' | 'driver' | 'racer' | 'dog'; text: string };
 const quotes: Partial<Record<Screen, Quote>> = {
   welcome: { speaker: 'home', text: 'Dala by som si pizzu!' },
   'pizza-home': { speaker: 'home', text: 'Dik. Môže byť.' },
@@ -165,6 +165,10 @@ let handoffTime = 0;
 let raceIntroTime = 0;
 let handoffRecord = false;
 let cakeBite: { time: number; homemade: boolean } | null = null;
+// Seconds since the driver greeted Gabina the hippo, while the exchange lasts.
+let hippoTalk: number | null = null;
+const HIPPO_REPLY = 2.3;
+const HIPPO_END = 5.4;
 const cakeImages: Partial<Record<Theme, Record<Cake, string>>> = {};
 let speakerSwitchTime = 0;
 let selectedTool: Tool | null = null;
@@ -274,6 +278,7 @@ function exitReplay() {
 function setRide(leg: Leg) {
   moatEncounter = null;
   ride = new Ride(leg, checkpoint.upgrade, checkpoint.phase === 'eggs-return' && checkpoint.race);
+  hippoTalk = null;
   setSelectedTool(null);
   if (leg === 'neighbor') {
     audio.stopEngines();
@@ -1252,6 +1257,7 @@ function tick() {
       setSelectedTool(null);
       message('Opravené. Nasadni a pokračuj.', true);
     }
+    if (event === 'hippo') hippoTalk = 0;
     if (event === 'ice') {
       audio.skid();
       message('Poľadovica! Skúter sa šmýka, zatáčaj jemne.', true);
@@ -1440,6 +1446,15 @@ function frame(now: number) {
     }
   }
   const driving = screen === 'riding' && !document.hidden;
+  if (hippoTalk !== null && screen === 'riding' && !document.hidden) {
+    const before = hippoTalk;
+    hippoTalk += dt;
+    if (before < HIPPO_REPLY && hippoTalk >= HIPPO_REPLY) audio.bark();
+    if (hippoTalk >= HIPPO_END) {
+      hippoTalk = null;
+      characterQuote.hidden = true;
+    }
+  }
   if (screen === 'egg-race-intro' && !document.hidden) {
     raceIntroTime += dt;
     if (raceIntroTime >= EGG_RACE_INTRO) {
@@ -1526,7 +1541,11 @@ function frameTail(dt: number, driving: boolean) {
         ? eggThanks
         : screen === 'eggs-handoff' && ride.race?.finished && handoffTime >= 4.12
           ? { speaker: 'racer', text: `Ha, ha, ha! Predbehla som ťa, ${drivers[world.driverId].name}!` }
-          : screenQuote(screen, world.driverId);
+          : screen === 'riding' && hippoTalk !== null
+            ? hippoTalk < HIPPO_REPLY
+              ? { speaker: 'driver', text: 'Ahoj, Gabina!' }
+              : { speaker: 'dog', text: `To je hroch, ${drivers[world.driverId].name}.` }
+            : screenQuote(screen, world.driverId);
   if (quote) {
     const point = world.quotePoint(quote.speaker);
     if (point) {

@@ -6,6 +6,7 @@ import {
   direction,
   fuelStation,
   fuelTurnout,
+  hippoSpot,
   iceAt,
   type IcePatch,
   legPlan,
@@ -48,6 +49,7 @@ export type RideEvent =
   | 'fuel-low'
   | 'fuel-empty'
   | 'ice'
+  | 'hippo'
   | 'repaired';
 export const PRICE = 10;
 export const STARTING_EGGS = 5;
@@ -159,6 +161,7 @@ export class Ride {
   /** Sideways slide in metres per second, relative to the rider. */
   slide = 0;
   private readonly iceVisits = new Set<IcePatch>();
+  private greetedHippo = false;
   private fuelFillAt: number | null = null;
   readonly collected = new Set<string>();
   private readonly impacts = new Set<number>();
@@ -536,6 +539,17 @@ export class Ride {
           events.push('egg-lost');
         }
         return events;
+      }
+    }
+    if (
+      !this.greetedHippo &&
+      this.upgrade === 'sidecar' &&
+      (this.leg === 'eggs' || this.leg === 'eggs-return')
+    ) {
+      const ahead = (hippoSpot.at - this.at) * this.sign;
+      if (ahead < 18 && ahead > -4) {
+        this.greetedHippo = true;
+        events.push('hippo');
       }
     }
     if (this.leg === 'outbound') {
