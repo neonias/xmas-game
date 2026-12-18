@@ -1588,6 +1588,7 @@ function frame(now: number) {
     driving && !ride.foot && ride.fuel > 0,
     ride.speed,
     !pressed('brake') && (pressed('throttle') || ride.boosting),
+    ride.boosting,
   );
   const cameraTurn = driving ? Number(pressed('camera-right')) - Number(pressed('camera-left')) : 0;
   drawWorld(dt, driving, cameraTurn);

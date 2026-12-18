@@ -144,3 +144,7 @@ Use a versioned `localStorage` save for progress on the same browser and site. S
 - `src/packed-asset.ts`: `assetUrl()` loads the script via `<script>` (works from file://) and returns a blob URL; `loadModel()` for GLTF, `audioElement()/playAudio()/pauseAudio()` for streamed music. Dev server URLs pass through unchanged.
 - Main game script ~1.8 MB; largest asset script ~6.4 MB. Images stay inlined.
 - Models are compressed during the build by `tools/compress-glb.mjs` (gltf-transform + meshoptimizer + sharp, dev dependencies): EXT_meshopt_compression for geometry/animation, textures to WebP q90, normals/UVs/weights quantized. POSITION stays float32 on purpose (`sister.ts` growth reads positions in metres). Results cached in `node_modules/.cache/compress-glb/`. Loader uses `setMeshoptDecoder` (world.ts). Originals in `assets/` untouched. `node tools/compress-glb.mjs in.glb out.glb` compresses one by hand.
+
+### Zvuk vysávača
+- `assets/audio/vacuum-cleaner.mp3` (20 s recording) replaces the synthetic whine: `audio.ts` `updateVacuum` decodes it once, `seamlessLoop` trims 0.3 s at each end and crossfades the last 1 s into the start (loop 18.4 s), random start offset.
+- Pitch via `playbackRate`: 0.94 standing → 1.0 at full speed (+0.02 on throttle); nitro +0.26 (≈ +4 semitones) with a +6 dB high shelf at 2.5 kHz and a little more volume. `audio.update(..., boost)` gets `ride.boosting` from `main.ts`.

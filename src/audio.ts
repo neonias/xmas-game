@@ -3,6 +3,7 @@ import musicUrl from '../assets/audio/neighbor-music.mp3';
 import fightMusicUrl from '../assets/audio/music-fight.mp3';
 import festiveMusicUrl from '../assets/audio/xmas-song.mp3';
 import cartoonMusicUrl from '../assets/audio/simpsons-theme.mp3';
+import vacuumUrl from '../assets/audio/vacuum-cleaner.mp3';
 import { assetUrl, audioElement, pauseAudio, playAudio } from './packed-asset';
 
 export type ThemeTrack = 'xmas' | 'cartoon';
@@ -38,6 +39,29 @@ async function decode(context: AudioContext, url: string) {
   const response = await fetch(await assetUrl(url));
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return context.decodeAudioData(await response.arrayBuffer());
+}
+
+/**
+ * The recorded vacuum cleaner as a seamless loop: the ends are trimmed and the last second is blended
+ * into the first, so the repeat cannot be heard.
+ */
+function seamlessLoop(context: AudioContext, recording: AudioBuffer, trim = 0.3, fade = 1) {
+  const rate = recording.sampleRate;
+  const start = Math.floor(trim * rate);
+  const length = recording.length - 2 * start;
+  const blend = Math.floor(fade * rate);
+  const loop = context.createBuffer(recording.numberOfChannels, length - blend, rate);
+  for (let channel = 0; channel < recording.numberOfChannels; channel++) {
+    const input = recording.getChannelData(channel).subarray(start, start + length);
+    const output = loop.getChannelData(channel);
+    output.set(input.subarray(0, length - blend));
+    for (let i = 0; i < blend; i++) {
+      // Equal-power crossfade from the recording's tail into its head.
+      const t = i / blend;
+      output[i] = input[i] * Math.sin((t * Math.PI) / 2) + input[length - blend + i] * Math.cos((t * Math.PI) / 2);
+    }
+  }
+  return loop;
 }
 
 function cruiserLoop(context: AudioContext) {
@@ -80,6 +104,9 @@ export class ScooterAudio {
   private sound: VehicleSound = 'scooter';
   private hum?: { source: AudioScheduledSourceNode; filter: BiquadFilterNode; output: GainNode };
   private hoofClock = 0;
+  private vacuumLoading?: Promise<void>;
+  private vacuumBuffer?: AudioBuffer;
+  private boost = 0;
   private lastScheduledRpm = 0;
   muted = false;
 
@@ -431,8 +458,59 @@ export class ScooterAudio {
     knock.stop(now + 0.09);
   }
 
-  /** Vacuum whine, broom wind and hoofbeats for the vehicles without an engine. */
+  /**
+   * The recorded vacuum cleaner, looped. Speed raises its pitch a little; nitro pushes the motor
+   * higher and brighter, like a vacuum switched to full power.
+   */
+  private updateVacuum(context: AudioContext, driving: boolean, speedFraction: number, throttle: boolean) {
+    if (!this.vacuumBuffer) {
+      this.vacuumLoading ??= decode(context, vacuumUrl)
+        .then((recording) => {
+          this.vacuumBuffer = seamlessLoop(context, recording);
+        })
+        .catch((error: unknown) => {
+          this.vacuumLoading = undefined;
+          console.warn('Zvuk vysávača sa nepodarilo načítať.', error);
+        });
+      return;
+    }
+    if (!this.hum) {
+      if (!driving || this.muted) return;
+      const source = context.createBufferSource();
+      source.buffer = this.vacuumBuffer;
+      source.loop = true;
+      // Start somewhere in the loop, so each ride does not open with the same moment.
+      const offset = Math.random() * this.vacuumBuffer.duration;
+      const filter = context.createBiquadFilter();
+      filter.type = 'highshelf';
+      filter.frequency.value = 2500;
+      filter.gain.value = 0;
+      const output = context.createGain();
+      output.gain.value = 0;
+      source.connect(filter).connect(output).connect(context.destination);
+      source.start(0, offset);
+      this.hum = { source, filter, output };
+    }
+    const { source, filter, output } = this.hum;
+    const now = context.currentTime;
+    const on = driving && !this.muted;
+    const boost = this.boost;
+    // About +4 semitones on full nitro, a little less than a semitone from speed alone.
+    (source as AudioBufferSourceNode).playbackRate.setTargetAtTime(
+      0.94 + speedFraction * 0.06 + (throttle ? 0.02 : 0) + boost * 0.26,
+      now,
+      boost ? 0.12 : 0.3,
+    );
+    filter.gain.setTargetAtTime(boost * 6, now, 0.15);
+    output.gain.setTargetAtTime(on ? 0.16 + speedFraction * 0.1 + boost * 0.08 : 0, now, 0.12);
+  }
+
+  /** Vacuum, broom wind and hoofbeats for the vehicles without an engine. */
   private updateOther(context: AudioContext, dt: number, driving: boolean, speedFraction: number, throttle: boolean) {
+    if (this.sound === 'vacuum') {
+      this.updateVacuum(context, driving, speedFraction, throttle);
+      return;
+    }
     const now = context.currentTime;
     if (this.sound === 'hooves') {
       if (!driving || this.muted || speedFraction < 0.02) return;
@@ -446,45 +524,31 @@ export class ScooterAudio {
     }
     if (!this.hum) {
       if (!driving || this.muted) return;
-      let source: AudioScheduledSourceNode;
-      if (this.sound === 'vacuum') {
-        const whine = context.createOscillator();
-        whine.type = 'sawtooth';
-        whine.frequency.value = 380;
-        source = whine;
-      } else {
-        const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
-        const samples = buffer.getChannelData(0);
-        for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-        const noise = context.createBufferSource();
-        noise.buffer = buffer;
-        noise.loop = true;
-        source = noise;
-      }
+      const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+      const samples = buffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
       const filter = context.createBiquadFilter();
       filter.type = 'bandpass';
-      filter.Q.value = this.sound === 'vacuum' ? 2.5 : 0.8;
+      filter.Q.value = 0.8;
       const output = context.createGain();
       output.gain.value = 0;
       source.connect(filter).connect(output).connect(context.destination);
       source.start();
       this.hum = { source, filter, output };
     }
-    const { source, filter, output } = this.hum;
+    const { filter, output } = this.hum;
     const on = driving && !this.muted;
-    if (this.sound === 'vacuum') {
-      (source as OscillatorNode).frequency.setTargetAtTime(380 + speedFraction * 300 + (throttle ? 60 : 0), now, 0.15);
-      filter.frequency.setTargetAtTime(1200 + speedFraction * 900, now, 0.15);
-      output.gain.setTargetAtTime(on ? 0.05 + speedFraction * 0.06 : 0, now, 0.12);
-    } else {
-      filter.frequency.setTargetAtTime(300 + speedFraction * 1100, now, 0.15);
-      output.gain.setTargetAtTime(on ? 0.02 + speedFraction * 0.22 : 0, now, 0.12);
-    }
+    filter.frequency.setTargetAtTime(300 + speedFraction * 1100, now, 0.15);
+    output.gain.setTargetAtTime(on ? 0.02 + speedFraction * 0.22 : 0, now, 0.12);
   }
 
-  update(dt: number, driving: boolean, speed: number, throttle: boolean) {
+  update(dt: number, driving: boolean, speed: number, throttle: boolean, boost = false) {
     const context = this.context;
     if (!context) return;
+    this.boost = boost ? 1 : 0;
     const engine = enginePitch[this.sound];
     if (!engine) {
       this.updateOther(context, dt, driving, Math.min(1, speed / 25), throttle);
