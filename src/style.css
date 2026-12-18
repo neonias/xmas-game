@@ -1553,3 +1553,287 @@ kbd {
   .fight-health { top: max(51px, env(safe-area-inset-top)); }
   .moat-cue { bottom: max(72px, calc(env(safe-area-inset-bottom) + 62px)); }
 }
+
+/* ---------------------------------------------------------------- Prísne tajné */
+body.secret-locked #game {
+  filter: blur(6px) brightness(0.5);
+}
+.secret-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: auto;
+  background:
+    repeating-linear-gradient(0deg, #ffffff06 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 40%, #4a1414 0%, #1a0b0b 55%, #050404 100%);
+  font-family: 'Courier New', Courier, ui-monospace, monospace;
+  color: #2b2117;
+  animation: gate-in 0.6s ease-out both;
+}
+.secret-gate[hidden] {
+  display: none;
+}
+.secret-gate::after {
+  /* A slow scan line sweeping down the screen. */
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, #ff4b4b10 48%, #ff4b4b22 50%, transparent 52%);
+  background-size: 100% 300%;
+  animation: scan 5s linear infinite;
+}
+.dossier {
+  position: relative;
+  width: min(560px, 100%);
+  padding: 54px 40px 34px;
+  border-radius: 4px 14px 6px 6px;
+  background:
+    radial-gradient(circle at 18% 22%, #0000000d 0 2px, transparent 3px),
+    radial-gradient(circle at 74% 64%, #0000000a 0 3px, transparent 4px),
+    linear-gradient(103deg, transparent 49.6%, #00000012 50%, transparent 50.4%),
+    linear-gradient(160deg, #efe0b4 0%, #e3cf98 55%, #d6bd80 100%);
+  box-shadow:
+    0 30px 60px #000000b0,
+    0 0 0 1px #b99c5c,
+    inset 0 0 60px #8a6b2c40;
+  transform: rotate(-1.2deg);
+  animation: dossier-drop 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.15) 0.15s both;
+}
+.dossier-tab {
+  position: absolute;
+  top: -26px;
+  left: 28px;
+  padding: 6px 18px 8px;
+  border-radius: 8px 8px 0 0;
+  background: #e8d6a5;
+  box-shadow: 0 -2px 0 #b99c5c inset;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.paperclip {
+  position: absolute;
+  top: -18px;
+  right: 46px;
+  width: 22px;
+  height: 64px;
+  border: 3px solid #9aa3a8;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 4px transparent, 2px 2px 3px #0005;
+  transform: rotate(8deg);
+}
+.dossier-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 14px;
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.stamp {
+  display: inline-block;
+  margin: 0;
+  max-width: none;
+  white-space: nowrap;
+  line-height: 1.05;
+  padding: 6px 18px;
+  border: 5px double currentColor;
+  border-radius: 6px;
+  font-family: Impact, 'Arial Black', sans-serif;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  /* Uneven ink, like a worn rubber stamp. */
+  -webkit-mask-image: radial-gradient(circle at 30% 40%, #000 55%, #000c 70%, #0008 100%),
+    repeating-radial-gradient(circle at 70% 30%, #000 0 2px, #000d 3px 4px);
+  mask-image: radial-gradient(circle at 30% 40%, #000 55%, #000c 70%, #0008 100%);
+}
+.stamp-secret {
+  display: block;
+  width: fit-content;
+  margin: 6px auto 22px;
+  color: #c3211b;
+  font-size: clamp(1.7rem, 7.5vw, 3rem);
+  transform: rotate(-7deg);
+  animation: stamp 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) 0.75s both;
+}
+.dossier-lines {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 26px;
+  font-size: 0.95rem;
+}
+.dossier-lines > div {
+  display: grid;
+  grid-template-columns: 6.5em 1fr;
+  gap: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed #8a6b2c66;
+  opacity: 0;
+  animation: type-in 0.35s steps(8) both;
+}
+.dossier-lines > div:nth-child(1) { animation-delay: 1.2s; }
+.dossier-lines > div:nth-child(2) { animation-delay: 1.45s; }
+.dossier-lines > div:nth-child(3) { animation-delay: 1.7s; }
+.dossier-lines > div:nth-child(4) { animation-delay: 1.95s; }
+.dossier-lines dt {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.dossier-lines dd {
+  margin: 0;
+}
+.redacted {
+  color: transparent;
+  background: #141210;
+  border-radius: 2px;
+  user-select: none;
+}
+.secret-form label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.secret-field {
+  display: flex;
+  gap: 10px;
+}
+.secret-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 3px solid #2b2117;
+  border-radius: 4px 4px 0 0;
+  background: #fff8e2a0;
+  color: #2b2117;
+  font: inherit;
+  font-size: 1.15rem;
+  letter-spacing: 0.25em;
+}
+.secret-field input:focus {
+  outline: 3px solid #c3211b88;
+  outline-offset: 2px;
+}
+.secret-field .action {
+  background: #2b2117;
+  color: #f5e6b8;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.secret-status {
+  min-height: 1.4em;
+  margin: 12px 0 0;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.secret-gate[data-state='denied'] .secret-status {
+  color: #b31b16;
+  animation: blink 0.25s steps(2) 3;
+}
+.secret-gate[data-state='granted'] .secret-status {
+  color: #1d6b32;
+}
+.stamp-granted {
+  position: absolute;
+  right: 26px;
+  bottom: 90px;
+  color: #1d7a3a;
+  font-size: clamp(1.5rem, 5.5vw, 2.2rem);
+  transform: rotate(9deg) scale(2.4);
+  opacity: 0;
+  pointer-events: none;
+}
+.secret-gate[data-state='granted'] .stamp-granted,
+.secret-gate[data-state='leaving'] .stamp-granted {
+  animation: stamp-granted 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.secret-gate[data-state='granted'] .redacted,
+.secret-gate[data-state='leaving'] .redacted {
+  /* The censor bars fade to reveal a wink instead of the secret. */
+  background: transparent;
+  color: #2b211760;
+  transition: background 0.8s ease 0.3s, color 0.8s ease 0.3s;
+}
+.secret-gate[data-state='leaving'] {
+  animation: gate-out 0.9s ease-in both;
+}
+.secret-gate[data-state='leaving'] .dossier {
+  animation: dossier-away 0.9s cubic-bezier(0.6, 0, 0.8, 0.4) both;
+}
+.dossier.shake {
+  animation: shake 0.45s both;
+}
+@keyframes gate-in {
+  from { opacity: 0; }
+}
+@keyframes gate-out {
+  to { opacity: 0; }
+}
+@keyframes scan {
+  from { background-position: 0 100%; }
+  to { background-position: 0 -200%; }
+}
+@keyframes dossier-drop {
+  from { transform: translateY(-60px) rotate(-6deg); opacity: 0; }
+}
+@keyframes dossier-away {
+  to { transform: translateY(-120vh) rotate(-14deg); }
+}
+@keyframes stamp {
+  from { transform: rotate(-7deg) scale(2.6); opacity: 0; }
+  70% { transform: rotate(-7deg) scale(0.94); opacity: 1; }
+}
+@keyframes stamp-granted {
+  from { transform: rotate(9deg) scale(2.4); opacity: 0; }
+  70% { transform: rotate(9deg) scale(0.95); opacity: 1; }
+  to { transform: rotate(9deg) scale(1); opacity: 1; }
+}
+@keyframes type-in {
+  from { opacity: 0; clip-path: inset(0 100% 0 0); }
+  to { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+@keyframes shake {
+  0%, 100% { transform: rotate(-1.2deg) translateX(0); }
+  20% { transform: rotate(-1.2deg) translateX(-14px); }
+  40% { transform: rotate(-1.2deg) translateX(12px); }
+  60% { transform: rotate(-1.2deg) translateX(-8px); }
+  80% { transform: rotate(-1.2deg) translateX(5px); }
+}
+@keyframes blink {
+  50% { opacity: 0.2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .secret-gate,
+  .secret-gate *,
+  .secret-gate::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+  }
+}
+@media (max-width: 520px) {
+  .dossier {
+    padding: 48px 20px 26px;
+  }
+  .dossier-meta {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .secret-field {
+    flex-direction: column;
+  }
+  .stamp-granted {
+    bottom: 140px;
+  }
+}

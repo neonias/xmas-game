@@ -6,6 +6,7 @@ import { ExhaustPreview } from './exhaust-preview';
 import { readGamepad } from './gamepad';
 import { drivers, loadDriverPreference, saveDriverPreference, type DriverId } from './driver-options';
 import { GameOptions } from './game-options';
+import { secretGate } from './secret-gate';
 import { loadThemePreference, saveThemePreference, type Theme } from './theme';
 import { loadVehiclePreference, saveVehiclePreference, vehicles, type VehicleId } from './vehicle-specs';
 import { loadRecords, recordFinish, type RecordLeg } from './records';
@@ -1724,8 +1725,11 @@ for (const name of ['pointerup', 'pointercancel'] as const) {
 }
 
 game.dataset.screen = 'panel';
+// The world loads behind the "Prísne tajné" screen; the game starts once it is unlocked.
+const unlocked = secretGate();
 World.create(canvas, loadDriverPreference(), loadThemePreference(), loadVehiclePreference())
-  .then((created) => {
+  .then(async (created) => {
+    await unlocked;
     world = created;
     ride.vehicle = vehicles[world.vehicleId];
     audio.setVehicleSound(world.vehicleSound);

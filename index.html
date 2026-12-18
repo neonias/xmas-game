@@ -10,7 +10,7 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231c332a'/%3E%3Cpath d='M13 30h38v9H13zm6 10h26v14H19zm11-11h4v25h-4z' fill='%23f2c56d'/%3E%3Cpath d='M32 30c-19 0-19-15-9-13 5 1 9 13 9 13s4-12 9-13c10-2 10 13-9 13' fill='none' stroke='%23f2c56d' stroke-width='4'/%3E%3C/svg%3E"
     />
-    <script defer src="./game-assets/index-CMicz3ps.js"></script>
+    <script defer src="./game-assets/index-Da6jvxKI.js"></script>
   </head>
   <body>
     <main id="game" aria-label="Vianočná jazda na skútri">
@@ -224,5 +224,31 @@
         </button>
       </nav>
     </main>
+    <section id="secret-gate" class="secret-gate" aria-labelledby="secret-title" hidden>
+      <div class="dossier">
+        <div class="dossier-tab">Spis č. 24/12-XMAS</div>
+        <div class="paperclip" aria-hidden="true"></div>
+        <p class="dossier-meta">
+          <span>Ministerstvo vianočných záležitostí</span>
+          <span>Odbor rodinných prekvapení</span>
+        </p>
+        <h1 id="secret-title" class="stamp stamp-secret">Prísne tajné</h1>
+        <dl class="dossier-lines">
+          <div><dt>Predmet</dt><dd>Vianočná hra</dd></div>
+          <div><dt>Adresát</dt><dd><span class="redacted">████████</span> z Dolných Otrokoviec</dd></div>
+          <div><dt>Obsah</dt><dd><span class="redacted">████████ ██████ ███████</span></dd></div>
+          <div><dt>Stupeň</dt><dd>★★★★★ · len pre oči adresáta</dd></div>
+        </dl>
+        <form class="secret-form" autocomplete="off">
+          <label for="secret-password">Zadaj prístupové heslo</label>
+          <div class="secret-field">
+            <input id="secret-password" type="password" autocomplete="off" spellcheck="false" />
+            <button type="submit" class="action">Odtajniť</button>
+          </div>
+          <p id="secret-status" class="secret-status" role="status" aria-live="assertive"></p>
+        </form>
+        <p class="stamp stamp-granted" aria-hidden="true">Odtajnené</p>
+      </div>
+    </section>
   </body>
 </html>

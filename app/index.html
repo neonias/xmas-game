@@ -223,6 +223,32 @@
         </button>
       </nav>
     </main>
+    <section id="secret-gate" class="secret-gate" aria-labelledby="secret-title" hidden>
+      <div class="dossier">
+        <div class="dossier-tab">Spis č. 24/12-XMAS</div>
+        <div class="paperclip" aria-hidden="true"></div>
+        <p class="dossier-meta">
+          <span>Ministerstvo vianočných záležitostí</span>
+          <span>Odbor rodinných prekvapení</span>
+        </p>
+        <h1 id="secret-title" class="stamp stamp-secret">Prísne tajné</h1>
+        <dl class="dossier-lines">
+          <div><dt>Predmet</dt><dd>Vianočná hra</dd></div>
+          <div><dt>Adresát</dt><dd><span class="redacted">████████</span> z Dolných Otrokoviec</dd></div>
+          <div><dt>Obsah</dt><dd><span class="redacted">████████ ██████ ███████</span></dd></div>
+          <div><dt>Stupeň</dt><dd>★★★★★ · len pre oči adresáta</dd></div>
+        </dl>
+        <form class="secret-form" autocomplete="off">
+          <label for="secret-password">Zadaj prístupové heslo</label>
+          <div class="secret-field">
+            <input id="secret-password" type="password" autocomplete="off" spellcheck="false" />
+            <button type="submit" class="action">Odtajniť</button>
+          </div>
+          <p id="secret-status" class="secret-status" role="status" aria-live="assertive"></p>
+        </form>
+        <p class="stamp stamp-granted" aria-hidden="true">Odtajnené</p>
+      </div>
+    </section>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>
