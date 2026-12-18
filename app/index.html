@@ -146,10 +146,11 @@
         </div>
       </dialog>
       <dialog id="game-options" class="game-options" aria-labelledby="game-options-title">
-        <h2 id="game-options-title">Vodič a odmena</h2>
+        <h2 id="game-options-title">Nastavenia</h2>
         <div id="game-options-menu" class="game-option-actions">
           <button type="button" class="action" data-options-page="drivers">Vybrať vodiča</button>
           <button type="button" class="action" data-options-page="rewards">Zmeniť odmenu</button>
+          <button type="button" class="action" data-options-page="themes">Zmeniť prostredie</button>
         </div>
         <div id="game-options-drivers" class="driver-tiles" hidden></div>
         <div id="game-options-rewards" class="game-option-actions" hidden>
@@ -158,6 +159,14 @@
           </button>
           <button type="button" class="reward" data-change-upgrade="helmet">
             <strong>Prilba</strong><small>Prilba na cestu.</small>
+          </button>
+        </div>
+        <div id="game-options-themes" class="game-option-actions" hidden>
+          <button type="button" class="reward" data-theme="classic">
+            <strong>Dolné Otrokovce</strong><small>Pôvodná dedina za bieleho dňa.</small>
+          </button>
+          <button type="button" class="reward" data-theme="winter">
+            <strong>Vianočná noc</strong><small>Sneh, mesiac, svetielka a poľadovica na ceste.</small>
           </button>
         </div>
         <p id="game-options-status" role="status" hidden></p>

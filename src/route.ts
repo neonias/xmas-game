@@ -230,3 +230,37 @@ export function rampProgress(moat: Moat, at: number, sign: number) {
   const lip = moat.at - (sign * moat.gap) / 2;
   return 1 + ((at - lip) * sign) / RAMP_LENGTH;
 }
+
+// Ice only appears in the Christmas theme. Each patch sits well clear of hazards,
+// ramps and the start and finish of both directions, so it can be read and avoided.
+export type IcePatch = { at: number; lane: number; length: number; halfWidth: number; push: number };
+export const icePatches = new Map<Route, IcePatch[]>([
+  [
+    pizzaRoute,
+    [
+      { at: 60, lane: -1.6, length: 6, halfWidth: 1.0, push: 1 },
+      { at: 128, lane: -1.2, length: 6.5, halfWidth: 1.1, push: 1 },
+      // The only coin on ice: a small risk for a reward.
+      { at: 337, lane: -0.3, length: 6, halfWidth: 1.2, push: -1 },
+      { at: 440, lane: 1.7, length: 6, halfWidth: 1.15, push: -1 },
+      { at: 538, lane: 2.0, length: 6.5, halfWidth: 1.0, push: -1 },
+    ],
+  ],
+  [
+    eggRoute,
+    [
+      { at: 110, lane: 1.1, length: 6, halfWidth: 1.15, push: -1 },
+      { at: 164, lane: -1.3, length: 6.5, halfWidth: 1.2, push: 1 },
+      { at: 370, lane: 0.8, length: 5.5, halfWidth: 1.05, push: -1 },
+      { at: 432, lane: -0.9, length: 5.5, halfWidth: 1.05, push: 1 },
+      { at: 491, lane: 0.6, length: 5.5, halfWidth: 1.0, push: -1 },
+      { at: 626, lane: 0, length: 5.5, halfWidth: 1.0, push: 1 },
+    ],
+  ],
+]);
+
+export function iceAt(route: Route, at: number, lane: number) {
+  return icePatches.get(route)?.find(
+    (patch) => Math.abs(at - patch.at) < patch.length / 2 && Math.abs(lane - patch.lane) < patch.halfWidth,
+  );
+}

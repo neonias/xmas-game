@@ -1,10 +1,37 @@
 import type { Cake } from './cake-art';
 type Round = 'preview' | 'shuffling' | 'choose' | 'chosen';
 
+const texts = {
+  classic: {
+    title: 'Bábovková skúška',
+    preview: 'Dve bábovky sú z obchodu. Zapamätaj si, kde je tá pokazená.',
+    choose: 'Vyber jednu pokrievku. Bábovku pod ňou musíš zjesť.',
+    badPick: 'Vybral si susedovu pokazenú bábovku. Tak dobrú chuť!',
+    goodPick: 'Vybral si bábovku z obchodu.',
+    eat: 'Zjesť bábovku',
+    covered: 'Zakrytá bábovka',
+    bad: 'Pokazená bábovka s larvami',
+    good: 'Bábovka z obchodu',
+  },
+  winter: {
+    title: 'Čokoládová skúška',
+    preview: 'Dve horúce čokolády sú z kaviarne. Zapamätaj si, kde je tá susedova.',
+    choose: 'Vyber jednu pokrievku. Čokoládu pod ňou musíš vypiť.',
+    badPick: 'Vybral si susedovu pokazenú čokoládu. Tak na zdravie!',
+    goodPick: 'Vybral si čokoládu z kaviarne.',
+    eat: 'Vypiť čokoládu',
+    covered: 'Zakrytá čokoláda',
+    bad: 'Pokazená čokoláda s larvami',
+    good: 'Horúca čokoláda z kaviarne',
+  },
+};
+
 export class CakeGame {
   private readonly table = document.querySelector<HTMLElement>('#cake-table')!;
   private readonly instruction = document.querySelector<HTMLElement>('#cake-instruction')!;
   private readonly action = document.querySelector<HTMLButtonElement>('#cake-action')!;
+  private readonly title = document.querySelector<HTMLElement>('#cake-title')!;
+  private winter = false;
   private plates: HTMLButtonElement[] = [];
   private round: Round = 'preview';
   private motions: Animation[] = [];
@@ -19,7 +46,36 @@ export class CakeGame {
     });
   }
 
-  open(images: Record<Cake, string>, onEat: (homemade: boolean) => void) {
+  private get text() {
+    return texts[this.winter ? 'winter' : 'classic'];
+  }
+
+  /** Swaps cakes for hot chocolate, or back, without interrupting the round. */
+  setTheme(images: Record<Cake, string>, winter: boolean) {
+    this.winter = winter;
+    this.title.textContent = this.text.title;
+    for (const plate of this.plates) {
+      plate.querySelector('img')!.src = images[plate.dataset.cake as Cake];
+    }
+    const { text } = this;
+    if (this.round === 'preview') {
+      this.instruction.textContent = text.preview;
+      for (const plate of this.plates) {
+        plate.setAttribute('aria-label', plate.dataset.cake === 'homemade' ? text.bad : text.good);
+      }
+    } else if (this.round === 'shuffling') {
+      for (const plate of this.plates) plate.setAttribute('aria-label', text.covered);
+    } else if (this.round === 'choose') {
+      this.instruction.textContent = text.choose;
+    } else {
+      this.instruction.textContent = this.selected === 'homemade' ? text.badPick : text.goodPick;
+      this.action.textContent = text.eat;
+    }
+  }
+
+  open(images: Record<Cake, string>, onEat: (homemade: boolean) => void, winter = false) {
+    this.winter = winter;
+    this.title.textContent = this.text.title;
     this.onEat = onEat;
     this.selected = null;
     this.round = 'preview';
@@ -43,16 +99,13 @@ export class CakeGame {
       const cover = document.createElement('span');
       cover.className = 'cake-cover';
       plate.append(pastry, cover);
-      plate.setAttribute(
-        'aria-label',
-        cake === 'homemade' ? 'Pokazená bábovka s larvami' : 'Bábovka z obchodu',
-      );
+      plate.setAttribute('aria-label', cake === 'homemade' ? this.text.bad : this.text.good);
       plate.addEventListener('click', () => this.choose(plate, cake));
       return plate;
     });
     this.table.dataset.covered = 'false';
     this.table.replaceChildren(...this.plates);
-    this.instruction.textContent = 'Dve bábovky sú z obchodu. Zapamätaj si, kde je tá pokazená.';
+    this.instruction.textContent = this.text.preview;
     this.action.textContent = 'Zamiešať';
     this.action.disabled = false;
     this.action.focus({ preventScroll: true });
@@ -78,7 +131,7 @@ export class CakeGame {
     this.table.dataset.covered = 'true';
     this.action.disabled = true;
     this.instruction.textContent = 'Sleduj pokrievky.';
-    for (const plate of this.plates) plate.setAttribute('aria-label', 'Zakrytá bábovka');
+    for (const plate of this.plates) plate.setAttribute('aria-label', this.text.covered);
     await this.waitForMotions([this.table.animate([], 290)]);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const pairs = [
@@ -107,7 +160,7 @@ export class CakeGame {
       for (const motion of motions) motion.cancel();
     }
     this.round = 'choose';
-    this.instruction.textContent = 'Vyber jednu pokrievku. Bábovku pod ňou musíš zjesť.';
+    this.instruction.textContent = this.text.choose;
     const ordered = [...this.plates].sort((a, b) => Number(a.dataset.slot) - Number(b.dataset.slot));
     this.table.append(...ordered);
     for (const [i, plate] of ordered.entries()) {
@@ -123,12 +176,9 @@ export class CakeGame {
     this.selected = cake;
     plate.dataset.revealed = 'true';
     for (const item of this.plates) item.disabled = true;
-    this.instruction.textContent =
-      cake === 'homemade'
-        ? 'Vybral si susedovu pokazenú bábovku. Tak dobrú chuť!'
-        : 'Vybral si bábovku z obchodu.';
+    this.instruction.textContent = cake === 'homemade' ? this.text.badPick : this.text.goodPick;
     this.action.disabled = false;
-    this.action.textContent = 'Zjesť bábovku';
+    this.action.textContent = this.text.eat;
     this.action.focus({ preventScroll: true });
   }
 }

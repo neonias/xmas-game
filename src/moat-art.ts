@@ -5,12 +5,14 @@ import { box, oval, rod, sidecar } from './art';
 import type { Driver } from './driver';
 import { MOAT_FIGHT_SETBACK, MOAT_INTRO, MoatEncounter } from './moat';
 import type { Ride } from './ride';
+import { santaHat } from './winter-art';
 
 class Crocodile extends Group {
   private readonly head = new Group();
   private readonly jaw = new Group();
   private readonly tail = new Group();
   private readonly legs: Group[] = [];
+  readonly hat = santaHat();
 
   constructor() {
     super();
@@ -30,6 +32,10 @@ class Crocodile extends Group {
     oval(this.head, scales, 0, 0.015, 0.19, 0.255, 0.16, 0.32);
     oval(this.head, scales, 0, -0.04, 0.47, 0.215, 0.10, 0.34);
     oval(this.head, dark, 0, -0.015, 0.71, 0.164, 0.077, 0.105);
+    this.hat.position.set(0, 0.165, 0.12);
+    this.hat.rotation.set(-0.12, 0, 0.16);
+    this.hat.visible = false;
+    this.head.add(this.hat);
     this.jaw.position.set(0, -0.105, 0.08);
     this.head.add(this.jaw);
     oval(this.jaw, pale, 0, -0.016, 0.365, 0.217, 0.068, 0.382);
@@ -133,6 +139,10 @@ export class MoatStage extends Group {
     for (let i = 0; i < 17; i++)
       oval(this.spray, 0xc3e6e1, 0, 0, 0, 0.033, 0.075, 0.035);
     this.visible = false;
+  }
+
+  setFestive(festive: boolean) {
+    this.crocodile.hat.visible = festive;
   }
 
   splash(encounter: MoatEncounter) {

@@ -25,6 +25,7 @@ import {
   Scene,
   ShaderMaterial,
   SphereGeometry,
+  SpotLight,
   SRGBColorSpace,
   TorusGeometry,
   Vector2,
@@ -35,6 +36,7 @@ import {
   ACESFilmicToneMapping,
 } from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import mayorUrl from '../assets/mayor.png?url';
 import scooterUrl from '../assets/yamaha-xmax.glb?url';
 import neighborUrl from '../assets/neighbor.glb?url';
@@ -56,7 +58,19 @@ import {
   sidecar,
   signMaterial,
   tree,
+  withWinterArt,
 } from './art';
+import { bulb, twinkle } from './lights';
+import type { Theme } from './theme';
+import {
+  icePatch,
+  MOON_DIRECTION,
+  NIGHT_FOG,
+  nightSky,
+  poleLantern,
+  Snowfall,
+  snowman,
+} from './winter-art';
 import { Neighbor } from './neighbor';
 import { Driver } from './driver';
 import { drivers, type DriverId } from './driver-options';
@@ -70,6 +84,7 @@ import {
   eggRoute,
   fuelStation,
   fuelTurnout,
+  icePatches,
   type Leg,
   legPlan,
   neighborStop,
@@ -218,21 +233,23 @@ function sky() {
 
 const roadPaint = new MeshStandardMaterial({ color: 0xeee7c3, roughness: 0.9 });
 const water = new MeshStandardMaterial({ color: 0x3e7e80, roughness: 0.4, metalness: 0.22 });
+// The moats never freeze: the jump still has to be made in winter.
+const nightWater = new MeshStandardMaterial({ color: 0x24525e, roughness: 0.18, metalness: 0.35 });
 const beamColor = 0x9b6239;
 const rampColor = 0xb47c48;
-function moatAndRamp(staticGroup: Group, signs: Group, route: Route) {
+function moatAndRamp(staticGroup: Group, signs: Group, route: Route, winter: boolean) {
   for (const moat of route.moats) {
     const span = new Group();
     const placement = route.coord(moat.at, 0, -0.17);
     span.position.copy(placement.position);
     span.rotation.y = placement.yaw;
     const half = route.halfWidth(moat.at);
-    box(span, water, 0, -0.055, 0, half * 2 + 37, 0.12, moat.gap);
+    box(span, winter ? nightWater : water, 0, -0.055, 0, half * 2 + 37, 0.12, moat.gap);
     for (let j = 0; j < 20; j++) {
       const x = -16 + j * 1.65;
       box(
         span,
-        j % 3 ? 0x71a1a0 : 0x98b1a3,
+        winter ? (j % 3 ? 0x4c7f8c : 0x8fb4c0) : j % 3 ? 0x71a1a0 : 0x98b1a3,
         x,
         0.014,
         Math.sin(j * 2.2) * moat.gap * 0.32,
@@ -242,12 +259,12 @@ function moatAndRamp(staticGroup: Group, signs: Group, route: Route) {
       );
     }
     for (const sign of [-1, 1]) {
-      box(span, 0x92745b, 0, -0.01, sign * (moat.gap / 2 + 0.065), half * 2 + 38, 0.28, 0.22);
+      box(span, winter ? 0xe6edf3 : 0x92745b, 0, -0.01, sign * (moat.gap / 2 + 0.065), half * 2 + 38, 0.28, 0.22);
       for (const x of [-half - 1.6, -half - 0.3, half + 0.3, half + 1.6]) {
         for (let j = 0; j < 4; j++)
           rod(
             span,
-            0x68845b,
+            winter ? 0x8c8463 : 0x68845b,
             [x, -0.1, sign * moat.gap * 0.47],
             [x + (j - 2) * 0.13, 0.37 + (j % 2) * 0.26, sign * (moat.gap * 0.44 + j * 0.08)],
             0.025,
@@ -317,7 +334,7 @@ function orient(group: Group, route: Route, at: number, lane: number, angle = 0)
   group.rotation.y = loc.yaw + angle;
 }
 
-function makeMayorBillboard() {
+function makeMayorBillboard(winter: boolean) {
   const at = 81;
   const billboard = new Group();
   orient(billboard, eggRoute, at, -eggRoute.halfWidth(at) - 2.8, Math.PI * 0.74);
@@ -350,6 +367,26 @@ function makeMayorBillboard() {
   const face = new Mesh(new PlaneGeometry(width, height), material);
   face.position.set(0, bottom + height / 2, 0.11);
   billboard.add(face);
+  if (winter) {
+    // Christmas lights run around the frame.
+    const corners = [
+      [-width / 2 - 0.08, bottom - 0.08],
+      [width / 2 + 0.08, bottom - 0.08],
+      [width / 2 + 0.08, bottom + height + 0.08],
+      [-width / 2 - 0.08, bottom + height + 0.08],
+    ];
+    let count = 0;
+    for (let i = 0; i < 4; i++) {
+      const [ax, ay] = corners[i],
+        [bx, by] = corners[(i + 1) % 4];
+      const steps = Math.round(Math.hypot(bx - ax, by - ay) / 0.26);
+      for (let j = 0; j < steps; j++) {
+        const t = j / steps;
+        bulb(billboard, count++, MathUtils.lerp(ax, bx, t), MathUtils.lerp(ay, by, t), 0.13, 0.065);
+      }
+    }
+    box(billboard, 0xf2f6fa, 0, bottom + height + 0.12, 0, width + 0.3, 0.1, 0.32);
+  }
   return billboard;
 }
 
@@ -500,7 +537,13 @@ type SceneScenery = {
   fuelCan?: Group;
   neighbor?: ReturnType<typeof addNeighbor>;
 };
-function scenery(route: Route, sister: Sister, neighborModel?: Neighbor) {
+function scenery(route: Route, sister: Sister, theme: Theme, neighborModel?: Neighbor) {
+  return withWinterArt(theme === 'winter', () => buildScenery(route, sister, theme === 'winter', neighborModel));
+}
+
+// Winter additions draw from their own random streams so every shared tree, house
+// and pole keeps exactly the same place in both themes.
+function buildScenery(route: Route, sister: Sister, winter: boolean, neighborModel?: Neighbor) {
   const group = new Group(),
     actors = new Group(),
     source = new Group(),
@@ -509,9 +552,15 @@ function scenery(route: Route, sister: Sister, neighborModel?: Neighbor) {
   const sceneryAt = (at: number) => route.moats.some((moat) =>
     Math.abs(Math.abs(at - moat.at) - (moat.gap / 2 + MOAT_FIGHT_SETBACK)) < 12,
   ) ? foreground : source;
-  const asphalt = new MeshStandardMaterial({ map: grain(0x929285, 27, 1), roughness: 0.98 });
-  const shoulder = new MeshStandardMaterial({ map: grain(0xa6a086, 33, 1), roughness: 1 });
-  const groundMaterial = new MeshStandardMaterial({ map: grain(0x798c52, 45, 105), roughness: 1 });
+  const asphalt = new MeshStandardMaterial({
+    map: grain(winter ? 0x6b6e70 : 0x929285, 27, 1),
+    roughness: winter ? 0.55 : 0.98,
+  });
+  const shoulder = new MeshStandardMaterial({ map: grain(winter ? 0xd0d7df : 0xa6a086, 33, 1), roughness: 1 });
+  const groundMaterial = new MeshStandardMaterial({
+    map: grain(winter ? 0xe4eaf0 : 0x798c52, winter ? 16 : 45, 105),
+    roughness: 1,
+  });
   const groundGeometry = new PlaneGeometry(670, 840, 1, 420);
   groundGeometry.rotateX(-Math.PI / 2).translate(13, -0.275, 331);
   const positions = groundGeometry.getAttribute('position');
@@ -644,8 +693,8 @@ function scenery(route: Route, sister: Sister, neighborModel?: Neighbor) {
     for (let j = 0; j < 20; j++) {
       const at = 488 + j * 2.7;
       const loc = route.coord(at, -route.halfWidth(at) - 1.23);
-      oval(source, j % 3 === 0 ? 0xc1aa39 : 0x9ca145, loc.position.x, 0.63, loc.position.z, 1.02, 0.92, 1.61);
-      oval(source, 0x668045, loc.position.x - 0.49, 0.56, loc.position.z - 0.53, 0.94, 0.9, 1.52);
+      oval(source, winter ? 0xeef3f7 : j % 3 === 0 ? 0xc1aa39 : 0x9ca145, loc.position.x, 0.63, loc.position.z, 1.02, 0.92, 1.61);
+      oval(source, winter ? 0x52684f : 0x668045, loc.position.x - 0.49, 0.56, loc.position.z - 0.53, 0.94, 0.9, 1.52);
     }
     const roadside = new Group();
     orient(roadside, route, 624, -route.halfWidth(624) - 2.5);
@@ -673,10 +722,14 @@ function scenery(route: Route, sister: Sister, neighborModel?: Neighbor) {
     box(source, 0x635c50, loc.position.x, loc.position.y + 5.75, loc.position.z, 1.38, 0.092, 0.1);
     for (const x of [-0.5, 0.5])
       drum(source, 0x666d60, loc.position.x + x, loc.position.y + 5.87, loc.position.z, 0.065, 0.16);
+    if (winter) {
+      const towardRoad = loc.side.clone().multiplyScalar(-side);
+      poleLantern(source, loc.position.x, loc.position.y, loc.position.z, towardRoad);
+    }
   }
 
   const trees = Array.from({ length: 10 }, (_, i) =>
-    tree(4.0 + i * 0.38, 1.32 + (i % 3) * 0.29, i, i % 4 === 0),
+    tree(4.0 + i * 0.38, 1.32 + (i % 3) * 0.29, i, winter ? i % 2 === 0 : i % 4 === 0, winter && (i === 0 || i === 6)),
   );
   for (let s = 7; s < route.length - 5; s += 5.8) {
     for (const sign of [-1, 1]) {
@@ -698,7 +751,9 @@ function scenery(route: Route, sister: Sister, neighborModel?: Neighbor) {
       }
       for (let j = 0; j < 3; j++) {
         const field = route.coord(s + random() * 5, sign * (route.halfWidth(s) + 0.9 + random() * 2), -0.02);
-        const green = [0x8c9a59, 0x6a8147, 0xb6a76c, 0x738a4b][Math.floor(random() * 4)];
+        const green = (winter ? [0xeef2f6, 0xe2e8ee, 0xf4f7fa, 0xe8edf2] : [0x8c9a59, 0x6a8147, 0xb6a76c, 0x738a4b])[
+          Math.floor(random() * 4)
+        ];
         const leaf = box(
           source,
           green,
@@ -710,6 +765,12 @@ function scenery(route: Route, sister: Sister, neighborModel?: Neighbor) {
           0.075,
         );
         leaf.rotation.z = (random() - 0.5) * 0.8;
+        if (winter) {
+          // Grass tufts are buried: keep a low drift of snow in the same spot.
+          leaf.scale.set(leaf.scale.x * 4, 0.05, leaf.scale.z * 3);
+          leaf.position.y = field.position.y + 0.02;
+          leaf.rotation.z = 0;
+        }
       }
     }
   }
@@ -730,7 +791,7 @@ function scenery(route: Route, sister: Sister, neighborModel?: Neighbor) {
       const x = sign * (sign < 0 ? 120 : 174) + sign * random() * 100;
       oval(
         source,
-        [0x788365, 0x748468, 0x818b6d, 0x829077][i % 4],
+        (winter ? [0xcdd6df, 0xc3ccd6, 0xd6dee6, 0xbfc9d3] : [0x788365, 0x748468, 0x818b6d, 0x829077])[i % 4],
         x,
         -9,
         -30 + i * 39,
@@ -740,13 +801,40 @@ function scenery(route: Route, sister: Sister, neighborModel?: Neighbor) {
       );
     }
   }
-  moatAndRamp(source, foreground, route);
+  if (winter) {
+    const festive = rng(route === pizzaRoute ? 4211 : 7703);
+    const hazards = Object.values(legPlan).filter((plan) => plan.route === route).flatMap((plan) => plan.hazards);
+    let count = 0;
+    for (let at = 38; at < route.length - 20; at += 41 + festive() * 14) {
+      const side = count % 2 ? 1 : -1;
+      if (
+        route.landmarks.some((p) => Math.abs(p.at - at) < 15) ||
+        route.moats.some((p) => Math.abs(p.at - at) < 17) ||
+        hazards.some((h) => Math.abs(h.at - at) < 5 && Math.sign(h.lane) === side) ||
+        (turnout && side < 0 && at >= fuelStation.entry - 8 && at <= fuelStation.exit + 4)
+      )
+        continue;
+      const figure = snowman(count++);
+      orient(figure, route, at, side * (route.halfWidth(at) + 1.55 + festive() * 1.2), -side * Math.PI / 2 + (festive() - 0.5) * 0.9);
+      figure.position.y -= 0.12;
+      figure.scale.setScalar(0.9 + festive() * 0.25);
+      sceneryAt(at).add(figure);
+    }
+    for (const [i, patch] of (icePatches.get(route) ?? []).entries()) {
+      const ice = icePatch(patch.length, patch.halfWidth, i);
+      orient(ice, route, patch.at, patch.lane);
+      ice.rotation.order = 'YXZ';
+      ice.rotation.x = -Math.atan(route.grade(patch.at));
+      source.add(ice);
+    }
+  }
+  moatAndRamp(source, foreground, route, winter);
   const moatForeground = bake(foreground);
   group.add(bake(source), moatForeground, actors);
   return { group, actors, homeActor: sister, moatForeground, focus, fuelCan, neighbor } satisfies SceneScenery;
 }
 
-function eventScenery(leg: Leg) {
+function eventScenery(leg: Leg, theme: Theme) {
   const stage = new Group();
   const route = legPlan[leg].route;
   const holes: Group[] = [];
@@ -754,7 +842,7 @@ function eventScenery(leg: Leg) {
   for (const hazard of legPlan[leg].hazards) {
     if (hazard.kind === 'tree') {
       const base = new Group(),
-        log = tree(5.25, 0.98, 2);
+        log = withWinterArt(theme === 'winter', () => tree(5.25, 0.98, 2));
       const sign = Math.sign(hazard.lane);
       const baseLane = sign * (Math.abs(hazard.lane) + hazard.width + 0.54);
       orient(base, route, hazard.at, baseLane);
@@ -840,6 +928,10 @@ export type Shot =
   | 'neighbor';
 
 type LoadDriverAsset = (id: DriverId) => Promise<GLTF>;
+type RealmKind = 'pizza' | 'eggs';
+const realmKind = (leg: Leg): RealmKind => (legPlan[leg].route === eggRoute ? 'eggs' : 'pizza');
+const SUN_OFFSET = new Vector3(-15, 23, 11);
+const MOON_OFFSET = MOON_DIRECTION.clone().multiplyScalar(32);
 
 async function makeDriver(id: DriverId, loadAsset: LoadDriverAsset) {
   const [asset, mirka] = await Promise.all([
@@ -854,8 +946,14 @@ export class World {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(65, 1, 0.045, 790);
   private readonly sky = sky();
+  private readonly winterSky = nightSky();
+  private readonly snowfall = new Snowfall();
   private readonly sunlight = new DirectionalLight(0xffe5b3, 2.5);
   private readonly ambient = new HemisphereLight(0xc0d9e8, 0xa19976, 2.05);
+  private readonly fill = new AmbientLight(0xfff0d7, 0.24);
+  private readonly lightOffset = SUN_OFFSET.clone();
+  private readonly headlight = new SpotLight(0xfff0d2, 30, 46, 0.52, 0.65, 1);
+  private theme: Theme;
   private readonly rig = new Group();
   private readonly body = new Group();
   private driver: Driver;
@@ -883,9 +981,11 @@ export class World {
   private readonly handlebar: Object3D;
   private readonly passenger;
   private readonly moatStage;
-  private readonly mayorBillboard = makeMayorBillboard();
-  private readonly realms: Record<'pizza' | 'eggs', SceneScenery>;
-  private reactions = eventScenery('outbound');
+  private readonly billboards: Partial<Record<Theme, Group>> = {};
+  private readonly realms: Partial<Record<Theme, Partial<Record<RealmKind, SceneScenery>>>> = {};
+  private neighborUses = 0;
+  private mirka: GLTF | null = null;
+  private reactions: ReturnType<typeof eventScenery>;
   private activeLeg: Leg = 'outbound';
   private active: SceneScenery;
   private readonly look = new Vector3();
@@ -895,7 +995,7 @@ export class World {
   private lastShot: Shot | null = null;
   private orbitAngle = 0;
 
-  static async create(canvas: HTMLCanvasElement, preferredDriver: DriverId) {
+  static async create(canvas: HTMLCanvasElement, preferredDriver: DriverId, theme: Theme) {
     const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     const loader = new GLTFLoader();
     const assets = new Map<DriverId, Promise<GLTF>>();
@@ -919,18 +1019,20 @@ export class World {
       loader.loadAsync(neighborUrl),
       loader.loadAsync(sisterUrl),
     ]);
-    return new World(renderer, scooter.scene, driver, new Neighbor(neighbor), sister, loadAsset);
+    return new World(renderer, scooter.scene, driver, neighbor, sister, loadAsset, theme);
   }
 
   private constructor(
     renderer: WebGLRenderer,
     scooter: Object3D,
     driver: Awaited<ReturnType<typeof makeDriver>>,
-    neighbor: Neighbor,
-    sister: GLTF,
+    private readonly neighborAsset: GLTF,
+    private readonly sisterAsset: GLTF,
     private readonly loadDriverAsset: LoadDriverAsset,
+    theme: Theme,
   ) {
     this.renderer = renderer;
+    this.theme = theme;
     this.scooter = scooter;
     this.driver = driver.model;
     this.currentDriver = driver.id;
@@ -950,12 +1052,12 @@ export class World {
     this.moatStage = new MoatStage(this.rig, this.passenger);
     this.scene.add(this.moatStage);
     this.realmSetup();
-    this.realms = {
-      pizza: scenery(pizzaRoute, new Sister(sister)),
-      eggs: scenery(eggRoute, new Sister(sister), neighbor),
-    };
-    this.updateHomeActors(driver.mirka);
-    this.active = this.realms.pizza;
+    this.mirka = driver.mirka;
+    this.realm(theme, 'eggs');
+    this.active = this.realm(theme, 'pizza');
+    this.reactions = eventScenery('outbound', theme);
+    this.moatStage.setFestive(theme === 'winter');
+    this.applyAtmosphere();
     this.scene.add(this.active.group, this.reactions.stage);
     new ResizeObserver(() => this.resize()).observe(this.renderer.domElement);
     this.resize();
@@ -970,8 +1072,10 @@ export class World {
     this.scene.fog = new FogExp2(0xbdd2d3, 0.0036);
     this.scene.add(
       this.sky,
+      this.winterSky,
+      this.snowfall,
       this.ambient,
-      new AmbientLight(0xfff0d7, 0.24),
+      this.fill,
       this.sunlight,
       this.sunlight.target,
     );
@@ -1010,7 +1114,9 @@ export class World {
     this.eggs.traverse((node) => {
       if (node instanceof Mesh) node.castShadow = true;
     });
-    this.body.add(this.cargo, this.eggs, this.exhaustFlame);
+    this.body.add(this.cargo, this.eggs, this.exhaustFlame, this.headlight, this.headlight.target);
+    this.headlight.position.set(0, 1.02, 0.92);
+    this.headlight.target.position.set(0, 0.1, 13);
     this.exhaustFlame.position.set(-0.155, 0.342, -1.019);
 
     const wrapping = 0xb43e42,
@@ -1047,7 +1153,7 @@ export class World {
     this.moatStage.finish();
     this.active.moatForeground.visible = this.reactions.stage.visible = true;
     this.dropTime = 2;
-    const prepared = legPlan[leg].route === eggRoute ? this.realms.eggs : this.realms.pizza;
+    const prepared = this.realm(this.theme, realmKind(leg));
     if (this.active !== prepared) {
       this.active.group.removeFromParent();
       this.active = prepared;
@@ -1055,18 +1161,88 @@ export class World {
     }
     if (this.activeLeg !== leg) {
       this.reactions.stage.removeFromParent();
-      this.reactions = eventScenery(leg);
+      this.reactions = eventScenery(leg, this.theme);
       this.scene.add(this.reactions.stage);
       this.activeLeg = leg;
     }
-    if (leg === 'eggs' || leg === 'eggs-return') {
-      if (this.mayorBillboard.parent !== prepared.group) prepared.group.add(this.mayorBillboard);
-    } else {
-      this.mayorBillboard.removeFromParent();
-    }
+    this.placeBillboard();
     this.setUpgrade(upgrade);
     this.orbitAngle = 0;
     this.ready = false;
+  }
+
+  get currentTheme() {
+    return this.theme;
+  }
+
+  /** Swaps the environment in place. The ride, the camera and every character stay as they are. */
+  setTheme(theme: Theme) {
+    if (theme === this.theme) return;
+    this.theme = theme;
+    const next = this.realm(theme, realmKind(this.activeLeg));
+    next.moatForeground.visible = this.active.moatForeground.visible;
+    this.active.group.removeFromParent();
+    this.active = next;
+    this.scene.add(next.group);
+    const stageVisible = this.reactions.stage.visible;
+    this.reactions.stage.removeFromParent();
+    this.reactions = eventScenery(this.activeLeg, theme);
+    this.reactions.stage.visible = stageVisible;
+    this.scene.add(this.reactions.stage);
+    this.placeBillboard();
+    this.moatStage.setFestive(theme === 'winter');
+    this.applyAtmosphere();
+  }
+
+  private realm(theme: Theme, kind: RealmKind) {
+    const realms = (this.realms[theme] ??= {});
+    let realm = realms[kind];
+    if (!realm) {
+      let neighbor: Neighbor | undefined;
+      if (kind === 'eggs') {
+        const asset = this.neighborAsset;
+        neighbor = new Neighbor(this.neighborUses++ ? { ...asset, scene: clone(asset.scene) as Group } : asset);
+      }
+      realm = scenery(kind === 'eggs' ? eggRoute : pizzaRoute, new Sister(this.sisterAsset), theme, neighbor);
+      realms[kind] = realm;
+      this.placeResident(realm);
+    }
+    return realm;
+  }
+
+  private placeBillboard() {
+    for (const board of Object.values(this.billboards)) board.removeFromParent();
+    if (this.activeLeg !== 'eggs' && this.activeLeg !== 'eggs-return') return;
+    const board = (this.billboards[this.theme] ??= makeMayorBillboard(this.theme === 'winter'));
+    this.active.group.add(board);
+  }
+
+  private applyAtmosphere() {
+    const winter = this.theme === 'winter';
+    const haze = winter ? NIGHT_FOG : 0xbdd2d3;
+    (this.scene.background as Color).setHex(haze);
+    const fog = this.scene.fog as FogExp2;
+    fog.color.setHex(haze);
+    fog.density = winter ? 0.0068 : 0.0036;
+    this.sky.visible = !winter;
+    this.winterSky.visible = this.snowfall.visible = this.headlight.visible = winter;
+    this.sunlight.color.setHex(winter ? 0xa8bde6 : 0xffe5b3);
+    this.sunlight.intensity = winter ? 1.15 : 2.5;
+    this.ambient.color.setHex(winter ? 0x5a6c9c : 0xc0d9e8);
+    this.ambient.groundColor.setHex(winter ? 0x262c3c : 0xa19976);
+    this.ambient.intensity = winter ? 1.45 : 2.05;
+    this.fill.color.setHex(winter ? 0x7b8cc0 : 0xfff0d7);
+    this.fill.intensity = winter ? 0.42 : 0.24;
+    this.lightOffset.copy(winter ? MOON_OFFSET : SUN_OFFSET);
+  }
+
+  private atmosphere(camera: Vector3) {
+    this.sky.position.copy(camera);
+    this.winterSky.position.copy(camera);
+    if (this.theme !== 'winter') return;
+    this.winterSky.material.uniforms.time.value = this.clock;
+    this.snowfall.update(this.clock, camera, this.renderer.domElement.clientHeight || 600);
+    twinkle(this.clock);
   }
 
   setUpgrade(upgrade: Upgrade | null) {
@@ -1102,30 +1278,31 @@ export class World {
     this.driver.removeFromParent();
     this.driver = next;
     this.currentDriver = id;
-    this.updateHomeActors(mirka);
+    this.mirka = mirka;
+    for (const realms of Object.values(this.realms)) {
+      for (const realm of Object.values(realms)) this.placeResident(realm);
+    }
     this.setUpgrade(upgrade);
   }
 
-  private updateHomeActors(mirka: GLTF | null) {
-    for (const realm of Object.values(this.realms)) {
-      const home = realm.homeActor;
-      let resident = home;
-      if (mirka) {
-        if (!realm.mirkaAtHome) {
-          const alternate = new Sister(mirka);
-          alternate.name = home.name;
-          alternate.homePosition.copy(home.homePosition);
-          alternate.position.copy(home.homePosition);
-          alternate.userData.restYaw = home.userData.restYaw;
-          alternate.rotation.y = home.userData.restYaw;
-          realm.mirkaAtHome = alternate;
-        }
-        resident = realm.mirkaAtHome;
+  private placeResident(realm: SceneScenery) {
+    const home = realm.homeActor;
+    let resident = home;
+    if (this.mirka) {
+      if (!realm.mirkaAtHome) {
+        const alternate = new Sister(this.mirka);
+        alternate.name = home.name;
+        alternate.homePosition.copy(home.homePosition);
+        alternate.position.copy(home.homePosition);
+        alternate.userData.restYaw = home.userData.restYaw;
+        alternate.rotation.y = home.userData.restYaw;
+        realm.mirkaAtHome = alternate;
       }
-      if (resident.parent === realm.actors) continue;
-      realm.actors.getObjectByName('home')?.removeFromParent();
-      realm.actors.add(resident);
+      resident = realm.mirkaAtHome;
     }
+    if (resident.parent === realm.actors) return;
+    realm.actors.getObjectByName('home')?.removeFromParent();
+    realm.actors.add(resident);
   }
 
   quotePoint(speaker: 'home' | 'grandmother' | 'driver' | 'racer') {
@@ -1274,9 +1451,10 @@ export class World {
     this.body.position.y = 0;
     this.setUpgrade(encounter.dog ? 'sidecar' : ride.upgrade && 'helmet');
     this.moatStage.render(ride, encounter, dt, this.camera.aspect, this.driver);
-    this.sky.position.copy(this.moatStage.camera.position);
+    this.clock += Math.min(0.1, dt);
+    this.atmosphere(this.moatStage.camera.position);
     this.sunlight.target.position.copy(this.rig.position);
-    this.sunlight.position.copy(this.rig.position).add(new Vector3(-15, 23, 11));
+    this.sunlight.position.copy(this.rig.position).add(this.lightOffset);
     this.renderer.render(this.scene, this.moatStage.camera);
   }
 
@@ -1393,7 +1571,8 @@ export class World {
       this.driver.rotation.y = 0;
     }
     this.rig.position.copy(routePoint.position);
-    const aimYaw = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), riderYaw - ride.steer * 0.105);
+    const fishtail = ride.slide * 0.09 + (ride.onIce ? Math.sin(this.clock * 17) * 0.025 : 0);
+    const aimYaw = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), riderYaw - ride.steer * 0.105 + fishtail);
     if (!this.ready) this.heading.copy(aimYaw);
     this.heading.slerp(aimYaw, 1 - Math.exp(-7 * dt));
     this.rig.quaternion.copy(this.heading);
@@ -1407,7 +1586,7 @@ export class World {
     this.body.position.y = ride.recovery * Math.sin(this.clock * 45) * 0.045;
     this.driver.pose(driving || cakeBite ? dt : 0, foot, repair, ride.carryingFuel);
     if (!foot && Math.abs(ride.steer) > 0.02) this.driver.followHandlebar(this.handlebar);
-    if (cakeBite) this.driver.eatCake(cakeBite.time, cakeBite.homemade);
+    if (cakeBite) this.driver.eatCake(cakeBite.time, cakeBite.homemade, this.theme === 'winter');
     for (const [id, coin] of this.reactions.coins) {
       coin.visible = !ride.collected.has(id);
       coin.rotation.y = this.clock * 2.5;
@@ -1594,7 +1773,7 @@ export class World {
       const delta = target - actor.rotation.y;
       actor.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 8));
     }
-    this.sky.position.copy(this.camera.position);
+    this.atmosphere(this.camera.position);
     this.lastShot = shot;
     this.ready = true;
     this.wrappedGift.visible = shot === 'home-gift';
@@ -1603,7 +1782,7 @@ export class World {
       this.wrappedGift.rotation.y = riderYaw - 0.35;
     }
     this.sunlight.target.position.copy(this.rig.position);
-    this.sunlight.position.copy(this.rig.position).add(new Vector3(-15, 23, 11));
+    this.sunlight.position.copy(this.rig.position).add(this.lightOffset);
     this.renderer.render(this.scene, this.camera);
   }
 }

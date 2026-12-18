@@ -6,6 +6,7 @@ import { ExhaustPreview } from './exhaust-preview';
 import { readGamepad } from './gamepad';
 import { drivers, loadDriverPreference, saveDriverPreference, type DriverId } from './driver-options';
 import { GameOptions } from './game-options';
+import { loadThemePreference, saveThemePreference, type Theme } from './theme';
 import { loadRecords, recordFinish, type RecordLeg } from './records';
 import { EGG_HANDOFF_DURATION, EGG_HANDOFF_GROWTH_END, SPEAKER_OFF_TIME, World, type Shot } from './world';
 import { EGG_RACE_INTRO } from './egg-race';
@@ -152,7 +153,8 @@ let ride = new Ride('outbound', null);
 let screen: Screen = 'welcome';
 let shot: Shot = 'home';
 let world: World;
-const gameOptions = new GameOptions(() => world, changeDriver, changeReward);
+const gameOptions = new GameOptions(() => world, changeDriver, changeReward, changeTheme);
+let repaintUnderOptions = false;
 let exhaustPreview: ExhaustPreview | undefined;
 let paintBackdrop = true;
 let lastFrame = 0;
@@ -163,7 +165,7 @@ let handoffTime = 0;
 let raceIntroTime = 0;
 let handoffRecord = false;
 let cakeBite: { time: number; homemade: boolean } | null = null;
-let cakeImages: Record<Cake, string> | undefined;
+const cakeImages: Partial<Record<Theme, Record<Cake, string>>> = {};
 let speakerSwitchTime = 0;
 let selectedTool: Tool | null = null;
 let moatEncounter: MoatEncounter | null = null;
@@ -278,6 +280,7 @@ function setRide(leg: Leg) {
     if (checkpoint.phase === 'neighbor-return') ride.startStreetReturn();
   }
   world.setLeg(leg, checkpoint.upgrade);
+  ride.icy = world.currentTheme === 'winter';
 }
 
 function speakerPowered() {
@@ -288,6 +291,33 @@ function speakerPowered() {
 
 function syncSpeakerAudio() {
   audio.setSpeaker(speakerPowered(), screen === 'paused' || gameOptions.dialog.open || document.hidden);
+  syncFestiveMusic();
+}
+
+function syncFestiveMusic() {
+  const encounter = moatEncounter;
+  const fighting = !!encounter && !encounter.dog && !encounter.outcome && screen === 'moat';
+  audio.setFestiveMusic(
+    !!world && world.currentTheme === 'winter' && !document.hidden && !speakerPowered() && !fighting,
+  );
+}
+
+function themedCakes(theme: Theme) {
+  return (cakeImages[theme] ??= renderCakes(world.renderer, theme));
+}
+
+async function changeTheme(theme: Theme) {
+  if (!world || world.currentTheme === theme) return;
+  // Let the dialog show its status before the new village is built.
+  await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+  audio.unlock();
+  world.setTheme(theme);
+  saveThemePreference(theme);
+  ride.icy = theme === 'winter';
+  if (screen === 'cake-game') cakes.setTheme(themedCakes(theme), theme === 'winter');
+  if (screen === 'neighbor-offer') hearOffer();
+  paintBackdrop = repaintUnderOptions = true;
+  syncFestiveMusic();
 }
 
 function syncFightAudio() {
@@ -299,6 +329,7 @@ function syncFightAudio() {
       screen === 'moat' && !gameOptions.dialog.open && !document.hidden && encounter.active ? 'playing' : 'paused',
     );
   }
+  syncFestiveMusic();
 }
 
 async function changeDriver(id: DriverId) {
@@ -722,22 +753,25 @@ function greetNeighbor() {
 }
 
 function hearOffer() {
+  const winter = world.currentTheme === 'winter';
   overlay(
     'neighbor-offer',
     'neighbor',
     labels.neighbor[0],
     'Sused má podmienku',
-    '„Vypnem ju, ak zješ jednu bábovku. Dve sú z obchodu, tretiu som piekol ja. Zakryjem ich a zamiešam. Zješ tú, ktorú si vyberieš.“',
+    winter
+      ? '„Vypnem ju, ak vypiješ jednu horúcu čokoládu. Dve sú z kaviarne, tretiu som varil ja. Zakryjem ich a zamiešam. Vypiješ tú, ktorú si vyberieš.“'
+      : '„Vypnem ju, ak zješ jednu bábovku. Dve sú z obchodu, tretiu som piekol ja. Zakryjem ich a zamiešam. Zješ tú, ktorú si vyberieš.“',
     [
       {
-        label: 'Pozrieť si bábovky',
+        label: winter ? 'Pozrieť si čokolády' : 'Pozrieť si bábovky',
         handler: () => {
           visual('cake-game', 'neighbor');
-          cakeImages ??= renderCakes(world.renderer);
-          cakes.open(cakeImages, (homemade) => {
+          const theme = world.currentTheme;
+          cakes.open(themedCakes(theme), (homemade) => {
             cakeBite = { time: 0, homemade };
             visual('cake-bite', 'tasting');
-          });
+          }, theme === 'winter');
         },
       },
     ],
@@ -1218,6 +1252,10 @@ function tick() {
       setSelectedTool(null);
       message('Opravené. Nasadni a pokračuj.', true);
     }
+    if (event === 'ice') {
+      audio.skid();
+      message('Poľadovica! Skúter sa šmýka, zatáčaj jemne.', true);
+    }
     if (event === 'coin') {
       audio.coin();
       if (ride.collected.size === PRICE) message('Máš 10 mincí! U Huberta môžeš zaplatiť za pizzu.');
@@ -1381,6 +1419,10 @@ function frame(now: number) {
   lastFrame = now;
   updateGamepad();
   if (gameOptions.dialog.open) {
+    if (repaintUnderOptions) {
+      repaintUnderOptions = false;
+      drawWorld(0, false, 0);
+    }
     requestAnimationFrame(frame);
     return;
   }
@@ -1429,7 +1471,6 @@ function frame(now: number) {
     }
     if (speakerSwitchTime >= 2.95) quietStreet();
   }
-  const carryingPizza = checkpoint.phase === 'delivery' && ride.leg === 'delivery' && screen !== 'hubert';
   audio.update(
     dt,
     driving && !ride.foot && ride.fuel > 0,
@@ -1437,6 +1478,12 @@ function frame(now: number) {
     !pressed('brake') && (pressed('throttle') || ride.boosting),
   );
   const cameraTurn = driving ? Number(pressed('camera-right')) - Number(pressed('camera-left')) : 0;
+  drawWorld(dt, driving, cameraTurn);
+  frameTail(dt, driving);
+}
+
+function drawWorld(dt: number, driving: boolean, cameraTurn: number) {
+  const carryingPizza = checkpoint.phase === 'delivery' && ride.leg === 'delivery' && screen !== 'hubert';
   const carryingEggs =
     (checkpoint.phase === 'eggs-return' || screen === 'eggs-handoff') && ride.leg === 'eggs-return';
   if (moatEncounter) {
@@ -1460,6 +1507,9 @@ function frame(now: number) {
     });
     paintBackdrop = false;
   }
+}
+
+function frameTail(dt: number, driving: boolean) {
   const race = ride.race;
   const raceIntro = screen === 'egg-race-intro' && !document.hidden;
   if (race && !race.finished && (driving || raceIntro)) {
@@ -1644,7 +1694,7 @@ for (const name of ['pointerup', 'pointercancel'] as const) {
 }
 
 game.dataset.screen = 'panel';
-World.create(canvas, loadDriverPreference())
+World.create(canvas, loadDriverPreference(), loadThemePreference())
   .then((created) => {
     world = created;
     fighterName.textContent = drivers[world.driverId].name;

@@ -1,21 +1,26 @@
 import {
   AmbientLight,
   BufferGeometry,
+  CircleGeometry,
   Color,
   DirectionalLight,
   Float32BufferAttribute,
   Group,
+  LatheGeometry,
   MathUtils,
   Mesh,
   MeshStandardMaterial,
   OrthographicCamera,
   Scene,
   SRGBColorSpace,
+  TorusGeometry,
+  Vector2,
   Vector3,
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
-import { oval } from './art';
+import { box, oval } from './art';
+import type { Theme } from './theme';
 
 export type Cake = 'vanilla' | 'cocoa' | 'homemade';
 
@@ -135,7 +140,99 @@ function babovka(cake: Cake) {
   return mesh;
 }
 
-export function renderCakes(renderer: WebGLRenderer): Record<Cake, string> {
+const mugProfile = [
+  [0, 0],
+  [0.44, 0],
+  [0.47, 0.02],
+  [0.5, 0.1],
+  [0.52, 0.6],
+  [0.5, 0.64],
+  [0.46, 0.64],
+  [0.445, 0.58],
+  [0.43, 0.08],
+  [0, 0.08],
+].map(([x, y]) => new Vector2(x, y));
+const mugGeometry = new LatheGeometry(mugProfile, 48);
+const handleGeometry = new TorusGeometry(0.17, 0.045, 10, 24, Math.PI * 1.2);
+const surfaceGeometry = new CircleGeometry(0.44, 40).rotateX(-Math.PI / 2);
+
+// Hot chocolate for the Christmas theme: two from the café and the neighbour's own brew.
+function hotChocolate(drink: Cake) {
+  const group = new Group();
+  const nasty = drink === 'homemade';
+  const mugColor = drink === 'vanilla' ? 0xb92b2f : drink === 'cocoa' ? 0xf2efe8 : 0xa59a7d;
+  const glaze = new MeshStandardMaterial({ color: mugColor, roughness: nasty ? 0.85 : 0.35 });
+  const mug = new Mesh(mugGeometry, glaze);
+  group.add(mug);
+  const handle = new Mesh(handleGeometry, glaze);
+  handle.position.set(0.5, 0.34, 0);
+  handle.rotation.z = -Math.PI * 0.6;
+  group.add(handle);
+  const stripe = drink === 'vanilla' ? 0xf6f2ea : drink === 'cocoa' ? 0x2f7d4a : 0x6c6146;
+  for (let i = 0; i < 14; i++) {
+    const angle = (i / 14) * Math.PI * 2;
+    const dot = oval(group, stripe, Math.cos(angle) * 0.515, 0.33 + (i % 2) * 0.12, Math.sin(angle) * 0.515, 0.045, 0.045, 0.02);
+    dot.rotation.y = -angle + Math.PI / 2;
+  }
+  const liquid = new Mesh(
+    surfaceGeometry,
+    new MeshStandardMaterial({ color: nasty ? 0x4a4a2a : 0x4b2618, roughness: nasty ? 0.9 : 0.25 }),
+  );
+  liquid.position.y = 0.56;
+  group.add(liquid);
+  if (drink === 'vanilla') {
+    // A swirl of whipped cream with red and green sprinkles.
+    for (let i = 0; i < 5; i++) {
+      const r = 0.3 - i * 0.06;
+      oval(group, 0xfbf8f1, 0, 0.6 + i * 0.07, 0, r, 0.07, r);
+    }
+    for (let i = 0; i < 16; i++) {
+      const angle = i * 2.4;
+      const radius = 0.05 + (i % 5) * 0.045;
+      const sprinkle = box(group, i % 2 ? 0xd4303a : 0x3a9b52, Math.cos(angle) * radius, 0.68 + (4 - (i % 5)) * 0.045, Math.sin(angle) * radius, 0.06, 0.015, 0.018);
+      sprinkle.rotation.y = angle;
+    }
+  } else if (drink === 'cocoa') {
+    for (let i = 0; i < 9; i++) {
+      const angle = i * 2.1 + 0.3;
+      const radius = i === 0 ? 0 : 0.17 + (i % 3) * 0.06;
+      const mallow = box(group, i % 3 ? 0xfbf7f2 : 0xf6c9d6, Math.cos(angle) * radius, 0.6, Math.sin(angle) * radius, 0.12, 0.1, 0.12);
+      mallow.rotation.set(0.2 * (i % 2), angle, 0.15);
+    }
+  } else {
+    // A wrinkled skin, mould islands, bubbles and maggots.
+    for (const [x, z, w, d] of [
+      [-0.15, 0.08, 0.16, 0.11],
+      [0.18, -0.12, 0.12, 0.1],
+      [0.06, 0.24, 0.09, 0.07],
+      [-0.22, -0.18, 0.08, 0.06],
+    ]) {
+      oval(group, 0x6f8b55, x, 0.565, z, w, 0.012, d);
+      oval(group, 0xc7cfb0, x + 0.02, 0.575, z - 0.01, w * 0.45, 0.01, d * 0.4);
+    }
+    for (let i = 0; i < 7; i++) {
+      const angle = i * 1.9;
+      oval(group, 0x5d5a35, Math.cos(angle) * 0.3, 0.57, Math.sin(angle) * 0.3, 0.035, 0.03, 0.035);
+    }
+    for (const [angle, radius, turn] of [
+      [0.4, 0.2, 0.3],
+      [2.3, 0.28, -0.4],
+      [4.2, 0.12, 0.8],
+    ]) {
+      const maggot = cakeMaggot();
+      maggot.position.set(radius * Math.cos(angle), 0.565, radius * Math.sin(angle));
+      maggot.rotation.y = -angle + turn;
+      maggot.scale.setScalar(1.1);
+      group.add(maggot);
+    }
+    // A chip in the rim and a brown drip down the side.
+    oval(group, 0x5e5235, 0.36, 0.63, 0.36, 0.07, 0.04, 0.07);
+    box(group, 0x4a3a22, -0.36, 0.43, 0.38, 0.05, 0.3, 0.02).rotation.y = Math.PI / 4;
+  }
+  return group;
+}
+
+export function renderCakes(renderer: WebGLRenderer, theme: Theme = 'classic'): Record<Cake, string> {
   const size = 240;
   const stage = new Scene();
   const camera = new OrthographicCamera(-1.04, 1.04, 1.04, -1.04, 0.05, 12);
@@ -158,18 +255,31 @@ export function renderCakes(renderer: WebGLRenderer): Record<Cake, string> {
   const image = context.createImageData(size, size);
 
   function render(cake: Cake) {
+    if (theme === 'winter') {
+      const drink = hotChocolate(cake);
+      drink.scale.setScalar(1.3);
+      drink.position.y = -0.05;
+      stage.add(drink);
+      renderer.render(stage, camera);
+      drink.removeFromParent();
+      return capture();
+    }
     const mesh = babovka(cake);
     stage.add(mesh);
     renderer.render(stage, camera);
+    mesh.removeFromParent();
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+    return capture();
+  }
+
+  function capture() {
     renderer.readRenderTargetPixels(target, 0, 0, size, size, pixels);
     for (let y = 0; y < size; y++) {
       const start = (size - y - 1) * size * 4;
       image.data.set(pixels.subarray(start, start + size * 4), y * size * 4);
     }
     context.putImageData(image, 0, 0);
-    mesh.removeFromParent();
-    mesh.geometry.dispose();
-    mesh.material.dispose();
     return canvas.toDataURL();
   }
 

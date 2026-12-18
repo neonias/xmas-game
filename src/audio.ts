@@ -1,6 +1,7 @@
 import barkUrl from '../assets/audio/dog-bark.mp3';
 import musicUrl from '../assets/audio/neighbor-music.mp3';
 import fightMusicUrl from '../assets/audio/music-fight.mp3';
+import festiveMusicUrl from '../assets/audio/xmas-song.mp3';
 
 type Engine<Source extends AudioScheduledSourceNode> = { source: Source; filter: BiquadFilterNode; output: GainNode };
 type FightMusicMode = 'idle' | 'paused' | 'playing';
@@ -55,6 +56,7 @@ export class ScooterAudio {
   private barkLoading?: Promise<void>;
   private barkBuffer?: AudioBuffer;
   private speakerMusic?: HTMLAudioElement;
+  private festiveMusic?: HTMLAudioElement;
   private fightMusicMode: FightMusicMode = 'idle';
   private fightMusicLoading?: Promise<void>;
   private fightMusicBuffer?: AudioBuffer;
@@ -126,6 +128,54 @@ export class ScooterAudio {
       // The next interaction retries if the browser blocks playback on entry.
       void this.speakerMusic.play().catch(() => undefined);
     }
+  }
+
+  /** The Christmas theme's background song. */
+  setFestiveMusic(playing: boolean) {
+    if (!playing || this.muted) {
+      this.festiveMusic?.pause();
+      return;
+    }
+    if (!this.festiveMusic) {
+      const music = new Audio(festiveMusicUrl);
+      music.loop = true;
+      if (this.context) {
+        const level = this.context.createGain();
+        level.gain.value = 0.3;
+        this.context.createMediaElementSource(music).connect(level).connect(this.context.destination);
+      } else {
+        music.volume = 0.3;
+      }
+      this.festiveMusic = music;
+    }
+    if (this.festiveMusic.paused) {
+      // The next interaction retries if the browser blocks playback.
+      void this.festiveMusic.play().catch(() => undefined);
+    }
+  }
+
+  skid() {
+    const context = this.context;
+    if (this.muted || context?.state !== 'running') return;
+    const now = context.currentTime;
+    const duration = 0.7;
+    const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * duration), context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) {
+      const t = i / samples.length;
+      samples[i] = (Math.random() * 2 - 1) * Math.min(1, t * 30) * (1 - t) ** 1.6;
+    }
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    const filter = context.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 3;
+    filter.frequency.setValueAtTime(2300, now);
+    filter.frequency.exponentialRampToValueAtTime(1300, now + duration);
+    const level = context.createGain();
+    level.gain.value = 0.32;
+    source.connect(filter).connect(level).connect(context.destination);
+    source.start(now);
   }
 
   setFightMusic(mode: FightMusicMode) {

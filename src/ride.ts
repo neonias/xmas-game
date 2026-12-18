@@ -6,6 +6,8 @@ import {
   direction,
   fuelStation,
   fuelTurnout,
+  iceAt,
+  type IcePatch,
   legPlan,
   neighborStop,
   sisterStop,
@@ -45,6 +47,7 @@ export type RideEvent =
   | 'bark'
   | 'fuel-low'
   | 'fuel-empty'
+  | 'ice'
   | 'repaired';
 export const PRICE = 10;
 export const STARTING_EGGS = 5;
@@ -150,6 +153,12 @@ export class Ride {
   eggs: number;
   carryingFuel = false;
   streetReturning = false;
+  /** Ice patches exist only in the Christmas theme. */
+  icy = false;
+  onIce = false;
+  /** Sideways slide in metres per second, relative to the rider. */
+  slide = 0;
+  private readonly iceVisits = new Set<IcePatch>();
   private fuelFillAt: number | null = null;
   readonly collected = new Set<string>();
   private readonly impacts = new Set<number>();
@@ -311,7 +320,8 @@ export class Ride {
     if (this.airborne || this.height > 0.08) return 'unsafe';
     if (this.speed > 0.35) return 'moving';
     this.speed = 0;
-    this.steer = 0;
+    this.steer = this.slide = 0;
+    this.onIce = false;
     this.boosting = false;
     this.foot = {
       mode: 'dismounting',
@@ -414,11 +424,14 @@ export class Ride {
     else if (!input.nitro) this.nitroCharge = Math.min(1, this.nitroCharge + dt / 6);
 
     const throttle = input.throttle || this.boosting;
+    const patch =
+      this.icy && !this.airborne && this.height < 0.05 ? iceAt(this.data.route, this.at, this.lane) : undefined;
+    this.onIce = !!patch;
     const topSpeed = wasLow
       ? MathUtils.lerp(8, 24, MathUtils.smoothstep(fuel, 0.04, FUEL_WARNING))
       : (this.upgrade === 'sidecar' ? 23.5 : 25) + (this.boosting ? 7.5 : 0);
     const targetSpeed = input.brake ? 0 : throttle ? topSpeed : 0;
-    const rate = input.brake ? 27 : this.boosting ? 20 : throttle ? 12 : 4.4;
+    const rate = (input.brake ? 27 : this.boosting ? 20 : throttle ? 12 : 4.4) * (patch ? 0.4 : 1);
     this.speed = fuel > 0 ? this.speed + MathUtils.clamp(targetSpeed - this.speed, -rate * dt, rate * dt) : 0;
     const previous = this.at;
     const previousLane = this.lane;
@@ -432,9 +445,27 @@ export class Ride {
     const halfWidth = this.data.route.halfWidth(this.at);
     const rightMargin = this.upgrade === 'sidecar' ? 1.28 : 0.46;
     const steerSpeed = Math.min(7.7, this.speed * 0.43);
-    const side = this.lane * this.sign - this.steer * steerSpeed * dt * (this.airborne ? 0.5 : 1);
+    if (patch) {
+      if (!this.iceVisits.has(patch)) {
+        // The tyres break loose and the scooter drifts to one side.
+        this.iceVisits.add(patch);
+        this.slide += patch.push * MathUtils.clamp(this.speed / 18, 0.35, 1.2) * 1.7;
+        events.push('ice');
+      }
+      // Steering on ice turns into sideways momentum instead of a clean turn.
+      this.slide -= this.steer * steerSpeed * 0.9 * dt;
+      this.slide = MathUtils.damp(this.slide, 0, 0.6, dt);
+    } else {
+      this.slide = MathUtils.damp(this.slide, 0, 3.2, dt);
+    }
+    const grip = patch ? 0.28 : 1;
+    const side =
+      this.lane * this.sign - this.steer * steerSpeed * dt * (this.airborne ? 0.5 : grip) + this.slide * dt;
     const turnout = this.data.route === pizzaRoute && this.sign > 0 ? fuelTurnout(this.at) * 0.57 : 0;
-    this.lane = this.sign * MathUtils.clamp(side, -halfWidth - turnout + 0.42, halfWidth - rightMargin);
+    const low = -halfWidth - turnout + 0.42,
+      high = halfWidth - rightMargin;
+    if (side <= low || side >= high) this.slide = 0;
+    this.lane = this.sign * MathUtils.clamp(side, low, high);
 
     let rampHeight = 0;
     let rampSlope = 0;
@@ -460,7 +491,7 @@ export class Ride {
         this.splashMoat = moat;
         this.at = moat.at - this.sign * (moat.gap / 2 + 11);
         this.lane = 0;
-        this.speed = this.steer = this.height = this.lift = this.slope = 0;
+        this.speed = this.steer = this.height = this.lift = this.slope = this.slide = 0;
         this.airborne = this.boosting = false;
         this.recovery = 0.5;
         this.splashes++;
@@ -494,7 +525,7 @@ export class Ride {
       if (this.impacts.has(index) || this.height > 0.3 || Math.abs(this.at - hazard.at) > 1.05) continue;
       if (Math.abs(collisionLane - hazard.lane) < playerHalfWidth + hazard.width) {
         this.damage = hazard.kind === 'tree' ? 'glass' : 'wheel';
-        this.speed = this.steer = this.height = this.lift = 0;
+        this.speed = this.steer = this.height = this.lift = this.slide = 0;
         this.airborne = this.boosting = false;
         this.at = hazard.at + this.sign * 1.6;
         this.recovery = 0.48;

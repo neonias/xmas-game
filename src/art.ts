@@ -17,6 +17,19 @@ import {
   TorusGeometry,
   Vector3,
 } from 'three';
+import { bulb } from './lights';
+
+let winterArt = false;
+// Buildings and trees made inside this call get snowy roofs, lit windows and lights.
+export function withWinterArt<T>(on: boolean, build: () => T): T {
+  const previous = winterArt;
+  winterArt = on;
+  try {
+    return build();
+  } finally {
+    winterArt = previous;
+  }
+}
 
 export function makeExhaustFlame() {
   const group = new Group();
@@ -513,11 +526,21 @@ export function exhaust() {
 const facade = 0xb9ac91,
   mortar = 0x999486,
   roofRed = 0xa96040,
+  snowRoof = 0xf0f4f8,
   glass = 0x6a8a93;
+const windowGlow = new MeshStandardMaterial({
+  color: 0xffd58a,
+  emissive: 0xffb54d,
+  emissiveIntensity: 1.35,
+  roughness: 0.6,
+});
+function glassSurface() {
+  return winterArt ? windowGlow : paint(glass);
+}
 function windowUnit(g: Group, x: number, y: number, z: number, w: number, h: number, shutters = false) {
   box(g, 0xe9e5d7, x, y, z, w + 0.14, h + 0.14, 0.12);
-  box(g, glass, x, y, z + 0.065, w, h, 0.027);
-  box(g, 0xb8c9c6, x + w * 0.22, y + 0.07, z + 0.082, w * 0.39, h * 0.81, 0.01);
+  box(g, glassSurface(), x, y, z + 0.065, w, h, 0.027);
+  if (!winterArt) box(g, 0xb8c9c6, x + w * 0.22, y + 0.07, z + 0.082, w * 0.39, h * 0.81, 0.01);
   box(g, 0xf3ebd9, x, y, z + 0.092, 0.075, h, 0.026);
   box(g, 0xc8c3b4, x, y - h / 2 - 0.07, z + 0.09, w + 0.26, 0.089, 0.2);
   if (shutters) {
@@ -544,9 +567,10 @@ function hipRoof(
   d: number,
   base: number,
   height: number,
-  color = roofRed,
+  roofColor = roofRed,
   ridge = 0.45,
 ) {
+  const color = winterArt ? snowRoof : roofColor;
   const eaves: XYZ[] = [
     [-w / 2, base, -d / 2],
     [w / 2, base, -d / 2],
@@ -589,7 +613,7 @@ function hipRoof(
       end.y += 0.045;
       const tile = rod(
         g,
-        row % 3 === 0 ? color : color === roofRed ? 0xaf6849 : color,
+        winterArt ? (row % 2 ? snowRoof : 0xdfe6ee) : row % 3 === 0 ? color : color === roofRed ? 0xaf6849 : color,
         start.toArray(),
         end.toArray(),
         0.026,
@@ -597,8 +621,20 @@ function hipRoof(
       tile.castShadow = false;
     }
   }
-  rod(g, 0x6c4a37, peakL, peakR, 0.08);
+  rod(g, winterArt ? 0xf4f7fa : 0x6c4a37, peakL, peakR, 0.08);
   for (let i = 0; i < 4; i++) rod(g, 0x514b3d, eaves[i], eaves[(i + 1) % 4], 0.075);
+  if (!winterArt || w < 4) return;
+  // A string of bulbs hangs just under the eaves.
+  let count = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = new Vector3(...eaves[i]),
+      b = new Vector3(...eaves[(i + 1) % 4]);
+    const steps = Math.max(2, Math.round(a.distanceTo(b) / 0.42));
+    for (let j = 0; j < steps; j++) {
+      const p = a.clone().lerp(b, j / steps);
+      bulb(g, count++, p.x, p.y - 0.1 - Math.abs(Math.sin((j / steps) * Math.PI * 6)) * 0.06, p.z);
+    }
+  }
 }
 
 export function neighborHouse() {
@@ -693,7 +729,7 @@ export function house(kind: 'home' | 'hubert' | 'grandmother' | 'church' | 'hall
     windowUnit(g, -3.6, 2.43, 3.54, 2.15, 1.29);
     windowUnit(g, 3.96, 2.43, 3.54, 2.1, 1.25);
     box(g, darkGreen, 0, 1.33, 3.58, 1.34, 2.27, 0.14);
-    box(g, glass, 0, 1.63, 3.66, 1.08, 1.42, 0.035);
+    box(g, glassSurface(), 0, 1.63, 3.66, 1.08, 1.42, 0.035);
     box(
       g,
       signMaterial('HUBERT', { background: '#233c2b', color: '#f9e6a8' }),
@@ -731,7 +767,7 @@ export function house(kind: 'home' | 'hubert' | 'grandmother' | 'church' | 'hall
     for (const x of [-2.7, -0.15]) windowUnit(g, x, 2.52, 3.13, 0.92, 1.77);
   } else if (kind === 'hall') {
     box(g, 0xcdcebd, 0, 2.65, 0, 13.1, 5.3, 7.7);
-    box(g, 0x8c9185, 0, 5.26, 0, 13.5, 0.29, 8);
+    box(g, winterArt ? snowRoof : 0x8c9185, 0, 5.26, 0, 13.5, 0.29, 8);
     for (let i = 0; i < 3; i++) windowUnit(g, -4 + i * 3.86, 1.9, 3.89, 1.63, 0.88);
   } else {
     box(g, facade, 0, 1.81, 0, 7.6, 3.62, 5.85);
@@ -768,8 +804,58 @@ export function fence(g: Group, width: number, z: number, kind: 'home' | 'wood')
 
 const canopyGeometry = new SphereGeometry(1, 10, 7);
 
-export function tree(height: number, width: number, seed: number, pine = false) {
+function winterTree(g: Group, height: number, width: number, seed: number, pine: boolean, lit: boolean) {
+  const trunk = 0x4f4338;
+  const snow = 0xf2f6fa;
+  rod(g, trunk, [0, 0, 0], [0.09, height * 0.79, -0.08], width * 0.12, true);
+  if (pine) {
+    const greens = [0x3f7350, 0x467a52, 0x386a48];
+    for (let i = 0; i < 4; i++) {
+      const y = height * (0.42 + 0.14 * i);
+      const radius = width * (1 - 0.18 * i);
+      drum(g, greens[(i + seed) % greens.length], 0, y, 0, radius, height * 0.35, true);
+      // Snow rests on the upper side of each tier.
+      drum(g, snow, 0, y + height * 0.185, 0, radius * 0.69, height * 0.045, true);
+      drum(g, snow, 0, y - height * 0.03, 0, radius * 0.9, height * 0.03, true);
+    }
+    oval(g, snow, 0, height * 1.0, 0, width * 0.2, height * 0.07, width * 0.2);
+    if (lit) {
+      const turns = 3.2;
+      const bulbs = 34;
+      for (let i = 0; i < bulbs; i++) {
+        const t = i / bulbs;
+        const angle = t * turns * Math.PI * 2 + seed;
+        const y = height * (0.3 + t * 0.66);
+        const radius = width * (1.02 - t * 0.78);
+        bulb(g, i + seed, Math.cos(angle) * radius, y, Math.sin(angle) * radius, 0.07);
+      }
+    }
+    return;
+  }
+  // Bare winter branches carry a little snow along their tops.
+  for (let i = 0; i < 7; i++) {
+    const angle = (i * Math.PI * 2) / 7 + seed * 0.4;
+    const x = Math.cos(angle) * width * 0.75,
+      z = Math.sin(angle) * width * 0.78;
+    const y = height * (0.72 + ((i * 3) % 7) * 0.045);
+    rod(g, trunk, [0, height * 0.4, 0], [x, y, z], width * 0.05, true);
+    rod(g, trunk, [x * 0.6, height * 0.4 + (y - height * 0.4) * 0.6, z * 0.6], [x * 1.05, y + height * 0.14, z * 0.55], width * 0.025, true);
+    rod(g, snow, [x * 0.35, height * 0.4 + (y - height * 0.4) * 0.35 + width * 0.04, z * 0.35], [x * 0.9, y + width * 0.04, z * 0.9], width * 0.035);
+    if (lit) {
+      for (let j = 1; j <= 4; j++) {
+        bulb(g, i + j, (x * j) / 4.4, height * 0.4 + ((y - height * 0.4) * j) / 4.4 - 0.05, (z * j) / 4.4, 0.065);
+      }
+    }
+  }
+  oval(g, snow, 0, height * 0.41, 0, width * 0.13, width * 0.05, width * 0.13);
+}
+
+export function tree(height: number, width: number, seed: number, pine = false, lit = false) {
   const g = new Group();
+  if (winterArt) {
+    winterTree(g, height, width, seed, pine, lit);
+    return g;
+  }
   const trunk = 0x72604a;
   rod(g, trunk, [0, 0, 0], [0.09, height * 0.79, -0.08], width * 0.12, true);
   const hues = [0x476c45, 0x557c45, 0x678743, 0x527346, 0x627f4d, 0x3e6545];

@@ -23,7 +23,7 @@ import {
 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { box, fuelCanister, helmet, oval } from './art';
+import { box, drum, fuelCanister, helmet, oval } from './art';
 import { aimArm, type ArmBones } from './arm-pose';
 import { cakeMaggot } from './cake-art';
 import type { DriverId } from './driver-options';
@@ -85,6 +85,8 @@ export class Driver extends Group {
     new MeshStandardMaterial({ color: 0xbf7c3b }),
   );
   private readonly spoiledCrumbs = new Group();
+  private readonly cup = new Group();
+  private readonly cupDrink = drum(this.cup, new MeshStandardMaterial({ color: 0x4b2618 }), 0, 0.085, 0, 0.036, 0.004);
 
   constructor(asset: GLTF, id: DriverId) {
     super();
@@ -94,6 +96,10 @@ export class Driver extends Group {
     this.portraitModel = clone(asset.scene);
     this.add(scene, this.canister, this.wrench, this.tape, this.cake, this.machete);
     this.cake.add(this.spoiledCrumbs);
+    this.add(this.cup);
+    drum(this.cup, 0xb92b2f, 0, 0.045, 0, 0.042, 0.09);
+    const handle = drum(this.cup, 0xb92b2f, 0.048, 0.05, 0, 0.012, 0.05);
+    handle.rotation.z = 0.2;
     oval(this.spoiledCrumbs, 0x668271, -0.024, 0.031, 0.013, 0.025, 0.004, 0.021);
     oval(this.spoiledCrumbs, 0x304335, 0.023, 0.031, -0.012, 0.02, 0.004, 0.018);
     const maggot = cakeMaggot();
@@ -247,7 +253,7 @@ export class Driver extends Group {
       position.copy(bone.position);
       rotation.copy(bone.quaternion);
     }
-    this.cake.visible = this.machete.visible = false;
+    this.cake.visible = this.machete.visible = this.cup.visible = false;
     this.canister.visible = carryingFuel && !repair && foot?.mode === 'walking';
     this.wrench.visible = this.tape.visible = this.strip.visible = false;
 
@@ -328,7 +334,7 @@ export class Driver extends Group {
     this.machete.quaternion.setFromUnitVectors(up, point);
   }
 
-  eatCake(time: number, homemade: boolean) {
+  eatCake(time: number, homemade: boolean, drink = false) {
     const bite = MathUtils.smoothstep(time, 0.1, 0.74);
     const reaction = MathUtils.smoothstep(time, 0.94, 1.48) * (1 - MathUtils.smoothstep(time, 2.57, 3.04));
     const [right, left] = this.arms;
@@ -355,9 +361,12 @@ export class Driver extends Group {
       right,
       new Vector3(-0.25, 0.88, 0.03).lerp(new Vector3(-0.14, 0.92, 0.16), homemade ? reaction : 0),
     );
-    this.cake.visible = time < 0.91;
+    this.cake.visible = !drink && time < 0.91;
     this.cake.position.copy(grip).add(new Vector3(-0.014, 0.04, 0.023));
     this.cake.material.color.setHex(homemade ? 0x6c6541 : 0xbf7c3b);
     this.spoiledCrumbs.visible = homemade;
+    this.cup.visible = drink && time < 0.91;
+    this.cup.position.copy(grip).add(new Vector3(-0.014, -0.01, 0.023));
+    (this.cupDrink.material as MeshStandardMaterial).color.setHex(homemade ? 0x4a4a2a : 0x4b2618);
   }
 }
