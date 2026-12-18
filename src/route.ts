@@ -104,8 +104,8 @@ export function fuelTurnout(at: number) {
 // The road drops from the bend at the bus stop to the stream and climbs again after the
 // western side road, up to grandmother's house.
 export const EGG_FINISH = 719;
-/** Gabina the hippo grazes on the grassy slope after the stream (home-to-grandmother-6.png). */
-export const hippoSpot = { at: 410, lane: -10.5 };
+/** Gabina the hippo grazes right at the edge of the road after the stream (home-to-grandmother-6.png). */
+export const hippoSpot = { at: 410, lane: -5.2 };
 export const eggRoute = new Route(
   eggRoutePoints,
   [

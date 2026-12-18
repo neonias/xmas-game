@@ -14,30 +14,33 @@ import { aimArm } from './arm-pose';
 
 const forward = new Vector3(0, 0, 1);
 
+// The egg handoff makes the sister's bust and bottom grow. Rounded bulges move every part of the body
+// together (skin, clothes and hair), so nothing separates, and they work for each sister model. They fade
+// with distance, so hanging arms and hands barely move.
+const BUST = 0.27;
+const BOTTOM = 0.25;
+const bulges = [-1, 1].flatMap((side) => [
+  // Centre of the bulge, the point it swells away from, its reach and peak.
+  { center: new Vector3(side * 0.085, 1.2, 0.08), origin: new Vector3(side * 0.06, 1.19, -0.05), reach: 0.1, peak: BUST },
+  { center: new Vector3(side * 0.085, 0.9, -0.08), origin: new Vector3(side * 0.05, 0.92, 0.03), reach: 0.12, peak: BOTTOM },
+]);
 function prepareGrowth(mesh: Mesh) {
-  const name = Array.isArray(mesh.material) ? '' : mesh.material.name;
-  const joggers = name === 'Grey joggers';
-  const jumper = name === 'Red penguin Christmas jumper (atlas)' || name === 'Long ombre hair';
-  if (!joggers && !jumper) return false;
   const geometry = mesh.geometry;
   if (!geometry.morphAttributes.position?.length) {
     const positions = geometry.getAttribute('position');
     const delta = new Float32Array(positions.count * 3);
+    const p = new Vector3(),
+      push = new Vector3(),
+      direction = new Vector3();
     for (let i = 0; i < positions.count; i++) {
-      const x = positions.getX(i);
-      const y = positions.getY(i);
-      const z = positions.getZ(i);
-      if (joggers) {
-        const hips = MathUtils.smoothstep(y, 0.72, 0.86) * (1 - MathUtils.smoothstep(y, 0.95, 1.035));
-        delta[i * 3] = x * hips * 0.52;
-        delta[i * 3 + 2] = -0.168 * hips * (1 - MathUtils.smoothstep(z, -0.1, 0.015));
-      } else {
-        const chest = MathUtils.smoothstep(y, 1.06, 1.15) * (1 - MathUtils.smoothstep(y, 1.23, 1.36));
-        const front =
-          MathUtils.smoothstep(z, 0.015, 0.105) * (1 - MathUtils.smoothstep(Math.abs(x), 0.11, 0.195));
-        delta[i * 3] = x * chest * front * 0.44;
-        delta[i * 3 + 2] = chest * front * 0.18;
+      p.fromBufferAttribute(positions, i);
+      push.set(0, 0, 0);
+      for (const { center, origin, reach, peak } of bulges) {
+        const weight = Math.exp(-p.distanceToSquared(center) / (reach * reach));
+        if (weight < 1e-3) continue;
+        push.addScaledVector(direction.subVectors(p, origin).normalize(), peak * weight);
       }
+      delta.set([push.x, push.y, push.z], i * 3);
     }
     const growth = new Float32BufferAttribute(delta, 3);
     growth.name = 'Egg handoff';

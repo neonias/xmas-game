@@ -20,6 +20,68 @@ import {
 import { bulb } from './lights';
 
 let winterArt = false;
+let cartoonArt = false;
+const CARTOON_SKIN = 0xffd61a;
+const cartoonWalls = [0xf2a7c3, 0xb79be0, 0x9fdcb8, 0xf5b06b, 0xf4e38a, 0x8fc3ea, 0xe98a7a, 0xc9e88c];
+const cartoonRoofs = [0xc0523b, 0x6b5ca8, 0x3f8f6b, 0x8a5a3a, 0x4f6fb0];
+let cartoonHouse = 0;
+// People made inside this call get a yellow cartoon face (big eyes, muzzle, sausage nose).
+export function withCartoonArt<T>(on: boolean, build: () => T): T {
+  const previous = cartoonArt;
+  cartoonArt = on;
+  try {
+    return build();
+  } finally {
+    cartoonArt = previous;
+  }
+}
+
+/** A yellow cartoon face: tall cranium, muzzle, sausage nose, big round eyes and a smile. */
+function cartoonFace(g: Group, { stubble = false, lashes = false } = {}) {
+  oval(g, CARTOON_SKIN, 0, 0.03, -0.005, 0.1, 0.14, 0.095);
+  oval(g, stubble ? 0xd6bc80 : CARTOON_SKIN, 0, -0.06, 0.035, 0.074, 0.058, 0.078);
+  oval(g, CARTOON_SKIN, 0, -0.004, 0.098, 0.019, 0.022, 0.036);
+  for (const side of [-1, 1]) {
+    oval(g, CARTOON_SKIN, side * 0.098, 0, -0.005, 0.016, 0.027, 0.015);
+    oval(g, 0xffffff, side * 0.036, 0.035, 0.074, 0.032, 0.037, 0.03);
+    oval(g, 0x111114, side * 0.032, 0.033, 0.103, 0.0075, 0.0085, 0.004);
+    if (lashes) {
+      for (let k = 0; k < 3; k++) {
+        const a = 0.55 + k * 0.33;
+        oval(g, 0x1a1618, side * (0.036 + Math.cos(a) * 0.034), 0.035 + Math.sin(a) * 0.041, 0.085, 0.002, 0.007, 0.002).rotation.z =
+          -side * (Math.PI / 2 - a);
+      }
+    }
+  }
+  rod(g, 0x5c2e26, [-0.032, -0.064, 0.105], [0, -0.074, 0.113], 0.003);
+  rod(g, 0x5c2e26, [0, -0.074, 0.113], [0.032, -0.064, 0.105], 0.003);
+}
+
+/** Heads hold a real and a cartoon face; the cartoon theme shows the second. */
+export function setCartoonHead(head: Group, on: boolean) {
+  head.getObjectByName('Real face')!.visible = !on;
+  head.getObjectByName('Cartoon face')!.visible = on;
+}
+
+/** Splits a head group into the real face, the cartoon face and the hair both share. */
+function twoFaces(g: Group) {
+  const real = new Group();
+  real.name = 'Real face';
+  const cartoon = new Group();
+  cartoon.name = 'Cartoon face';
+  const hair = new Group();
+  g.add(real, cartoon, hair);
+  return { real, cartoon, hair };
+}
+function finishFaces(g: Group, hair: Group) {
+  // The cartoon cranium is taller, so the hair rides a little higher on it.
+  const lifted = hair.clone();
+  lifted.position.y = 0.03;
+  lifted.scale.setScalar(1.06);
+  g.getObjectByName('Cartoon face')!.add(lifted);
+  g.getObjectByName('Real face')!.add(hair);
+  setCartoonHead(g, cartoonArt);
+}
 // Buildings and trees made inside this call get snowy roofs, lit windows and lights.
 export function withWinterArt<T>(on: boolean, build: () => T): T {
   const previous = winterArt;
@@ -188,21 +250,24 @@ function sellerHead(parent: Group, center: XYZ, size = 1) {
   g.position.set(x, y, z);
   g.scale.setScalar(size);
   parent.add(g);
-  const hair = 0x4c3a2f;
-  oval(g, skin, 0, 0, 0, 0.094, 0.124, 0.091);
-  oval(g, skin, 0, -0.045, 0.025, 0.077, 0.073, 0.08);
-  oval(g, hair, 0, 0.064, -0.015, 0.099, 0.071, 0.088);
-  oval(g, hair, 0, 0.012, -0.047, 0.096, 0.088, 0.054);
-  const fringe = oval(g, hair, -0.024, 0.084, 0.045, 0.065, 0.037, 0.064);
+  const hairColor = 0x4c3a2f;
+  const { real, cartoon, hair } = twoFaces(g);
+  oval(real, skin, 0, 0, 0, 0.094, 0.124, 0.091);
+  oval(real, skin, 0, -0.045, 0.025, 0.077, 0.073, 0.08);
+  oval(hair, hairColor, 0, 0.064, -0.015, 0.099, 0.071, 0.088);
+  oval(hair, hairColor, 0, 0.012, -0.047, 0.096, 0.088, 0.054);
+  const fringe = oval(hair, hairColor, -0.024, 0.084, 0.045, 0.065, 0.037, 0.064);
   fringe.rotation.z = 0.27;
   for (const side of [-1, 1]) {
-    oval(g, skin, side * 0.091, -0.008, -0.004, 0.016, 0.027, 0.014);
-    oval(g, 0x684d40, side * 0.034, 0.026, 0.086, 0.022, 0.005, 0.006);
-    oval(g, 0xf5ebda, side * 0.034, 0.012, 0.087, 0.014, 0.006, 0.005);
-    oval(g, 0x354c4a, side * 0.034, 0.012, 0.092, 0.005, 0.006, 0.003);
+    oval(real, skin, side * 0.091, -0.008, -0.004, 0.016, 0.027, 0.014);
+    oval(real, 0x684d40, side * 0.034, 0.026, 0.086, 0.022, 0.005, 0.006);
+    oval(real, 0xf5ebda, side * 0.034, 0.012, 0.087, 0.014, 0.006, 0.005);
+    oval(real, 0x354c4a, side * 0.034, 0.012, 0.092, 0.005, 0.006, 0.003);
   }
-  oval(g, skin, 0, -0.012, 0.094, 0.019, 0.027, 0.022);
-  oval(g, lip, 0, -0.053, 0.091, 0.028, 0.005, 0.006);
+  oval(real, skin, 0, -0.012, 0.094, 0.019, 0.027, 0.022);
+  oval(real, lip, 0, -0.053, 0.091, 0.028, 0.005, 0.006);
+  cartoonFace(cartoon, { stubble: true });
+  finishFaces(g, hair);
   return g;
 }
 
@@ -240,17 +305,18 @@ export function grandmotherHead(parent: Group) {
   g.scale.setScalar(1.13);
   g.rotation.z = -0.035;
   parent.add(g);
+  const { real, cartoon, hair: hairGroup } = twoFaces(g);
   const complexion = 0xc69b81;
   const shade = 0xa47560;
   const hair = 0xb9a68d;
-  oval(g, complexion, 0, 0.01, -0.007, 0.099, 0.124, 0.093);
-  oval(g, complexion, 0, -0.052, 0.024, 0.084, 0.074, 0.07);
-  oval(g, 0xbb8b75, 0, -0.094, 0.047, 0.06, 0.034, 0.052);
-  oval(g, complexion, 0, -0.087, 0.071, 0.062, 0.024, 0.034);
-  oval(g, hair, 0.002, 0.075, -0.026, 0.104, 0.073, 0.097);
-  oval(g, 0x9e8c77, -0.005, 0.019, -0.055, 0.103, 0.089, 0.059);
-  oval(g, 0xac987e, -0.085, 0.045, -0.001, 0.025, 0.069, 0.061).rotation.z = -0.23;
-  oval(g, 0xc9b99c, 0.087, 0.061, 0.016, 0.027, 0.06, 0.052).rotation.z = 0.3;
+  oval(real, complexion, 0, 0.01, -0.007, 0.099, 0.124, 0.093);
+  oval(real, complexion, 0, -0.052, 0.024, 0.084, 0.074, 0.07);
+  oval(real, 0xbb8b75, 0, -0.094, 0.047, 0.06, 0.034, 0.052);
+  oval(real, complexion, 0, -0.087, 0.071, 0.062, 0.024, 0.034);
+  oval(hairGroup, hair, 0.002, 0.075, -0.026, 0.104, 0.073, 0.097);
+  oval(hairGroup, 0x9e8c77, -0.005, 0.019, -0.055, 0.103, 0.089, 0.059);
+  oval(hairGroup, 0xac987e, -0.085, 0.045, -0.001, 0.025, 0.069, 0.061).rotation.z = -0.23;
+  oval(hairGroup, 0xc9b99c, 0.087, 0.061, 0.016, 0.027, 0.06, 0.052).rotation.z = 0.3;
   const fringe = [
     [-0.07, 0.073, 0.051, 0.028, 0.067, -0.38, 0xa3937a],
     [-0.05, 0.082, 0.067, 0.026, 0.071, -0.62, 0xb5a58b],
@@ -261,29 +327,31 @@ export function grandmotherHead(parent: Group) {
     [0.078, 0.077, 0.038, 0.021, 0.048, 0.35, 0xcbb99c],
   ];
   for (const [x, y, z, w, h, angle, color] of fringe) {
-    oval(g, color, x, y, z, w, h, 0.038).rotation.z = angle;
+    oval(hairGroup, color, x, y, z, w, h, 0.038).rotation.z = angle;
   }
   for (const side of [-1, 1]) {
     const x = side * 0.038;
     const eyeY = side < 0 ? 0.016 : 0.022;
-    oval(g, complexion, side * 0.094, -0.009, -0.003, 0.016, 0.027, 0.015);
-    oval(g, 0xd1a48e, side * 0.059, -0.03, 0.065, 0.034, 0.028, 0.031);
-    oval(g, shade, x, eyeY - 0.009, 0.085, 0.026, 0.013, 0.012).rotation.z = side * 0.14;
-    oval(g, 0xd7c9b0, x, eyeY, 0.096, 0.018, 0.006, 0.003).rotation.z = side * 0.14;
-    oval(g, 0x586365, x + 0.002, eyeY + 0.001, 0.099, 0.007, 0.006, 0.002);
-    oval(g, 0x4d3e37, x, eyeY + 0.005, 0.097, 0.021, 0.003, 0.003).rotation.z = side * 0.14;
-    oval(g, 0x877363, x, eyeY + 0.02, 0.091, 0.023, 0.0035, 0.002).rotation.z = side * 0.13;
-    rod(g, 0xb5876f, [side * 0.06, eyeY - 0.017, 0.084], [side * 0.073, eyeY - 0.021, 0.072], 0.0017);
-    rod(g, 0xab7b65, [side * 0.023, -0.027, 0.105], [side * 0.046, -0.061, 0.092], 0.003);
-    rod(g, 0xb2826d, [side * 0.047, -0.058, 0.093], [side * 0.057, -0.078, 0.083], 0.002);
+    oval(real, complexion, side * 0.094, -0.009, -0.003, 0.016, 0.027, 0.015);
+    oval(real, 0xd1a48e, side * 0.059, -0.03, 0.065, 0.034, 0.028, 0.031);
+    oval(real, shade, x, eyeY - 0.009, 0.085, 0.026, 0.013, 0.012).rotation.z = side * 0.14;
+    oval(real, 0xd7c9b0, x, eyeY, 0.096, 0.018, 0.006, 0.003).rotation.z = side * 0.14;
+    oval(real, 0x586365, x + 0.002, eyeY + 0.001, 0.099, 0.007, 0.006, 0.002);
+    oval(real, 0x4d3e37, x, eyeY + 0.005, 0.097, 0.021, 0.003, 0.003).rotation.z = side * 0.14;
+    oval(real, 0x877363, x, eyeY + 0.02, 0.091, 0.023, 0.0035, 0.002).rotation.z = side * 0.13;
+    rod(real, 0xb5876f, [side * 0.06, eyeY - 0.017, 0.084], [side * 0.073, eyeY - 0.021, 0.072], 0.0017);
+    rod(real, 0xab7b65, [side * 0.023, -0.027, 0.105], [side * 0.046, -0.061, 0.092], 0.003);
+    rod(real, 0xb2826d, [side * 0.047, -0.058, 0.093], [side * 0.057, -0.078, 0.083], 0.002);
   }
-  oval(g, 0xc99a82, 0, -0.002, 0.091, 0.017, 0.044, 0.027);
-  oval(g, 0xce9b82, -0.002, -0.031, 0.113, 0.023, 0.017, 0.025);
-  oval(g, 0xa77764, 0, -0.043, 0.113, 0.02, 0.006, 0.013);
-  oval(g, 0x9b6d59, 0, -0.066, 0.1, 0.031, 0.007, 0.008);
-  oval(g, 0x704d41, 0, -0.065, 0.107, 0.025, 0.003, 0.002);
-  oval(g, 0xcb9b84, 0, -0.072, 0.105, 0.024, 0.0045, 0.004);
-  rod(g, 0xae816b, [-0.031, -0.089, 0.094], [0.033, -0.091, 0.096], 0.0024);
+  oval(real, 0xc99a82, 0, -0.002, 0.091, 0.017, 0.044, 0.027);
+  oval(real, 0xce9b82, -0.002, -0.031, 0.113, 0.023, 0.017, 0.025);
+  oval(real, 0xa77764, 0, -0.043, 0.113, 0.02, 0.006, 0.013);
+  oval(real, 0x9b6d59, 0, -0.066, 0.1, 0.031, 0.007, 0.008);
+  oval(real, 0x704d41, 0, -0.065, 0.107, 0.025, 0.003, 0.002);
+  oval(real, 0xcb9b84, 0, -0.072, 0.105, 0.024, 0.0045, 0.004);
+  rod(real, 0xae816b, [-0.031, -0.089, 0.094], [0.033, -0.091, 0.096], 0.0024);
+  cartoonFace(cartoon, { lashes: true });
+  finishFaces(g, hairGroup);
   return g;
 }
 
@@ -348,7 +416,8 @@ export function person(kind: 'seller' | 'grandmother') {
   if (kind === 'grandmother') oval(g, grandmotherSweater(), 0, 1.105, 0.018, 0.235, 0.294, 0.167);
   else oval(g, top, 0, 1.13, 0, 0.203, 0.287, 0.121);
   oval(g, trousers, 0, 0.838, 0, 0.169, 0.103, 0.101);
-  drum(g, skin, 0, 1.4, 0, 0.05, 0.108);
+  const bare = cartoonArt ? CARTOON_SKIN : skin;
+  drum(g, bare, 0, 1.4, 0, 0.05, 0.108);
   if (kind === 'grandmother') grandmotherHead(g);
   else sellerHead(g, [0, 1.55, 0], 1.04);
   for (const sign of [-1, 1]) {
@@ -359,7 +428,7 @@ export function person(kind: 'seller' | 'grandmother') {
     oval(g, 0x29302f, sign * 0.105, 0.078, 0.073, 0.061, 0.058, 0.116);
     rod(g, top, [sign * 0.155, 1.3, 0], [sign * 0.21, 1.111, 0.039], 0.068, true);
     rod(g, top, [sign * 0.21, 1.111, 0.039], [sign * 0.17, wristY, wristZ], 0.057, true);
-    oval(g, skin, sign * 0.161, wristY - 0.015, wristZ + 0.029, 0.039, 0.04, 0.037);
+    oval(g, bare, sign * 0.161, wristY - 0.015, wristZ + 0.029, 0.039, 0.04, 0.037);
   }
   if (kind === 'grandmother') {
     const basket = new EggBasket();
@@ -849,8 +918,10 @@ export function house(kind: HouseKind) {
     box(g, 0xa53b32, -3.6, 2.6, 1.2, 1.2, 0.55, 0.08);
     box(g, 0x9aa09c, -5, 0.75, 3.9, 0.06, 0.9, 2.5);
   } else {
-    box(g, facade, 0, 1.81, 0, 7.6, 3.62, 5.85);
-    hipRoof(g, 8.45, 6.4, 3.57, 2.25, 0x746253);
+    // Cartoon villages paint each house a different bright colour.
+    const wall = cartoonArt ? cartoonWalls[cartoonHouse++ % cartoonWalls.length] : facade;
+    box(g, wall, 0, 1.81, 0, 7.6, 3.62, 5.85);
+    hipRoof(g, 8.45, 6.4, 3.57, 2.25, cartoonArt ? cartoonRoofs[cartoonHouse % cartoonRoofs.length] : 0x746253);
     windowUnit(g, -2.1, 1.87, 2.94, 1.22, 1.1);
     windowUnit(g, 1.95, 1.87, 2.94, 1.22, 1.1);
     box(g, 0x6f5848, 0, 1.09, 2.99, 1.08, 2.14, 0.15);

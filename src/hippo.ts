@@ -8,6 +8,7 @@ export class Hippo extends Group {
   private readonly jaw = new Group();
   private readonly tail = new Group();
   private readonly ears: Group[] = [];
+  private readonly legs: Group[] = [];
   private readonly grass = new Group();
   private readonly hat = santaHat();
 
@@ -27,8 +28,13 @@ export class Hippo extends Group {
       [-0.55, -0.9],
       [0.55, -0.9],
     ]) {
-      drum(this, skin, x, 0.32, z, 0.27, 0.64);
-      drum(this, 0xd8cfc7, x, 0.03, z + 0.08, 0.22, 0.06);
+      // Each leg swings from the hip for the gallop.
+      const leg = new Group();
+      leg.position.set(x, 0.64, z);
+      this.add(leg);
+      drum(leg, skin, 0, -0.32, 0, 0.27, 0.64);
+      drum(leg, 0xd8cfc7, 0, -0.61, 0.08, 0.22, 0.06);
+      this.legs.push(leg);
     }
     this.tail.position.set(0, 1.2, -1.5);
     this.add(this.tail);
@@ -85,10 +91,18 @@ export class Hippo extends Group {
     this.hat.visible = festive;
   }
 
-  /** Grazes, and lifts the head towards a passing scooter (`attention` from 0 to 1). */
-  pose(time: number, attention: number) {
+  /** Shows the patch of grass she grazes; it stays behind while she runs. */
+  setGrass(visible: boolean) {
+    this.grass.visible = visible;
+  }
+
+  /**
+   * Grazes, lifts the head towards a passing scooter (`attention` from 0 to 1) and gallops while
+   * `run` is above 0. Returns how high the body bounces.
+   */
+  pose(time: number, attention: number, run = 0) {
     const graze = Math.sin(time * 0.9) * 0.5 + 0.5;
-    const down = MathUtils.lerp(0.55 + graze * 0.12, -0.08, attention);
+    const down = MathUtils.lerp(MathUtils.lerp(0.55 + graze * 0.12, -0.08, attention), -0.2, run);
     this.head.rotation.x = down;
     this.head.position.y = 1.25 - Math.max(0, down) * 0.35;
     this.head.rotation.y = Math.sin(time * 0.4) * 0.12 * (1 - attention) - attention * 0.35;
@@ -97,5 +111,16 @@ export class Hippo extends Group {
     for (const [i, ear] of this.ears.entries()) {
       ear.rotation.z = Math.max(0, Math.sin(time * 2.3 + i * 2.1)) ** 8 * (i ? -0.6 : 0.6);
     }
+    // Gallop: diagonal pairs of legs swing together, the tail streams out and the body bounces.
+    const stride = time * 13;
+    for (const [i, leg] of this.legs.entries()) {
+      const diagonal = i === 0 || i === 3 ? 0 : Math.PI;
+      leg.rotation.x = Math.sin(stride + diagonal) * 0.75 * run;
+    }
+    if (run > 0) {
+      this.tail.rotation.x = -0.9 * run;
+      this.jaw.rotation.x = 0.25 * run;
+    } else this.tail.rotation.x = 0;
+    return Math.abs(Math.sin(stride)) * 0.12 * run;
   }
 }

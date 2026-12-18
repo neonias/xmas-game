@@ -549,8 +549,10 @@ export class Ride {
       this.upgrade === 'sidecar' &&
       (this.leg === 'eggs' || this.leg === 'eggs-return')
     ) {
+      // Gabina crosses well ahead: about 2.7 s of travel away, at least 32 m, so she is long across
+      // before the scooter reaches her crossing, even on nitro.
       const ahead = (hippoSpot.at - this.at) * this.sign;
-      if (ahead < 18 && ahead > -4) {
+      if (ahead < Math.max(32, this.speed * 2.7) && ahead > 6) {
         this.greetedHippo = true;
         events.push('hippo');
       }

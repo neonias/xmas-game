@@ -21,6 +21,7 @@ import {
 } from 'three';
 import { box, oval } from './art';
 import type { Theme } from './theme';
+import { donutTreat } from './cartoon-art';
 
 export type Cake = 'vanilla' | 'cocoa' | 'homemade';
 
@@ -255,6 +256,15 @@ export function renderCakes(renderer: WebGLRenderer, theme: Theme = 'classic'): 
   const image = context.createImageData(size, size);
 
   function render(cake: Cake) {
+    if (theme === 'cartoon') {
+      const treat = donutTreat(cake);
+      treat.scale.setScalar(1.25);
+      treat.position.y = 0.05;
+      stage.add(treat);
+      renderer.render(stage, camera);
+      treat.removeFromParent();
+      return capture();
+    }
     if (theme === 'winter') {
       const drink = hotChocolate(cake);
       drink.scale.setScalar(1.3);

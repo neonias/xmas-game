@@ -347,6 +347,7 @@ function stroke(material, points, radius, color, w, columns = 6) {
 
 // ---------------------------------------------------------------- Materials
 const faceMaterial = new MeshStandardMaterial({ name: 'Face and hair (photo)', roughness: 0.72 });
+const eyeMaterial = new MeshStandardMaterial({ name: 'Face and hair (photo)', vertexColors: true, roughness: 0.3 });
 const skinMaterial = new MeshStandardMaterial({ name: 'Skin', vertexColors: true, roughness: 0.68, side: DoubleSide });
 const fleeceMaterial = new MeshStandardMaterial({
   name: 'Maroon fleece pullover',
@@ -385,6 +386,31 @@ const white = new Color(1, 1, 1);
 // ---------------------------------------------------------------- Head
 const HEAD_ORIGIN = new Vector3(0, 1.625, 0.016);
 // Horizontal head sections from under the chin to the crown: height, half-width, back, front.
+
+// ---------------------------------------------------------------- Cartoon mode (--cartoon)
+// Writes assets/neighbor-cartoon.glb: the same rig and clips with a yellow cartoon head (big eyes,
+// muzzle, sausage nose), yellow skin and three-fingered hands, for the cartoon theme.
+const CARTOON = process.argv.includes('--cartoon');
+const CARTOON_YELLOW = [255, 214, 26];
+const CARTOON_MALE = true;
+const CARTOON_EYE = 0.026;
+function cartoonRelief(x, y) {
+  let r = 0;
+  r += (CARTOON_MALE ? 0.024 : 0.015) * gauss2(x, y + 0.05, CARTOON_MALE ? 0.05 : 0.04, 0.032);
+  if (CARTOON_MALE) r += 0.012 * gauss2(x, y + 0.075, 0.035, 0.02);
+  r += (CARTOON_MALE ? 0.03 : 0.022) * gauss2(x, y - 0.004, 0.0115, 0.013);
+  return r;
+}
+function cartoonHeadColor(angle, y, local) {
+  let color = [...CARTOON_YELLOW];
+  const front = Math.cos(angle);
+  const muzzle = (local.x / 0.056) ** 2 + ((y + 0.052) / 0.036) ** 2;
+  if (CARTOON_MALE && front > 0.2 && muzzle < 1) color = [214, 188, 128];
+  const smileY = -0.05 + 0.012 * (local.x / 0.03) ** 2;
+  if (front > 0.5 && Math.abs(local.x) < 0.03 && Math.abs(y - smileY) < 0.0028) color = [92, 46, 38];
+  if (y > hairline(angle)) color = valueNoise(angle * 3 + y * 20, 1) > 0.55 ? [206, 204, 198] : [176, 174, 168];
+  return color;
+}
 const profile = [
   [-0.118, 0.004, -0.03, 0.04],
   [-0.112, 0.022, -0.04, 0.06],
@@ -404,6 +430,15 @@ const profile = [
   [0.149, 0.012, -0.018, 0.016],
   [0.152, 0.002, -0.003, 0.002],
 ];
+if (CARTOON) {
+  // A taller, rounder cartoon head: the cranium rises and everything widens a little.
+  for (const row of profile) {
+    if (row[0] > 0.02) row[0] = 0.02 + (row[0] - 0.02) * 1.32;
+    row[1] *= 1.12;
+    row[2] *= 1.1;
+    row[3] *= 1.04;
+  }
+}
 const HEAD_BOTTOM = profile[0][0],
   HEAD_TOP = profile[profile.length - 1][0];
 function headSection(y) {
@@ -438,6 +473,7 @@ const L = {
   chin: [0, -0.098],
 };
 function faceRelief(x, y) {
+  if (CARTOON) return cartoonRelief(x, y);
   const side = Math.abs(x);
   let r = 0;
   // Broad nose: ridge from bridge to tip, a bulbous tip and fleshy wings.
@@ -674,7 +710,9 @@ function blurredSkin(px, py) {
 // Typical lit skin tone: the brighter 60 % of the face pixels.
 lit.sort((a, b) => a[0] + a[1] + a[2] - (b[0] + b[1] + b[2]));
 const litSkin = lit.slice(Math.floor(lit.length * 0.4));
-const skinSrgb = [0, 1, 2].map((k) => litSkin.reduce((sum, c) => sum + c[k], 0) / litSkin.length);
+const skinSrgb = CARTOON
+  ? CARTOON_YELLOW
+  : [0, 1, 2].map((k) => litSkin.reduce((sum, c) => sum + c[k], 0) / litSkin.length);
 const skinColor = (dr = 0, dg = 0, db = 0) => srgb(skinSrgb[0] + dr, skinSrgb[1] + dg, skinSrgb[2] + db);
 const earTone = skinColor(-10, -14, -9);
 const neckTone = skinColor(-12, -14, -12);
@@ -689,6 +727,10 @@ for (let row = 0; row < HEAD_ROWS; row++) {
     const local = headLocal(angle, y);
     const normal = headNormal(angle, y);
     const facing = normal.dot(photoView);
+    if (CARTOON) {
+      atlas.set([...cartoonHeadColor(angle, y, local).map((c) => clamp(Math.round(c), 0, 255)), 255], (row * ATLAS_W + col) * 4);
+      continue;
+    }
     // Surfaces facing down (under the nose and chin) would smear a thin band of the photo.
     const downward = smoothstep(-normal.y, 0.3, 0.65);
     // Synthetic skin with gentle mottling; ruddier cheeks and ears.
@@ -766,6 +808,39 @@ function headToWorld(local) {
 }
 function makeHead() {
   const headWeights = { Head: 1 };
+  if (CARTOON) {
+    // Big round eyeballs with black pupils.
+    for (const s of [-1, 1]) {
+      const y = 0.03;
+      const [width, , frontZ] = headSection(y);
+      const x = s * 0.029;
+      const z = frontZ * Math.max(0, 1 - (x / width) ** 2) ** 0.31 + 0.004;
+      const eye = HEAD_ORIGIN.clone().add(new Vector3(x, y, z));
+      const r = CARTOON_EYE;
+      blob(eyeMaterial, eye.toArray(), [r, r * 1.16, r * 0.82], { color: srgb(255, 255, 255), w: headWeights });
+      blob(eyeMaterial, eye.clone().add(new Vector3(-s * 0.003, -0.001, r * 0.77)).toArray(), [0.0055, 0.0065, 0.003], {
+        color: srgb(15, 15, 18),
+        w: headWeights,
+        rows: 8,
+        columns: 12,
+      });
+      if (!CARTOON_MALE) {
+        // Three lashes on the outer edge of each eye.
+        for (let k = 0; k < 3; k++) {
+          const a = 0.5 + k * 0.32;
+          const root = eye.clone().add(new Vector3(s * Math.cos(a) * r * 0.9, Math.sin(a) * r * 1.1, r * 0.35));
+          const tip = root.clone().add(new Vector3(s * Math.cos(a) * 0.012, Math.sin(a) * 0.012, 0.002));
+          blob(eyeMaterial, root.clone().lerp(tip, 0.5).toArray(), [0.0022, 0.0062, 0.0022], {
+            rotation: [0, 0, -s * (Math.PI / 2 - a)],
+            color: srgb(20, 18, 20),
+            w: headWeights,
+            rows: 5,
+            columns: 8,
+          });
+        }
+      }
+    }
+  }
   // Skull and face, sharing the cylindrical UV layout of the atlas.
   surface(faceMaterial, 100, 136, (r, c) => {
     const y = lerp(HEAD_BOTTOM, HEAD_TOP, r);
@@ -1343,7 +1418,7 @@ texture.image = atlasImage;
 
 const binary = await new GLTFExporter().parseAsync(model, { binary: true, animations: [idle, walk] });
 const glb = Buffer.from(binary);
-await writeFile(new URL('../assets/neighbor.glb', import.meta.url), glb);
+await writeFile(new URL(CARTOON ? '../assets/neighbor-cartoon.glb' : '../assets/neighbor.glb', import.meta.url), glb);
 const box = bodyGeometry.boundingBox;
 console.log(
   `Neighbor GLB written (${Math.round(glb.length / 1024)} KiB, ${bodyGeometry.getAttribute('position').count} vertices, ` +

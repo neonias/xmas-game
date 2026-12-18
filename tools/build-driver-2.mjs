@@ -4,6 +4,8 @@
 // (fitted to the sculpt with a yaw/pitch-aware camera), so the face stays recognizable.
 // The body is one SkinnedMesh bound to a humanoid skeleton with two-bone fingers. It stands in a
 // neutral pose and ships with Idle, Walk and Ride clips; Ride seats him on assets/yamaha-xmax.glb.
+// With --cartoon it writes assets/driver-2-cartoon.glb instead: the same rig and clips, but a yellow
+// cartoon head (big eyes, muzzle, sausage nose, flat hair), yellow skin and three-fingered hands.
 import { readFile, writeFile } from 'node:fs/promises';
 import { deflateSync, inflateSync } from 'node:zlib';
 import {
@@ -201,6 +203,8 @@ const boneLayout = [
 const KNUCKLE_Y = 0.794,
   HAND_Z = -0.014;
 // name, z offset across the palm, length
+const CARTOON = process.argv.includes('--cartoon');
+const CARTOON_YELLOW = [255, 214, 26];
 const FINGERS = [
   ['Index', 0.02, 0.074],
   ['Middle', 0.002, 0.082],
@@ -427,6 +431,7 @@ const trimMaterial = new MeshStandardMaterial({
   side: DoubleSide,
 });
 const nailMaterial = new MeshStandardMaterial({ name: 'Nails', vertexColors: true, roughness: 0.35 });
+const eyeMaterial = new MeshStandardMaterial({ name: 'Face and hair (photo)', vertexColors: true, roughness: 0.3 });
 const white = new Color(1, 1, 1);
 
 // ---------------------------------------------------------------- Colours (sampled from the photos)
@@ -470,6 +475,15 @@ const profile = [
   [0.127, 0.012, -0.022, 0.013],
   [0.129, 0.002, -0.003, 0.002],
 ];
+if (CARTOON) {
+  // A taller, rounder cartoon head: the cranium rises and everything widens a little.
+  for (const row of profile) {
+    if (row[0] > 0.02) row[0] = 0.02 + (row[0] - 0.02) * 1.32;
+    row[1] *= 1.12;
+    row[2] *= 1.1;
+    row[3] *= 1.04;
+  }
+}
 const HEAD_BOTTOM = profile[0][0],
   HEAD_TOP = profile[profile.length - 1][0];
 function headSection(y) {
@@ -510,7 +524,17 @@ function segmentDistance(x, y, [ax, ay], [bx, by]) {
   const t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1);
   return Math.hypot(x - (ax + t * dx), y - (ay + t * dy));
 }
+// Cartoon face: a long rounded nose and a big protruding muzzle around the mouth and chin.
+function cartoonRelief(x, y) {
+  let r = 0;
+  r += 0.024 * gauss2(x, y + 0.05, 0.05, 0.032);
+  r += 0.012 * gauss2(x, y + 0.075, 0.035, 0.02);
+  const noseY = y - 0.004;
+  r += 0.03 * gauss2(x, noseY, 0.0125, 0.0135);
+  return r;
+}
 function faceRelief(x, y) {
+  if (CARTOON) return cartoonRelief(x, y);
   const side = Math.abs(x);
   let r = 0;
   // Straight, well-defined nose.
@@ -744,6 +768,22 @@ function hairline(angle) {
   return lerp(y0, y1, smoothstep(a, a0, a1)) - 0.012 * gaussian(wrapped + 0.45, 0.28);
 }
 
+// Flat cartoon colours: yellow skin, a stubbly muzzle, a smiling mouth line and two-tone hair.
+function cartoonHeadColor(angle, y, local) {
+  let color = [...CARTOON_YELLOW];
+  const front = Math.cos(angle);
+  const muzzle = (local.x / 0.056) ** 2 + ((y + 0.052) / 0.036) ** 2;
+  if (front > 0.2 && muzzle < 1) color = [214, 188, 128];
+  const smileY = -0.05 + 0.012 * (local.x / 0.03) ** 2;
+  if (front > 0.5 && Math.abs(local.x) < 0.032 && Math.abs(y - smileY) < 0.0028) color = [92, 46, 38];
+  const line = hairline(angle);
+  if (y > line) {
+    const sweep = valueNoise(angle * 3 + y * 20, 1) > 0.55;
+    color = sweep ? [128, 112, 96] : [150, 134, 114];
+  }
+  return color;
+}
+
 // --- Texture atlas: head in the top 1024×768 (cylindrical layout).
 const ATLAS_W = 1024,
   ATLAS_H = 1024,
@@ -804,12 +844,14 @@ function blurredSkin(px, py) {
 }
 lit.sort((a, b) => lumOf(a) - lumOf(b));
 const litSkin = lit.slice(Math.floor(lit.length * 0.35), Math.floor(lit.length * 0.9));
-const skinSrgb = [0, 1, 2].map((k) => litSkin.reduce((sum, c) => sum + c[k], 0) / litSkin.length);
+const skinSrgb = CARTOON
+  ? CARTOON_YELLOW
+  : [0, 1, 2].map((k) => litSkin.reduce((sum, c) => sum + c[k], 0) / litSkin.length);
 const skinColor = (dr = 0, dg = 0, db = 0) => srgb(skinSrgb[0] + dr, skinSrgb[1] + dg, skinSrgb[2] + db);
 const earTone = skinColor(-4, -14, -10);
 const neckTone = skinColor(-12, -8, -2);
 // Forearms are more tanned than the face (driver-1 and driver-2 photos).
-const armTone = srgb(188, 144, 124);
+const armTone = CARTOON ? srgb(...CARTOON_YELLOW) : srgb(188, 144, 124);
 console.log(`Skin tone from photo: rgb(${skinSrgb.map(Math.round).join(', ')})`);
 
 const hairBase = [142, 128, 110],
@@ -826,6 +868,11 @@ for (let row = 0; row < HEAD_ROWS; row++) {
     const normal = headNormal(angle, y);
     const facing = normal.dot(photoView);
     const downward = smoothstep(-normal.y, 0.3, 0.65);
+    if (CARTOON) {
+      const o = (row * ATLAS_W + col) * 4;
+      atlas.set([...cartoonHeadColor(angle, y, local).map((c) => clamp(Math.round(c), 0, 255)), 255], o);
+      continue;
+    }
     const mottling = (valueNoise(u * 180, v * 90) - 0.5) * 9;
     let color = [skinSrgb[0] + mottling, skinSrgb[1] + mottling * 0.8, skinSrgb[2] + mottling * 0.8];
     // Grey stubble on the jaw and upper lip, painted where the photo does not reach.
@@ -907,6 +954,23 @@ function makeHead() {
     const p = headLocal(angle, y).addScaledVector(headNormal(angle, y), thickness);
     return { p: headToWorld(p).toArray(), c: white, uv: headUv(angle, y), w: headWeights };
   });
+  if (CARTOON) {
+    // Big round eyeballs with black pupils; named like the face so the helmet hides them.
+    for (const s of [-1, 1]) {
+      const y = 0.03;
+      const [width, , frontZ] = headSection(y);
+      const x = s * 0.029;
+      const z = frontZ * Math.max(0, 1 - (x / width) ** 2) ** 0.31 + 0.004;
+      const eye = HEAD_ORIGIN.clone().add(new Vector3(x, y, z));
+      blob(eyeMaterial, eye.toArray(), [0.024, 0.028, 0.02], { color: srgb(255, 255, 255), w: headWeights });
+      blob(eyeMaterial, eye.clone().add(new Vector3(-s * 0.003, -0.001, 0.0185)).toArray(), [0.0055, 0.0065, 0.003], {
+        color: srgb(15, 15, 18),
+        w: headWeights,
+        rows: 8,
+        columns: 12,
+      });
+    }
+  }
   // Ears: a lens-shaped shell with a rim, a hollow bowl and a lobe.
   for (const s of [-1, 1]) {
     const earY = 0.012;
@@ -1169,7 +1233,10 @@ function makeArm(side, s) {
 function makeHand(side, s) {
   const hand = { [`${side}Hand`]: 1 };
   blob(skinMaterial, [s * 0.266, 0.836, HAND_Z + 0.002], [0.0175, 0.05, 0.042], { color: armTone, w: hand });
-  for (const [name, z, length] of FINGERS) {
+  const fingers = CARTOON
+    ? FINGERS.filter(([name]) => name !== 'Ring').map(([name, z, length]) => [name, z * 1.25, length * 1.05])
+    : FINGERS;
+  for (const [name, z, length] of fingers) {
     const f1 = `${side}${name}1`,
       f2 = `${side}${name}2`;
     const zf = HAND_Z + z;
@@ -1196,7 +1263,7 @@ function makeHand(side, s) {
     tube(skinMaterial, nodes, { columns: 10, segments: 4, forward: [s, 0, 0], color: armTone });
     // Nail on the back of the fingertip.
     blob(nailMaterial, [curl(0.9) + s * 0.0062, KNUCKLE_Y - length * 0.88, zf], [0.002, 0.0085, 0.0062], {
-      color: srgb(222, 178, 164),
+      color: CARTOON ? srgb(255, 226, 90) : srgb(222, 178, 164),
       w: { [f2]: 1 },
       rows: 6,
       columns: 10,
@@ -1690,7 +1757,7 @@ texture.image = atlasImage;
 
 const binary = await new GLTFExporter().parseAsync(model, { binary: true, animations: [idle, walk, ride] });
 const glb = Buffer.from(binary);
-await writeFile(new URL('../assets/driver-2.glb', import.meta.url), glb);
+await writeFile(new URL(CARTOON ? '../assets/driver-2-cartoon.glb' : '../assets/driver-2.glb', import.meta.url), glb);
 const box = bodyGeometry.boundingBox;
 console.log(
   `Driver GLB written (${Math.round(glb.length / 1024)} KiB, ${bodyGeometry.getAttribute('position').count} vertices, ` +

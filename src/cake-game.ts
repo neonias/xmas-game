@@ -1,4 +1,5 @@
 import type { Cake } from './cake-art';
+import type { Theme } from './theme';
 type Round = 'preview' | 'shuffling' | 'choose' | 'chosen';
 
 const texts = {
@@ -12,6 +13,17 @@ const texts = {
     covered: 'Zakrytá bábovka',
     bad: 'Pokazená bábovka s larvami',
     good: 'Bábovka z obchodu',
+  },
+  cartoon: {
+    title: 'Donutová skúška',
+    preview: 'Dva donuty sú z obchodu. Zapamätaj si, kde je ten susedov.',
+    choose: 'Vyber jednu pokrievku. Donut pod ňou musíš zjesť.',
+    badPick: 'Vybral si susedov pokazený donut. Tak dobrú chuť!',
+    goodPick: 'Vybral si donut z obchodu.',
+    eat: 'Zjesť donut',
+    covered: 'Zakrytý donut',
+    bad: 'Pokazený donut s plesňou',
+    good: 'Donut z obchodu',
   },
   winter: {
     title: 'Čokoládová skúška',
@@ -31,7 +43,7 @@ export class CakeGame {
   private readonly instruction = document.querySelector<HTMLElement>('#cake-instruction')!;
   private readonly action = document.querySelector<HTMLButtonElement>('#cake-action')!;
   private readonly title = document.querySelector<HTMLElement>('#cake-title')!;
-  private winter = false;
+  private theme: Theme = 'classic';
   private plates: HTMLButtonElement[] = [];
   private round: Round = 'preview';
   private motions: Animation[] = [];
@@ -47,12 +59,12 @@ export class CakeGame {
   }
 
   private get text() {
-    return texts[this.winter ? 'winter' : 'classic'];
+    return texts[this.theme];
   }
 
   /** Swaps cakes for hot chocolate, or back, without interrupting the round. */
-  setTheme(images: Record<Cake, string>, winter: boolean) {
-    this.winter = winter;
+  setTheme(images: Record<Cake, string>, theme: Theme) {
+    this.theme = theme;
     this.title.textContent = this.text.title;
     for (const plate of this.plates) {
       plate.querySelector('img')!.src = images[plate.dataset.cake as Cake];
@@ -73,8 +85,8 @@ export class CakeGame {
     }
   }
 
-  open(images: Record<Cake, string>, onEat: (homemade: boolean) => void, winter = false) {
-    this.winter = winter;
+  open(images: Record<Cake, string>, onEat: (homemade: boolean) => void, theme: Theme = 'classic') {
+    this.theme = theme;
     this.title.textContent = this.text.title;
     this.onEat = onEat;
     this.selected = null;

@@ -10,7 +10,7 @@ import { secretGate } from './secret-gate';
 import { loadThemePreference, saveThemePreference, type Theme } from './theme';
 import { loadVehiclePreference, saveVehiclePreference, vehicles, type VehicleId } from './vehicle-specs';
 import { loadRecords, recordFinish, type RecordLeg } from './records';
-import { EGG_HANDOFF_DURATION, EGG_HANDOFF_GROWTH_END, SPEAKER_OFF_TIME, World, type Shot } from './world';
+import { EGG_HANDOFF_DURATION, EGG_HANDOFF_GROWTH_END, HIPPO_RUN_TIME, SPEAKER_OFF_TIME, World, type Shot } from './world';
 import { EGG_RACE_INTRO } from './egg-race';
 import { FIGHT_HEALTH, MOAT_INTRO, MoatEncounter } from './moat';
 import {
@@ -49,6 +49,7 @@ const metricValue = element('metric-value');
 const pauseButton = element<HTMLButtonElement>('pause');
 const notice = element('notification');
 const characterQuote = element('character-quote');
+const dogQuote = element('dog-quote');
 const speed = element('speed');
 const speedValue = element('speed-value');
 const footStatus = element('foot-status');
@@ -170,8 +171,9 @@ let handoffRecord = false;
 let cakeBite: { time: number; homemade: boolean } | null = null;
 // Seconds since the driver greeted Gabina the hippo, while the exchange lasts.
 let hippoTalk: number | null = null;
-const HIPPO_REPLY = 2.3;
-const HIPPO_END = 5.4;
+// The dog answers 1.5 s after the driver's greeting.
+const HIPPO_REPLY = 1.5;
+const HIPPO_END = 5.5;
 const cakeImages: Partial<Record<Theme, Record<Cake, string>>> = {};
 let speakerSwitchTime = 0;
 let selectedTool: Tool | null = null;
@@ -306,9 +308,9 @@ function syncSpeakerAudio() {
 function syncFestiveMusic() {
   const encounter = moatEncounter;
   const fighting = !!encounter && !encounter.dog && !encounter.outcome && screen === 'moat';
-  audio.setFestiveMusic(
-    !!world && world.currentTheme === 'winter' && !document.hidden && !speakerPowered() && !fighting,
-  );
+  const theme = world?.currentTheme;
+  const track = theme === 'winter' ? 'xmas' : theme === 'cartoon' ? 'cartoon' : null;
+  audio.setThemeMusic(track && !document.hidden && !speakerPowered() && !fighting ? track : null);
 }
 
 function themedCakes(theme: Theme) {
@@ -329,10 +331,10 @@ async function changeTheme(theme: Theme) {
   // Let the dialog show its status before the new village is built.
   await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
   audio.unlock();
-  world.setTheme(theme);
+  await world.setTheme(theme);
   saveThemePreference(theme);
   ride.icy = theme === 'winter';
-  if (screen === 'cake-game') cakes.setTheme(themedCakes(theme), theme === 'winter');
+  if (screen === 'cake-game') cakes.setTheme(themedCakes(theme), theme);
   if (screen === 'neighbor-offer') hearOffer();
   paintBackdrop = repaintUnderOptions = true;
   syncFestiveMusic();
@@ -385,7 +387,7 @@ function visual(next: Screen, camera: Shot) {
   notice.hidden = true;
   raceBanner.hidden = true;
   racePosition.hidden = true;
-  characterQuote.hidden = true;
+  characterQuote.hidden = dogQuote.hidden = true;
   characterQuote.textContent = screenQuote(next, world.driverId)?.text ?? '';
   exhaustPreview?.dispose();
   exhaustPreview = undefined;
@@ -771,25 +773,27 @@ function greetNeighbor() {
 }
 
 function hearOffer() {
-  const winter = world.currentTheme === 'winter';
+  const theme = world.currentTheme;
   overlay(
     'neighbor-offer',
     'neighbor',
     labels.neighbor[0],
     'Sused má podmienku',
-    winter
+    theme === 'winter'
       ? '„Vypnem ju, ak vypiješ jednu horúcu čokoládu. Dve sú z kaviarne, tretiu som varil ja. Zakryjem ich a zamiešam. Vypiješ tú, ktorú si vyberieš.“'
-      : '„Vypnem ju, ak zješ jednu bábovku. Dve sú z obchodu, tretiu som piekol ja. Zakryjem ich a zamiešam. Zješ tú, ktorú si vyberieš.“',
+      : theme === 'cartoon'
+        ? '„Vypnem ju, ak zješ jeden donut. Dva sú z obchodu, tretí som piekol ja. Zakryjem ich a zamiešam. Zješ ten, ktorý si vyberieš.“'
+        : '„Vypnem ju, ak zješ jednu bábovku. Dve sú z obchodu, tretiu som piekol ja. Zakryjem ich a zamiešam. Zješ tú, ktorú si vyberieš.“',
     [
       {
-        label: winter ? 'Pozrieť si čokolády' : 'Pozrieť si bábovky',
+        label: theme === 'winter' ? 'Pozrieť si čokolády' : theme === 'cartoon' ? 'Pozrieť si donuty' : 'Pozrieť si bábovky',
         handler: () => {
           visual('cake-game', 'neighbor');
           const theme = world.currentTheme;
           cakes.open(themedCakes(theme), (homemade) => {
             cakeBite = { time: 0, homemade };
             visual('cake-bite', 'tasting');
-          }, theme === 'winter');
+          }, theme);
         },
       },
     ],
@@ -1267,7 +1271,11 @@ function tick() {
       setSelectedTool(null);
       message('Opravené. Nasadni a pokračuj.', true);
     }
-    if (event === 'hippo') hippoTalk = 0;
+    if (event === 'hippo') {
+      // Gabina gallops across the road first; the greetings start once she is across.
+      world.hippoRun();
+      hippoTalk = -HIPPO_RUN_TIME;
+    }
     if (event === 'ice') {
       audio.skid();
       message('Poľadovica! Skúter sa šmýka, zatáčaj jemne.', true);
@@ -1464,7 +1472,7 @@ function frame(now: number) {
     if (before < HIPPO_REPLY && hippoTalk >= HIPPO_REPLY) audio.bark();
     if (hippoTalk >= HIPPO_END) {
       hippoTalk = null;
-      characterQuote.hidden = true;
+      characterQuote.hidden = dogQuote.hidden = true;
     }
   }
   if (screen === 'egg-race-intro' && !document.hidden) {
@@ -1553,28 +1561,37 @@ function frameTail(dt: number, driving: boolean) {
         ? eggThanks
         : screen === 'eggs-handoff' && ride.race?.finished && handoffTime >= 4.12
           ? { speaker: 'racer', text: `Ha, ha, ha! Predbehla som ťa, ${drivers[world.driverId].name}!` }
-          : screen === 'riding' && hippoTalk !== null
-            ? hippoTalk < HIPPO_REPLY
-              ? { speaker: 'driver', text: 'Ahoj, Gabina!' }
-              : { speaker: 'dog', text: `To je hroch, ${drivers[world.driverId].name}.` }
+          : screen === 'riding' && hippoTalk !== null && hippoTalk >= 0
+            ? { speaker: 'driver', text: 'Ahoj, Gabina!' }
             : screenQuote(screen, world.driverId);
-  if (quote) {
-    const point = world.quotePoint(quote.speaker);
-    if (point) {
-      if (characterQuote.textContent !== quote.text) characterQuote.textContent = quote.text;
-      characterQuote.hidden = false;
-      const anchor = ((point.x + 1) * canvas.clientWidth) / 2;
-      const half = characterQuote.offsetWidth / 2;
-      const center = Math.max(half + 12, Math.min(canvas.clientWidth - half - 12, anchor));
-      characterQuote.style.left = `${center}px`;
-      characterQuote.style.top = `${((1 - point.y) * canvas.clientHeight) / 2}px`;
-      characterQuote.style.setProperty(
-        '--tail',
-        `${Math.max(14, Math.min(half * 2 - 14, half + anchor - center))}px`,
-      );
-    }
-  }
+  const driverTop = quote ? placeBubble(characterQuote, quote) : null;
+  const dogLine: Quote | null =
+    screen === 'riding' && hippoTalk !== null && hippoTalk >= HIPPO_REPLY
+      ? { speaker: 'dog', text: `To je hroch, ${drivers[world.driverId].name}.` }
+      : null;
+  if (dogLine) placeBubble(dogQuote, dogLine, driverTop);
+  else dogQuote.hidden = true;
   requestAnimationFrame(frame);
+}
+
+/**
+ * Places a speech bubble above its speaker and returns its top edge. With `below`, the bubble is
+ * nudged down so it does not cover a bubble placed above it.
+ */
+function placeBubble(bubble: HTMLElement, quote: Quote, below: number | null = null) {
+  const point = world.quotePoint(quote.speaker);
+  if (!point) return null;
+  if (bubble.textContent !== quote.text) bubble.textContent = quote.text;
+  bubble.hidden = false;
+  const anchor = ((point.x + 1) * canvas.clientWidth) / 2;
+  const half = bubble.offsetWidth / 2;
+  const center = Math.max(half + 12, Math.min(canvas.clientWidth - half - 12, anchor));
+  let top = ((1 - point.y) * canvas.clientHeight) / 2;
+  if (below !== null && Math.abs(top - below) < bubble.offsetHeight + 8) top = below + bubble.offsetHeight + 8;
+  bubble.style.left = `${center}px`;
+  bubble.style.top = `${top}px`;
+  bubble.style.setProperty('--tail', `${Math.max(14, Math.min(half * 2 - 14, half + anchor - center))}px`);
+  return top;
 }
 
 canvas.tabIndex = -1;

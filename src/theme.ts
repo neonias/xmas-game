@@ -1,12 +1,12 @@
-export type Theme = 'classic' | 'winter';
-export const themeIds: Theme[] = ['classic', 'winter'];
+export type Theme = 'classic' | 'winter' | 'cartoon';
+export const themeIds: Theme[] = ['classic', 'winter', 'cartoon'];
 
 const preference = 'xmas-scooter.theme';
 
 export function loadThemePreference(): Theme {
   try {
-    const saved = localStorage.getItem(preference);
-    if (saved === 'classic' || saved === 'winter') return saved;
+    const saved = localStorage.getItem(preference) as Theme | null;
+    if (saved && themeIds.includes(saved)) return saved;
   } catch {
     // The theme can still be changed for this session.
   }

@@ -83,6 +83,9 @@ class Builder {
 }
 
 const facades = [0xece3cf, 0xf1ede4, 0xdfcfae, 0xe9d7b8, 0xd3ccbe, 0xe8d3c6, 0xdedad0, 0xe3dcc4];
+// Springfield-style colours for the cartoon theme.
+const cartoonFacades = [0xf2a7c3, 0xb79be0, 0x9fdcb8, 0xf5b06b, 0xf4e38a, 0x8fc3ea, 0xe98a7a, 0xc9e88c];
+const cartoonRoofs = [0xc0523b, 0x6b5ca8, 0x3f8f6b, 0x8a5a3a, 0x4f6fb0, 0xb04a6a];
 const snowRoof = new Color(0xedf2f7);
 const windowGlass = new MeshStandardMaterial({ color: 0x5d7c86, roughness: 0.25, metalness: 0.2 });
 const windowGlow = new MeshStandardMaterial({
@@ -102,6 +105,7 @@ export function tracedVillage(
   houses: [number, number, number, number, number, number][],
   keepOut: (x: number, z: number, radius: number) => boolean,
   winter: boolean,
+  cartoon = false,
 ) {
   const group = new Group();
   const shell = new Builder();
@@ -131,12 +135,14 @@ export function tracedVillage(
     const height = area < 35 ? 2.4 : area < 230 ? 2.95 : area < 480 ? 3.5 : 5.2;
     const base = ground - 0.9,
       top = ground + height;
-    wall.setHex(facades[(i * 7 + Math.round(x)) % facades.length]);
-    roof.setHex(roofHex);
+    // A stable, non-negative pick per house (houses west of the origin have negative x).
+    const pick = Math.abs(i * 7 + Math.round(x));
+    wall.setHex(cartoon ? cartoonFacades[pick % cartoonFacades.length] : facades[pick % facades.length]);
+    roof.setHex(cartoon ? cartoonRoofs[(pick * 3) % cartoonRoofs.length] : roofHex);
     // Satellite roofs are dark and grey: lift them towards their own hue.
     const hsl = { h: 0, s: 0, l: 0 };
     roof.getHSL(hsl);
-    roof.setHSL(hsl.h, Math.min(0.75, hsl.s * 1.35 + 0.05), MathUtils.clamp(hsl.l * 1.2, 0.2, 0.62));
+    if (!cartoon) roof.setHSL(hsl.h, Math.min(0.75, hsl.s * 1.35 + 0.05), MathUtils.clamp(hsl.l * 1.2, 0.2, 0.62));
     if (winter) roof.copy(snowRoof);
     const hw = w / 2,
       hd = d / 2;

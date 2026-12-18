@@ -49,9 +49,12 @@ export class GameOptions {
         const theme = button.dataset.theme as Theme;
         if (theme === this.getWorld().currentTheme) return;
         for (const choice of this.themeButtons) choice.disabled = true;
-        this.notice(theme === 'winter' ? 'Zasnežujem dedinu…' : 'Topím sneh…');
+        this.notice(
+          theme === 'winter' ? 'Zasnežujem dedinu…' : theme === 'cartoon' ? 'Prekresľujem dedinu…' : 'Vraciam dedinu do skutočnosti…',
+        );
         try {
           await this.changeTheme(theme);
+          this.forgetPortraits();
           this.notice('');
         } catch (error) {
           console.error(error);
@@ -74,6 +77,11 @@ export class GameOptions {
     }
     this.back.addEventListener('click', () => this.showPage('menu'));
     this.dialog.querySelector('#game-options-close')!.addEventListener('click', () => this.dialog.close());
+  }
+
+  /** Driver portraits change with the theme (cartoon models), so they are rendered again. */
+  forgetPortraits() {
+    this.portraits.clear();
   }
 
   show(upgrade: Upgrade | null) {

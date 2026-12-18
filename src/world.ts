@@ -42,6 +42,15 @@ import scooterUrl from '../assets/yamaha-xmax.glb?url';
 import neighborUrl from '../assets/neighbor.glb?url';
 import sisterUrl from '../assets/sister.glb?url';
 import unicornUrl from '../assets/unicorn.glb?url';
+import sisterCartoonUrl from '../assets/sister-cartoon.glb?url';
+import neighborCartoonUrl from '../assets/neighbor-cartoon.glb?url';
+
+/** Janka at home and the neighbour, drawn for the cartoon theme; loaded when the theme is first used. */
+type CartoonPeople = { sister: GLTF; neighbor: GLTF };
+const loadCartoonPeople = async (loader: GLTFLoader): Promise<CartoonPeople> => {
+  const [sister, neighbor] = await Promise.all([loader.loadAsync(sisterCartoonUrl), loader.loadAsync(neighborCartoonUrl)]);
+  return { sister, neighbor };
+};
 import {
   box,
   canvasMaterial,
@@ -59,9 +68,12 @@ import {
   sidecar,
   signMaterial,
   tree,
+  setCartoonHead,
+  withCartoonArt,
   withWinterArt,
 } from './art';
 import { bulb, twinkle } from './lights';
+import { cartoonSky, donutShop, drawCartoonPoster, setToon } from './cartoon-art';
 import { eggHouses, eggSideRoads, eggTrees } from './egg-map';
 import { insideFootprint, routeDistance, sideStreets, tracedVillage, type Footprint } from './village';
 import type { Theme } from './theme';
@@ -345,7 +357,7 @@ function orient(group: Group, route: Route, at: number, lane: number, angle = 0)
   group.rotation.y = loc.yaw + angle;
 }
 
-function makeMayorBillboard(winter: boolean) {
+function makeMayorBillboard(winter: boolean, cartoon = false) {
   const at = 81;
   const billboard = new Group();
   orient(billboard, eggRoute, at, -eggRoute.halfWidth(at) - 2.8, Math.PI * 0.74);
@@ -363,12 +375,16 @@ function makeMayorBillboard(winter: boolean) {
     ctx.textBaseline = 'middle';
     ctx.fillText('Šťastná je tá dedina,', posterWidth / 2, posterHeight + 44);
     ctx.fillText('ktorá volí Andina!', posterWidth / 2, posterHeight + 103);
+    if (cartoon) {
+      drawCartoonPoster(ctx, posterWidth, posterHeight);
+      return;
+    }
     poster.onload = () => {
       ctx.drawImage(poster, 0, 0, posterWidth, posterHeight);
       material.map!.needsUpdate = true;
     };
   });
-  poster.src = mayorUrl;
+  if (!cartoon) poster.src = mayorUrl;
 
   const width = 4.5;
   const height = (width * panelHeight) / posterWidth;
@@ -543,18 +559,25 @@ type SceneScenery = {
   actors: Group;
   homeActor: Sister;
   mirkaAtHome?: Sister;
+  mirkaAsset?: GLTF;
   moatForeground: Group;
   focus: Map<string, Vector3>;
   fuelCan?: Group;
   neighbor?: ReturnType<typeof addNeighbor>;
 };
 function scenery(route: Route, sister: Sister, theme: Theme, neighborModel?: Neighbor) {
-  return withWinterArt(theme === 'winter', () => buildScenery(route, sister, theme === 'winter', neighborModel));
+  const built = withWinterArt(theme === 'winter', () =>
+    withCartoonArt(theme === 'cartoon', () =>
+      buildScenery(route, sister, theme === 'winter', theme === 'cartoon', neighborModel),
+    ),
+  );
+  if (theme === 'cartoon') setToon(built.group, true);
+  return built;
 }
 
 // Winter additions draw from their own random streams so every shared tree, house
 // and pole keeps exactly the same place in both themes.
-function buildScenery(route: Route, sister: Sister, winter: boolean, neighborModel?: Neighbor) {
+function buildScenery(route: Route, sister: Sister, winter: boolean, cartoon: boolean, neighborModel?: Neighbor) {
   const group = new Group(),
     actors = new Group(),
     source = new Group(),
@@ -564,12 +587,15 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
     Math.abs(Math.abs(at - moat.at) - (moat.gap / 2 + MOAT_FIGHT_SETBACK)) < 12,
   ) ? foreground : source;
   const asphalt = new MeshStandardMaterial({
-    map: grain(winter ? 0x6b6e70 : 0x929285, 27, 1),
+    map: grain(winter ? 0x6b6e70 : cartoon ? 0x8d8696 : 0x929285, cartoon ? 10 : 27, 1),
     roughness: winter ? 0.55 : 0.98,
   });
-  const shoulder = new MeshStandardMaterial({ map: grain(winter ? 0xd0d7df : 0xa6a086, 33, 1), roughness: 1 });
+  const shoulder = new MeshStandardMaterial({
+    map: grain(winter ? 0xd0d7df : cartoon ? 0xd9d4ca : 0xa6a086, cartoon ? 8 : 33, 1),
+    roughness: 1,
+  });
   const groundMaterial = new MeshStandardMaterial({
-    map: grain(winter ? 0xe4eaf0 : 0x798c52, winter ? 16 : 45, 105),
+    map: grain(winter ? 0xe4eaf0 : cartoon ? 0x6cc24a : 0x798c52, winter ? 16 : cartoon ? 12 : 45, 105),
     roughness: 1,
   });
   const groundGeometry = new PlaneGeometry(670, 840, 1, 420);
@@ -604,7 +630,9 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
   if (neighbor) reserve(neighborStop.at, 12.35, 9);
   if (real) {
     reserve(81, -route.halfWidth(81) - 2.8, 4);
+    // Gabina grazes on either verge, so keep both clear.
     reserve(hippoSpot.at, hippoSpot.lane, 5);
+    reserve(hippoSpot.at, -hippoSpot.lane, 5);
   }
   const random = rng(route === pizzaRoute ? 583 : 1277);
   const dashGeometry = new BoxGeometry(0.125, 0.01, 2.4);
@@ -660,7 +688,8 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
       box(g, 0x76604a, 0, 2.13, 0, 1.96, 0.14, 0.53);
       source.add(g);
     } else {
-      const g = house(kind);
+      // In the cartoon theme the church gives way to the donut shop and its statue.
+      const g = cartoon && kind === 'church' ? donutShop() : house(kind);
       const lane =
         side *
         (kind === 'home'
@@ -754,6 +783,7 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
       eggHouses,
       (x, z, radius) => reserved.some((zone) => Math.hypot(zone.x - x, zone.z - z) < zone.r + radius * 0.7),
       winter,
+      cartoon,
     );
     footprints = village.footprints;
     source.add(village.group);
@@ -889,7 +919,11 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
       const z = real ? -220 + i * 48 : -30 + i * 39;
       oval(
         source,
-        (winter ? [0xcdd6df, 0xc3ccd6, 0xd6dee6, 0xbfc9d3] : [0x788365, 0x748468, 0x818b6d, 0x829077])[i % 4],
+        (winter
+          ? [0xcdd6df, 0xc3ccd6, 0xd6dee6, 0xbfc9d3]
+          : cartoon
+            ? [0x7cc25a, 0x8ccf62, 0x70b552, 0x93d46c]
+            : [0x788365, 0x748468, 0x818b6d, 0x829077])[i % 4],
         x,
         -9 + route.terrainHeight(z),
         z,
@@ -905,7 +939,7 @@ function buildScenery(route: Route, sister: Sister, winter: boolean, neighborMod
       for (const z of [-260, 760]) {
         oval(
           source,
-          (winter ? [0xcdd6df, 0xc3ccd6, 0xd6dee6] : [0x788365, 0x748468, 0x818b6d])[i % 3],
+          (winter ? [0xcdd6df, 0xc3ccd6, 0xd6dee6] : cartoon ? [0x7cc25a, 0x8ccf62, 0x70b552] : [0x788365, 0x748468, 0x818b6d])[i % 3],
           x,
           -9 + route.terrainHeight(z),
           z,
@@ -1026,12 +1060,15 @@ function eventScenery(leg: Leg, theme: Theme) {
       coins.set(coin.id, g);
     }
   }
+  if (theme === 'cartoon') setToon(stage, true);
   return { stage, trees, coins, holes };
 }
 
 export const EGG_HANDOFF_GROWTH_END = 6.35;
 export const EGG_HANDOFF_DURATION = 9.1;
 export const SPEAKER_OFF_TIME = 2.16;
+/** How long Gabina takes to gallop across the road. */
+export const HIPPO_RUN_TIME = 1.7;
 export type Shot =
   | 'ride'
   | 'home'
@@ -1046,16 +1083,16 @@ export type Shot =
   | 'tasting'
   | 'neighbor';
 
-type LoadDriverAsset = (id: DriverId) => Promise<GLTF>;
+type LoadDriverAsset = (id: DriverId, cartoon?: boolean) => Promise<GLTF>;
 type RealmKind = 'pizza' | 'eggs';
 const realmKind = (leg: Leg): RealmKind => (legPlan[leg].route === eggRoute ? 'eggs' : 'pizza');
 const SUN_OFFSET = new Vector3(-15, 23, 11);
 const MOON_OFFSET = MOON_DIRECTION.clone().multiplyScalar(32);
 
-async function makeDriver(id: DriverId, loadAsset: LoadDriverAsset) {
+async function makeDriver(id: DriverId, loadAsset: LoadDriverAsset, cartoon = false) {
   const [asset, mirka] = await Promise.all([
-    loadAsset(id),
-    id === 'janka' ? loadAsset('mirka') : null,
+    loadAsset(id, cartoon),
+    id === 'janka' ? loadAsset('mirka', cartoon) : null,
   ]);
   return { id, model: new Driver(asset, id), mirka };
 }
@@ -1066,6 +1103,7 @@ export class World {
   readonly camera = new PerspectiveCamera(65, 1, 0.045, 790);
   private readonly sky = sky();
   private readonly winterSky = nightSky();
+  private readonly cartoonSky = cartoonSky();
   private readonly snowfall = new Snowfall();
   private readonly sunlight = new DirectionalLight(0xffe5b3, 2.5);
   private readonly ambient = new HemisphereLight(0xc0d9e8, 0xa19976, 2.05);
@@ -1077,9 +1115,14 @@ export class World {
   private readonly body = new Group();
   private driver: Driver;
   private currentDriver: DriverId;
-  private readonly driverModels = new Map<DriverId, ReturnType<typeof makeDriver>>();
+  private readonly driverModels = new Map<string, ReturnType<typeof makeDriver>>();
+  private upgrade: Upgrade | null = null;
   private readonly grandmotherRacer = new GrandmotherRacer();
   private readonly hippo = new Hippo();
+  // Gabina's side of the road (her lane) and her run across it.
+  private hippoLane = hippoSpot.lane;
+  private hippoRunning: { from: number; to: number; t: number } | null = null;
+  private hippoYaw = 0;
   private readonly driverPosition = new Vector3();
   private readonly cargo = pizzaBox();
   private readonly eggs = new EggBasket();
@@ -1102,7 +1145,8 @@ export class World {
   private readonly moatStage;
   private readonly billboards: Partial<Record<Theme, Group>> = {};
   private readonly realms: Partial<Record<Theme, Partial<Record<RealmKind, SceneScenery>>>> = {};
-  private neighborUses = 0;
+  private readonly assetUses = new Map<GLTF, number>();
+  private cartoonPeople?: CartoonPeople;
   private mirka: GLTF | null = null;
   private reactions: ReturnType<typeof eventScenery>;
   private activeLeg: Leg = 'outbound';
@@ -1117,29 +1161,31 @@ export class World {
   static async create(canvas: HTMLCanvasElement, preferredDriver: DriverId, theme: Theme, vehicle: VehicleId) {
     const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     const loader = new GLTFLoader();
-    const assets = new Map<DriverId, Promise<GLTF>>();
-    const loadAsset: LoadDriverAsset = (id) => {
-      const cached = assets.get(id);
+    const assets = new Map<string, Promise<GLTF>>();
+    const loadAsset: LoadDriverAsset = (id, cartoon = false) => {
+      const url = (cartoon && drivers[id].cartoon) || drivers[id].url;
+      const cached = assets.get(url);
       if (cached) return cached;
-      const pending = loader.loadAsync(drivers[id].url).catch((error: unknown) => {
-        assets.delete(id);
+      const pending = loader.loadAsync(url).catch((error: unknown) => {
+        assets.delete(url);
         throw error;
       });
-      assets.set(id, pending);
+      assets.set(url, pending);
       return pending;
     };
-    const [scooter, driver, neighbor, sister, unicorn] = await Promise.all([
+    const [scooter, driver, neighbor, sister, unicorn, cartoonPeople] = await Promise.all([
       loader.loadAsync(scooterUrl),
-      makeDriver(preferredDriver, loadAsset).catch((error: unknown) => {
+      makeDriver(preferredDriver, loadAsset, theme === 'cartoon').catch((error: unknown) => {
         if (preferredDriver === 'janko') throw error;
         console.warn('Vybraného vodiča sa nepodarilo načítať.', error);
-        return makeDriver('janko', loadAsset);
+        return makeDriver('janko', loadAsset, theme === 'cartoon');
       }),
       loader.loadAsync(neighborUrl),
       loader.loadAsync(sisterUrl),
       loader.loadAsync(unicornUrl),
+      theme === 'cartoon' ? loadCartoonPeople(loader) : undefined,
     ]);
-    const world = new World(renderer, scooter.scene, driver, neighbor, sister, loadAsset, theme, { unicorn });
+    const world = new World(renderer, scooter.scene, driver, neighbor, sister, loadAsset, theme, { unicorn }, cartoonPeople);
     try {
       world.selectVehicle(vehicle);
     } catch (error) {
@@ -1158,14 +1204,16 @@ export class World {
     private readonly loadDriverAsset: LoadDriverAsset,
     theme: Theme,
     private readonly vehicleAssets: VehicleAssets,
+    cartoonPeople?: CartoonPeople,
   ) {
     this.renderer = renderer;
+    this.cartoonPeople = cartoonPeople;
     this.theme = theme;
     this.vehicle = scooterRig(scooter);
     this.vehicleRigs.set('scooter', this.vehicle);
     this.driver = driver.model;
     this.currentDriver = driver.id;
-    this.driverModels.set(driver.id, Promise.resolve(driver));
+    this.driverModels.set(this.driverKey(driver.id), Promise.resolve(driver));
     const nodes = new Map<string, Object3D>();
     scooter.traverse((node) => nodes.set(node.userData.name ?? node.name, node));
     const named = (name: string) => {
@@ -1199,6 +1247,7 @@ export class World {
     this.scene.add(
       this.sky,
       this.winterSky,
+      this.cartoonSky,
       this.snowfall,
       this.ambient,
       this.fill,
@@ -1218,10 +1267,6 @@ export class World {
     this.sunlight.shadow.normalBias = 0.035;
     this.sunlight.shadow.bias = -0.00015;
     this.scene.add(this.rig, this.grandmotherRacer, this.hippo);
-    const spot = eggRoute.coord(hippoSpot.at, hippoSpot.lane);
-    this.hippo.position.copy(spot.position);
-    // Side-on to the road with the head turned a little towards it.
-    this.hippo.rotation.y = spot.yaw + Math.PI / 2 + 1.1;
     this.scene.add(this.heldBasket, this.snack, this.fallenEgg);
     this.rig.add(this.body);
     this.body.add(this.vehicle.root, this.driver, this.passenger.group);
@@ -1291,6 +1336,9 @@ export class World {
       this.activeLeg = leg;
     }
     this.placeBillboard();
+    this.hippoRunning = null;
+    this.hippoLane = leg === 'eggs-return' ? -hippoSpot.lane : hippoSpot.lane;
+    this.hippoYaw = eggRoute.coord(hippoSpot.at).yaw + (leg === 'eggs-return' ? 0.18 : Math.PI - 0.18);
     this.setUpgrade(upgrade);
     this.orbitAngle = 0;
     this.ready = false;
@@ -1301,8 +1349,9 @@ export class World {
   }
 
   /** Swaps the environment in place. The ride, the camera and every character stay as they are. */
-  setTheme(theme: Theme) {
+  async setTheme(theme: Theme) {
     if (theme === this.theme) return;
+    if (theme === 'cartoon') this.cartoonPeople ??= await loadCartoonPeople(new GLTFLoader());
     this.theme = theme;
     const next = this.realm(theme, realmKind(this.activeLeg));
     next.moatForeground.visible = this.active.moatForeground.visible;
@@ -1318,20 +1367,24 @@ export class World {
     this.moatStage.setFestive(theme === 'winter');
     this.hippo.setFestive(theme === 'winter');
     this.applyAtmosphere();
+    // Switch to or from the driver's cartoon model; the rest of the ride carries on meanwhile.
+    void this.selectDriver(this.currentDriver, this.upgrade).catch((error: unknown) =>
+      console.warn('Vodiča pre túto tému sa nepodarilo načítať.', error),
+    );
   }
 
   private realm(theme: Theme, kind: RealmKind) {
     const realms = (this.realms[theme] ??= {});
     let realm = realms[kind];
     if (!realm) {
+      const cartoon = theme === 'cartoon' && this.cartoonPeople;
       let neighbor: Neighbor | undefined;
-      if (kind === 'eggs') {
-        const asset = this.neighborAsset;
-        neighbor = new Neighbor(this.neighborUses++ ? { ...asset, scene: clone(asset.scene) as Group } : asset);
-      }
-      realm = scenery(kind === 'eggs' ? eggRoute : pizzaRoute, new Sister(this.sisterAsset), theme, neighbor);
+      if (kind === 'eggs') neighbor = new Neighbor(this.useAsset(cartoon ? cartoon.neighbor : this.neighborAsset));
+      const sister = new Sister(cartoon ? cartoon.sister : this.sisterAsset);
+      realm = scenery(kind === 'eggs' ? eggRoute : pizzaRoute, sister, theme, neighbor);
       realms[kind] = realm;
-      this.placeResident(realm);
+      this.placeResident(realm, theme);
+      if (theme === 'cartoon') setToon(realm.actors, true);
     }
     return realm;
   }
@@ -1339,32 +1392,59 @@ export class World {
   private placeBillboard() {
     for (const board of Object.values(this.billboards)) board.removeFromParent();
     if (this.activeLeg !== 'eggs' && this.activeLeg !== 'eggs-return') return;
-    const board = (this.billboards[this.theme] ??= makeMayorBillboard(this.theme === 'winter'));
+    let board = this.billboards[this.theme];
+    if (!board) {
+      board = makeMayorBillboard(this.theme === 'winter', this.theme === 'cartoon');
+      if (this.theme === 'cartoon') setToon(board, true);
+      this.billboards[this.theme] = board;
+    }
     this.active.group.add(board);
   }
 
   private applyAtmosphere() {
     const winter = this.theme === 'winter';
-    const haze = winter ? NIGHT_FOG : 0xbdd2d3;
+    const cartoon = this.theme === 'cartoon';
+    const haze = winter ? NIGHT_FOG : cartoon ? 0xa9d6f0 : 0xbdd2d3;
     (this.scene.background as Color).setHex(haze);
     const fog = this.scene.fog as FogExp2;
     fog.color.setHex(haze);
-    fog.density = winter ? 0.0068 : 0.0036;
-    this.sky.visible = !winter;
+    fog.density = winter ? 0.0068 : cartoon ? 0.0024 : 0.0036;
+    this.sky.visible = !winter && !cartoon;
+    this.cartoonSky.visible = cartoon;
     this.winterSky.visible = this.snowfall.visible = this.headlight.visible = winter;
-    this.sunlight.color.setHex(winter ? 0xa8bde6 : 0xffe5b3);
-    this.sunlight.intensity = winter ? 1.15 : 2.5;
-    this.ambient.color.setHex(winter ? 0x5a6c9c : 0xc0d9e8);
-    this.ambient.groundColor.setHex(winter ? 0x262c3c : 0xa19976);
-    this.ambient.intensity = winter ? 1.45 : 2.05;
+    this.sunlight.color.setHex(winter ? 0xa8bde6 : cartoon ? 0xfff7e6 : 0xffe5b3);
+    this.sunlight.intensity = winter ? 1.15 : cartoon ? 2.3 : 2.5;
+    this.ambient.color.setHex(winter ? 0x5a6c9c : cartoon ? 0xe0f0ff : 0xc0d9e8);
+    this.ambient.groundColor.setHex(winter ? 0x262c3c : cartoon ? 0xa8c890 : 0xa19976);
+    this.ambient.intensity = winter ? 1.45 : cartoon ? 2.3 : 2.05;
     this.fill.color.setHex(winter ? 0x7b8cc0 : 0xfff0d7);
-    this.fill.intensity = winter ? 0.42 : 0.24;
+    this.fill.intensity = winter ? 0.42 : cartoon ? 0.35 : 0.24;
     this.lightOffset.copy(winter ? MOON_OFFSET : SUN_OFFSET);
+    this.syncToon();
+  }
+
+  /** Characters, vehicles and props shared by all themes take toon shading in the cartoon theme. */
+  private syncToon() {
+    const on = this.theme === 'cartoon';
+    for (const part of [
+      this.rig,
+      this.driver,
+      this.grandmotherRacer,
+      this.hippo,
+      this.moatStage,
+      this.wrappedGift,
+      this.heldBasket,
+      this.snack,
+      this.fallenEgg,
+    ])
+      setToon(part, on);
+    setCartoonHead(this.grandmotherRacer.head, on);
   }
 
   private atmosphere(camera: Vector3) {
     this.sky.position.copy(camera);
     this.winterSky.position.copy(camera);
+    this.cartoonSky.position.copy(camera);
     if (this.theme !== 'winter') return;
     this.winterSky.material.uniforms.time.value = this.clock;
     this.snowfall.update(this.clock, camera, this.renderer.domElement.clientHeight || 600);
@@ -1402,6 +1482,7 @@ export class World {
     this.vehicle = next;
     this.mountVehicle();
     this.showCarrier();
+    this.syncToon();
   }
 
   /** The tractor's trailer and the vacuum's bag appear only while the dog rides along. */
@@ -1436,7 +1517,38 @@ export class World {
     }
   }
 
+  /** Gabina gallops across the road to the other verge. */
+  hippoRun() {
+    if (this.hippoRunning) return;
+    this.hippoRunning = { from: this.hippoLane, to: -this.hippoLane, t: 0 };
+  }
+
+  private animateHippo(dt: number) {
+    const run = this.hippoRunning;
+    if (run) {
+      run.t = Math.min(1, run.t + dt / HIPPO_RUN_TIME);
+      this.hippoLane = MathUtils.lerp(run.from, run.to, run.t);
+      if (run.t >= 1) this.hippoRunning = null;
+    }
+    const spot = eggRoute.coord(hippoSpot.at, this.hippoLane);
+    // Past the shoulder the field lies lower than the road.
+    const verge = MathUtils.smoothstep(Math.abs(this.hippoLane), eggRoute.halfWidth(hippoSpot.at) + 0.4, eggRoute.halfWidth(hippoSpot.at) + 1);
+    // Running: face across the road. Grazing: face the rider coming towards her, along the verge.
+    const across = spot.yaw + (run ? Math.sign(run.to - run.from) : 1) * (Math.PI / 2);
+    const graze = spot.yaw + (this.activeLeg === 'eggs-return' ? 0.18 : Math.PI - 0.18);
+    const target = run ? across : graze;
+    const turn = Math.atan2(Math.sin(target - this.hippoYaw), Math.cos(target - this.hippoYaw));
+    this.hippoYaw += turn * (1 - Math.exp(-dt * (run ? 14 : 4)));
+    this.hippo.rotation.y = this.hippoYaw;
+    this.hippo.setGrass(!run);
+    const gap = spot.position.distanceTo(this.rig.position);
+    const bounce = this.hippo.pose(this.clock, 1 - MathUtils.smoothstep(gap, 9, 24), run ? 1 : 0);
+    this.hippo.position.copy(spot.position);
+    this.hippo.position.y += bounce - 0.25 * verge;
+  }
+
   setUpgrade(upgrade: Upgrade | null) {
+    this.upgrade = upgrade;
     this.driver.setHelmet(upgrade === 'helmet' && (this.activeLeg !== 'neighbor' || this.currentDriver === 'janka'));
     this.passenger.group.visible = upgrade === 'sidecar';
     this.showCarrier();
@@ -1446,14 +1558,20 @@ export class World {
     return this.currentDriver;
   }
 
+  /** Drivers with a cartoon model use it in the cartoon theme. */
+  private driverKey(id: DriverId) {
+    return this.theme === 'cartoon' && drivers[id].cartoon ? `${id}/cartoon` : id;
+  }
+
   private loadDriver(id: DriverId) {
-    const cached = this.driverModels.get(id);
+    const key = this.driverKey(id);
+    const cached = this.driverModels.get(key);
     if (cached) return cached;
-    const model = makeDriver(id, this.loadDriverAsset).catch((error: unknown) => {
-      this.driverModels.delete(id);
+    const model = makeDriver(id, this.loadDriverAsset, key.endsWith('/cartoon')).catch((error: unknown) => {
+      this.driverModels.delete(key);
       throw error;
     });
-    this.driverModels.set(id, model);
+    this.driverModels.set(key, model);
     return model;
   }
 
@@ -1462,8 +1580,8 @@ export class World {
   }
 
   async selectDriver(id: DriverId, upgrade: Upgrade | null) {
-    if (id === this.currentDriver) return;
     const { model: next, mirka } = await this.loadDriver(id);
+    if (next === this.driver) return;
     next.position.copy(this.driver.position);
     next.quaternion.copy(this.driver.quaternion);
     this.driver.parent?.add(next);
@@ -1471,17 +1589,32 @@ export class World {
     this.driver = next;
     this.currentDriver = id;
     this.mirka = mirka;
-    for (const realms of Object.values(this.realms)) {
-      for (const realm of Object.values(realms)) this.placeResident(realm);
+    for (const [theme, realms] of Object.entries(this.realms)) {
+      for (const realm of Object.values(realms)) {
+        this.placeResident(realm, theme as Theme);
+        if (theme === 'cartoon') setToon(realm.actors, true);
+      }
     }
     this.setUpgrade(upgrade);
+    this.syncToon();
   }
 
-  private placeResident(realm: SceneScenery) {
+  /** The first user of a model takes its scene; later users get a skeleton-aware copy. */
+  private useAsset(asset: GLTF): GLTF {
+    const uses = this.assetUses.get(asset) ?? 0;
+    this.assetUses.set(asset, uses + 1);
+    return uses ? { ...asset, scene: clone(asset.scene) as Group } : asset;
+  }
+
+  private placeResident(realm: SceneScenery, theme: Theme) {
     const home = realm.homeActor;
     let resident = home;
     if (this.mirka) {
-      if (!realm.mirkaAtHome) {
+      // The loaded Mirka matches the current theme; other themes keep theirs until shown again.
+      const stale = theme === this.theme && realm.mirkaAsset !== this.mirka;
+      if (!realm.mirkaAtHome || stale) {
+        realm.mirkaAtHome?.removeFromParent();
+        realm.mirkaAsset = this.mirka;
         const alternate = new Sister(this.mirka);
         alternate.name = home.name;
         alternate.homePosition.copy(home.homePosition);
@@ -1688,10 +1821,7 @@ export class World {
     // Gabina grazes beside the egg route only when the dog rides along.
     this.hippo.visible =
       (this.activeLeg === 'eggs' || this.activeLeg === 'eggs-return') && this.passenger.group.visible;
-    if (this.hippo.visible) {
-      const gap = this.hippo.position.distanceTo(this.rig.position);
-      this.hippo.pose(this.clock, 1 - MathUtils.smoothstep(gap, 9, 24));
-    }
+    if (this.hippo.visible) this.animateHippo(dt);
     this.animateNeighbor(ride.data.route, dt, speakerSwitchTime, speakerOn);
     for (const [i, wave] of (this.active.neighbor?.waves ?? []).entries()) {
       wave.visible = speakerOn;
@@ -1799,7 +1929,10 @@ export class World {
     const back = new Vector3(0, 0, -1).applyQuaternion(this.rig.quaternion);
     const carry = back.clone().multiplyScalar(-ride.speed);
     this.trail.update(dt, driving && ride.boosting ? this.vehicle.nitro : null, nozzle, back, carry);
-    if (cakeBite) this.driver.eatCake(cakeBite.time, cakeBite.homemade, this.theme === 'winter');
+    if (cakeBite) {
+      const treat = this.theme === 'winter' ? 'drink' : this.theme === 'cartoon' ? 'donut' : 'cake';
+      this.driver.eatCake(cakeBite.time, cakeBite.homemade, treat);
+    }
     for (const [id, coin] of this.reactions.coins) {
       coin.visible = !ride.collected.has(id);
       coin.rotation.y = this.clock * 2.5;

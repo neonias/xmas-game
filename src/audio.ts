@@ -2,6 +2,10 @@ import barkUrl from '../assets/audio/dog-bark.mp3';
 import musicUrl from '../assets/audio/neighbor-music.mp3';
 import fightMusicUrl from '../assets/audio/music-fight.mp3';
 import festiveMusicUrl from '../assets/audio/xmas-song.mp3';
+import cartoonMusicUrl from '../assets/audio/simpsons-theme.mp3';
+
+export type ThemeTrack = 'xmas' | 'cartoon';
+const themeTracks: Record<ThemeTrack, string> = { xmas: festiveMusicUrl, cartoon: cartoonMusicUrl };
 import type { VehicleSound } from './vehicles';
 
 // Engine-based vehicles share the scooter's waveform at a different pitch and brightness.
@@ -64,7 +68,7 @@ export class ScooterAudio {
   private barkLoading?: Promise<void>;
   private barkBuffer?: AudioBuffer;
   private speakerMusic?: HTMLAudioElement;
-  private festiveMusic?: HTMLAudioElement;
+  private readonly themeMusic = new Map<ThemeTrack, HTMLAudioElement>();
   private fightMusicMode: FightMusicMode = 'idle';
   private fightMusicLoading?: Promise<void>;
   private fightMusicBuffer?: AudioBuffer;
@@ -141,14 +145,15 @@ export class ScooterAudio {
     }
   }
 
-  /** The Christmas theme's background song. */
-  setFestiveMusic(playing: boolean) {
-    if (!playing || this.muted) {
-      this.festiveMusic?.pause();
-      return;
+  /** The theme's background song: the Christmas song or the cartoon theme tune; null for none. */
+  setThemeMusic(track: ThemeTrack | null) {
+    for (const [name, music] of this.themeMusic) {
+      if (name !== track || this.muted) music.pause();
     }
-    if (!this.festiveMusic) {
-      const music = new Audio(festiveMusicUrl);
+    if (!track || this.muted) return;
+    let music = this.themeMusic.get(track);
+    if (!music) {
+      music = new Audio(themeTracks[track]);
       music.loop = true;
       if (this.context) {
         const level = this.context.createGain();
@@ -157,11 +162,11 @@ export class ScooterAudio {
       } else {
         music.volume = 0.3;
       }
-      this.festiveMusic = music;
+      this.themeMusic.set(track, music);
     }
-    if (this.festiveMusic.paused) {
+    if (music.paused) {
       // The next interaction retries if the browser blocks playback.
-      void this.festiveMusic.play().catch(() => undefined);
+      void music.play().catch(() => undefined);
     }
   }
 

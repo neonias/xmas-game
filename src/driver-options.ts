@@ -2,15 +2,19 @@ import janko from '../assets/driver-2.glb?url';
 import zdenka from '../assets/mother.glb?url';
 import janka from '../assets/sister-rider.glb?url';
 import mirka from '../assets/other-sister.glb?url';
+import jankoCartoon from '../assets/driver-2-cartoon.glb?url';
+import zdenkaCartoon from '../assets/mother-cartoon.glb?url';
+import jankaCartoon from '../assets/sister-rider-cartoon.glb?url';
+import mirkaCartoon from '../assets/other-sister-cartoon.glb?url';
 
-export const drivers = {
-  janko: { name: 'Janko', url: janko },
-  zdenka: { name: 'Zdenka', url: zdenka },
-  janka: { name: 'Janka', url: janka },
-  mirka: { name: 'Mirka', url: mirka },
-} as const;
-
-export type DriverId = keyof typeof drivers;
+export type DriverId = 'janko' | 'zdenka' | 'janka' | 'mirka';
+/** `cartoon` is the model used in the cartoon theme, where one has been made. */
+export const drivers: Record<DriverId, { name: string; url: string; cartoon?: string }> = {
+  janko: { name: 'Janko', url: janko, cartoon: jankoCartoon },
+  zdenka: { name: 'Zdenka', url: zdenka, cartoon: zdenkaCartoon },
+  janka: { name: 'Janka', url: janka, cartoon: jankaCartoon },
+  mirka: { name: 'Mirka', url: mirka, cartoon: mirkaCartoon },
+};
 export const driverIds = Object.keys(drivers) as DriverId[];
 const preference = 'xmas-scooter.driver';
 
