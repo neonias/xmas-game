@@ -3,6 +3,7 @@ import musicUrl from '../assets/audio/neighbor-music.mp3';
 import fightMusicUrl from '../assets/audio/music-fight.mp3';
 import festiveMusicUrl from '../assets/audio/xmas-song.mp3';
 import cartoonMusicUrl from '../assets/audio/simpsons-theme.mp3';
+import { assetUrl, audioElement, pauseAudio, playAudio } from './packed-asset';
 
 export type ThemeTrack = 'xmas' | 'cartoon';
 const themeTracks: Record<ThemeTrack, string> = { xmas: festiveMusicUrl, cartoon: cartoonMusicUrl };
@@ -34,7 +35,7 @@ const scooterSine = new Float32Array([
 ]);
 
 async function decode(context: AudioContext, url: string) {
-  const response = await fetch(url);
+  const response = await fetch(await assetUrl(url));
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return context.decodeAudioData(await response.arrayBuffer());
 }
@@ -122,13 +123,13 @@ export class ScooterAudio {
 
   setSpeaker(powered: boolean, paused: boolean) {
     if (!powered || paused || this.muted) {
-      this.speakerMusic?.pause();
+      if (this.speakerMusic) pauseAudio(this.speakerMusic);
       if (!powered && this.speakerMusic) this.speakerMusic.currentTime = 0;
       return;
     }
 
     if (!this.speakerMusic) {
-      const music = new Audio(musicUrl);
+      const music = audioElement(musicUrl);
       music.loop = true;
       if (this.context) {
         const level = this.context.createGain();
@@ -141,19 +142,19 @@ export class ScooterAudio {
     }
     if (this.speakerMusic.paused) {
       // The next interaction retries if the browser blocks playback on entry.
-      void this.speakerMusic.play().catch(() => undefined);
+      playAudio(this.speakerMusic);
     }
   }
 
   /** The theme's background song: the Christmas song or the cartoon theme tune; null for none. */
   setThemeMusic(track: ThemeTrack | null) {
     for (const [name, music] of this.themeMusic) {
-      if (name !== track || this.muted) music.pause();
+      if (name !== track || this.muted) pauseAudio(music);
     }
     if (!track || this.muted) return;
     let music = this.themeMusic.get(track);
     if (!music) {
-      music = new Audio(themeTracks[track]);
+      music = audioElement(themeTracks[track]);
       music.loop = true;
       if (this.context) {
         const level = this.context.createGain();
@@ -166,7 +167,7 @@ export class ScooterAudio {
     }
     if (music.paused) {
       // The next interaction retries if the browser blocks playback.
-      void music.play().catch(() => undefined);
+      playAudio(music);
     }
   }
 

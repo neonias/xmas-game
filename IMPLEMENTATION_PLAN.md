@@ -138,3 +138,8 @@ Use a versioned `localStorage` save for progress on the same browser and site. S
 
 ### Ručná brzda (Zdenka, Janka, Mirka)
 - `ride.handbrakeOn` set in `main.ts` `setRide` for `outbound` and `eggs` when the driver is not Janko. First throttle from standstill → event `handbrake`, scooter held for `HANDBRAKE_HOLD` (2.2 s, `ride.ts`), driver bubble „Ach, zase som zabudla dať ručnú dole.“ for 3.2 s.
+
+### Rozdelenie buildu (assety v samostatných JS)
+- `vite.config.ts` plugin `packedAssets` (build only): every imported `.glb` / `.mp3` becomes its own script `game-assets/<name>_<ext>-<hash>.js` that stores base64 in `self.__packed[path]`; the import yields `packed:<path>#<mime>`.
+- `src/packed-asset.ts`: `assetUrl()` loads the script via `<script>` (works from file://) and returns a blob URL; `loadModel()` for GLTF, `audioElement()/playAudio()/pauseAudio()` for streamed music. Dev server URLs pass through unchanged.
+- Main game script ~1.8 MB; largest asset script ~6.4 MB. Images stay inlined.

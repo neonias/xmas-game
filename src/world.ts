@@ -51,9 +51,9 @@ import mayorCartoonUrl from '../assets/mayor-cartoon.glb?url';
 type CartoonPeople = { sister: GLTF; neighbor: GLTF; mayor: GLTF };
 const loadCartoonPeople = async (loader: GLTFLoader): Promise<CartoonPeople> => {
   const [sister, neighbor, mayor] = await Promise.all([
-    loader.loadAsync(sisterCartoonUrl),
-    loader.loadAsync(neighborCartoonUrl),
-    loader.loadAsync(mayorCartoonUrl),
+    loadModel(loader, sisterCartoonUrl),
+    loadModel(loader, neighborCartoonUrl),
+    loadModel(loader, mayorCartoonUrl),
   ]);
   return { sister, neighbor, mayor };
 };
@@ -94,6 +94,7 @@ import {
 } from './winter-art';
 import { Neighbor } from './neighbor';
 import { MayorAmbush } from './mayor';
+import { loadModel } from './packed-asset';
 import { Hippo } from './hippo';
 import { Driver } from './driver';
 import { drivers, type DriverId } from './driver-options';
@@ -1189,7 +1190,7 @@ export class World {
       const url = (cartoon && drivers[id].cartoon) || drivers[id].url;
       const cached = assets.get(url);
       if (cached) return cached;
-      const pending = loader.loadAsync(url).catch((error: unknown) => {
+      const pending = loadModel(loader, url).catch((error: unknown) => {
         assets.delete(url);
         throw error;
       });
@@ -1197,16 +1198,16 @@ export class World {
       return pending;
     };
     const [scooter, driver, neighbor, sister, unicorn, mayor, cartoonPeople] = await Promise.all([
-      loader.loadAsync(scooterUrl),
+      loadModel(loader, scooterUrl),
       makeDriver(preferredDriver, loadAsset, theme === 'cartoon').catch((error: unknown) => {
         if (preferredDriver === 'janko') throw error;
         console.warn('Vybraného vodiča sa nepodarilo načítať.', error);
         return makeDriver('janko', loadAsset, theme === 'cartoon');
       }),
-      loader.loadAsync(neighborUrl),
-      loader.loadAsync(sisterUrl),
-      loader.loadAsync(unicornUrl),
-      loader.loadAsync(mayorModelUrl),
+      loadModel(loader, neighborUrl),
+      loadModel(loader, sisterUrl),
+      loadModel(loader, unicornUrl),
+      loadModel(loader, mayorModelUrl),
       theme === 'cartoon' ? loadCartoonPeople(loader) : undefined,
     ]);
     const world = new World(renderer, scooter.scene, driver, neighbor, sister, mayor, loadAsset, theme, { unicorn }, cartoonPeople);
