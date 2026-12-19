@@ -1,9 +1,11 @@
 // Builds assets/patrik.glb: a rigged, full-body model of Patrik, after pictures/patrik.png (face, short dark
-// hair, moustache, long black gown with a white shirt collar and cuffs, black shoes). It is a drop-in
+// hair, moustache) in an ankle-length black robe with a shoulder cape, purple velvet shawl collar and trims,
+// a white shirt in the V, dark trousers and black shoes. It is a drop-in
 // replacement for the scooter driver (assets/driver-2.glb): the same skeleton, the same Idle, Walk and Ride
 // clips, and the same `Face and hair (photo)` material for everything the helmet hides. It started as a copy
 // of tools/build-driver-2.mjs; the head is sculpted procedurally with a face texture projected from the photo.
-// The gown is built as a long-sleeved top and wide black legs, so it bends with the Ride and Walk poses.
+// The robe's skirt is skinned to the legs at the front and to the hips at the back, so it drapes over the
+// knees in the Ride pose and swings with the Walk.
 // With --cartoon it writes assets/patrik-cartoon.glb instead: the same rig and clips, but a yellow cartoon
 // head (big eyes, muzzle, moustache, sausage nose, flat dark hair), yellow skin and three-fingered hands.
 import { readFile, writeFile } from 'node:fs/promises';
@@ -437,7 +439,9 @@ const white = new Color(1, 1, 1);
 // ---------------------------------------------------------------- Colours (sampled from the photos)
 const shirtTone = srgb(36, 34, 35);
 const shirtShade = srgb(22, 21, 22);
-const gownSrgb = [36, 34, 35];
+const gownSrgb = [44, 44, 48];
+const velvetTone = srgb(74, 34, 122);
+const velvetShade = srgb(50, 22, 88);
 const collarTone = srgb(240, 240, 236);
 const collarShade = srgb(206, 208, 206);
 const shoeTone = srgb(24, 24, 26);
@@ -996,9 +1000,7 @@ function makeHead() {
 // Sections: height, half-width, front depth, back depth. Above the shoulders a yoke closes in to the collar.
 // The gown hangs loose and flares a little below the hips.
 const torsoProfile = [
-  [0.76, 0.2, 0.128, 0.13],
-  [0.83, 0.19, 0.12, 0.122],
-  [0.895, 0.178, 0.112, 0.112],
+  [0.9, 0.176, 0.11, 0.11],
   [0.96, 0.166, 0.104, 0.104],
   [1.05, 0.162, 0.106, 0.102],
   [1.15, 0.165, 0.112, 0.104],
@@ -1078,54 +1080,12 @@ function shirtPointAt(angle, y) {
   const t = 1 - (1 - clamp((y - YOKE_Y) / (top - YOKE_Y), 0, 1)) ** (1 / 1.7);
   return sectionPoint(angle, YOKE_Y).lerp(neckline(angle), t).setY(y);
 }
-const V_BOTTOM = 1.3,
-  V_SLOPE = 0.42;
-/** The white shirt in the gown's V opening, with dark edges along the V. */
-function makeShirtFront() {
-  const top = 1.505;
-  surface(
-    trimMaterial,
-    16,
-    12,
-    (r, c) => {
-      const y = lerp(V_BOTTOM, top, r);
-      const half = Math.max(0.0005, (y - V_BOTTOM) * V_SLOPE);
-      const x = lerp(-half, half, c);
-      const p = shirtFront(x, y, 0.0025);
-      return { p: p.toArray(), c: collarTone.clone().lerp(collarShade, 0.25 * (1 - Math.abs(c - 0.5) * 2)), w: torsoWeights(p) };
-    },
-    { wrap: false },
-  );
-  // Button placket down the middle.
-  for (let i = 0; i < 3; i++) {
-    const p = shirtFront(0, 1.36 + i * 0.045, 0.004);
-    blob(trimMaterial, p.toArray(), [0.004, 0.004, 0.002], { color: collarShade, w: torsoWeights(p), rows: 6, columns: 10 });
-  }
-  for (const side of [-1, 1]) {
-    const points = Array.from({ length: 9 }, (_, i) => {
-      const y = lerp(V_BOTTOM, top, i / 8);
-      return shirtFront(side * (y - V_BOTTOM) * V_SLOPE, y, 0.004).toArray();
-    });
-    stroke(shirtMaterial, points, 0.006, shirtShade, (p) => torsoWeights(new Vector3(...p)), 6);
-  }
-}
 function makeShirt() {
   surface(shirtMaterial, 60, 76, (r, c) => {
     const p = shirtPoint((c - 0.5) * TAU, r);
-    const hem = p.y < 0.78 ? 0.3 : 0;
-    return { p: p.toArray(), c: shirtColor(p, hem), w: torsoWeights(p) };
+    return { p: p.toArray(), c: shirtColor(p), w: torsoWeights(p) };
   });
-  // Hem fold and ribbed crew neck.
-  tube(
-    shirtMaterial,
-    Array.from({ length: 33 }, (_, i) => {
-      const p = sectionPoint((i / 32 - 0.5) * TAU, torsoProfile[0][0] + 0.003);
-      p.x *= 1.01;
-      p.z = p.z * 1.01 - 0.0001;
-      return { p: p.toArray(), rx: 0.005, rz: 0.005, w: { Hips: 1 } };
-    }),
-    { columns: 8, segments: 3, forward: [0, 1, 0], color: shirtShade },
-  );
+  // Dark binding round the neck opening.
   tube(
     shirtMaterial,
     Array.from({ length: 41 }, (_, i) => {
@@ -1168,6 +1128,123 @@ function makeShirt() {
   }
 }
 
+// ---------------------------------------------------------------- Cape, collar and skirt
+const CAPE_HEM = 1.16;
+/** The shoulder cape: angle around the body (0 = front), t from the collar (0) to the hem (1). */
+function capePoint(angle, t) {
+  const c = Math.cos(angle),
+    sn = Math.sin(angle);
+  const p0 = neckline(angle).add(new Vector3(0, 0.006, 0));
+  const p1 = new Vector3(sn * 0.31, 1.565, c * (c >= 0 ? 0.15 : 0.155) - 0.02);
+  const p2 = new Vector3(sn * 0.36, CAPE_HEM + 0.015 * c, c * (c >= 0 ? 0.215 : 0.205) - 0.02);
+  const u = 1 - t;
+  return p0
+    .multiplyScalar(u * u)
+    .addScaledVector(p1, 2 * u * t)
+    .addScaledVector(p2, t * t);
+}
+function capeNormal(angle, t) {
+  const da = capePoint(angle + 0.004, t).sub(capePoint(angle - 0.004, t));
+  const dt = capePoint(angle, Math.min(1, t + 0.004)).sub(capePoint(angle, Math.max(0, t - 0.004)));
+  const n = dt.cross(da).normalize();
+  const p = capePoint(angle, t);
+  return n.dot(new Vector3(p.x, 0, p.z + 0.02)) < 0 ? n.negate() : n;
+}
+const capeAt = (angle, t, lift = 0) => capePoint(angle, t).addScaledVector(capeNormal(angle, t), lift);
+function capeWeights(p) {
+  let w = torsoWeights(p);
+  // The cape's sides lie on the upper arms and follow them a little.
+  const arm = smoothstep(Math.abs(p.x), 0.2, 0.32) * smoothstep(1.42 - p.y, 0, 0.18) * 0.45;
+  if (arm > 0) w = mixWeights(w, { [p.x > 0 ? 'LeftUpperArm' : 'RightUpperArm']: 1 }, arm);
+  return w;
+}
+// The V of the shawl collar: half-angle at the collar and where it closes.
+const V_ANGLE = 0.5,
+  V_CLOSE = 0.56;
+const vEdge = (t) => V_ANGLE * Math.max(0, 1 - t / V_CLOSE);
+function makeCape() {
+  const rows = 40,
+    hemRow = 36;
+  surface(shirtMaterial, rows, 120, (r, c) => {
+    const angle = (c - 0.5) * TAU;
+    const p = capePoint(angle, r);
+    // A purple velvet band along the hem.
+    const band = r * rows >= hemRow - 0.01;
+    const fold = 0.5 + 0.5 * Math.sin(angle * 14);
+    const color = band
+      ? velvetTone.clone().lerp(velvetShade, fold * 0.4)
+      : shirtTone.clone().lerp(shirtShade, 0.12 + fold * 0.35 * r);
+    return { p: p.toArray(), c: color, w: capeWeights(p) };
+  });
+  // White shirt in the V opening.
+  surface(
+    trimMaterial,
+    14,
+    10,
+    (r, c) => {
+      const t = r * V_CLOSE;
+      const angle = lerp(-vEdge(t), vEdge(t), c);
+      const p = capeAt(angle, t, 0.003);
+      return { p: p.toArray(), c: collarTone.clone().lerp(collarShade, 0.3 * (1 - Math.abs(c - 0.5) * 2)), w: capeWeights(p) };
+    },
+    { wrap: false },
+  );
+  for (let i = 0; i < 2; i++) {
+    const p = capeAt(0, 0.22 + i * 0.16, 0.006);
+    blob(trimMaterial, p.toArray(), [0.004, 0.004, 0.002], { color: collarShade, w: capeWeights(p), rows: 6, columns: 10 });
+  }
+  // Purple velvet shawl lapels along both edges of the V, crossing where it closes.
+  for (const side of [-1, 1]) {
+    surface(
+      trimMaterial,
+      18,
+      6,
+      (r, c) => {
+        const t = r * (V_CLOSE + 0.06);
+        const width = lerp(0.62, 0.14, t / (V_CLOSE + 0.06));
+        const edge = vEdge(t);
+        const angle = side * (edge - 0.02 + (width + 0.02) * c);
+        const p = capeAt(angle, t, 0.006 + 0.004 * Math.sin(Math.PI * c));
+        return { p: p.toArray(), c: velvetTone.clone().lerp(velvetShade, 0.5 * c), w: capeWeights(p) };
+      },
+      { wrap: false, flip: side < 0 },
+    );
+  }
+}
+const SKIRT_TOP = 0.98,
+  SKIRT_HEM = 0.1;
+function skirtPoint(angle, r) {
+  const y = lerp(SKIRT_TOP, SKIRT_HEM, r);
+  const flare = r ** 0.85;
+  const width = lerp(0.182, 0.29, flare),
+    front = lerp(0.118, 0.2, flare),
+    back = lerp(0.118, 0.19, flare);
+  const c = superCos(angle, 2.3);
+  return new Vector3(superSin(angle, 2.3) * width, y, (c >= 0 ? c * front : c * back) - 0.008);
+}
+/** The skirt follows the legs at the front and hangs from the hips at the back. */
+function skirtWeights(p, angle) {
+  const depth = smoothstep(SKIRT_TOP - p.y, 0, 0.22);
+  const follow = depth * lerp(0.7, 1, smoothstep(Math.cos(angle), -0.4, 0.5));
+  const left = smoothstep(p.x, -0.05, 0.05);
+  const knee = smoothstep(0.56 - p.y, 0, 0.1);
+  const leg = (side) => ({ [`${side}UpperLeg`]: 1 - knee, [`${side}LowerLeg`]: knee });
+  const legs = mixWeights(leg('Right'), leg('Left'), left);
+  return mixWeights({ Hips: 1 }, legs, follow);
+}
+function makeSkirt() {
+  const columns = 96;
+  surface(shirtMaterial, 46, columns, (r, c) => {
+    const angle = (c - 0.5) * TAU;
+    const p = skirtPoint(angle, r);
+    const fold = 0.5 + 0.5 * Math.sin(angle * 16 + (valueNoise(p.y * 4, angle * 2) - 0.5) * 2);
+    // The robe closes down the front: a dark seam line.
+    const seam = Math.abs(c - 0.5) < 0.6 / columns;
+    const color = seam ? shirtShade.clone().multiplyScalar(0.6) : shirtTone.clone().lerp(shirtShade, 0.1 + fold * 0.5 * r);
+    return { p: p.toArray(), c: color, w: skirtWeights(p, angle) };
+  });
+}
+
 // ---------------------------------------------------------------- Neck, arms, hands
 function makeNeck() {
   tube(
@@ -1207,6 +1284,15 @@ function makeArm(side, s) {
       { p: [s * 0.258, 0.932, -0.026], rx: 0.034, rz: 0.038, w: { [bone('LowerArm')]: 1 } },
     ],
     { columns: 28, segments: 6, color: (u, v, p) => shirtColor(p, u > 0.93 ? 0.4 : 0) },
+  );
+  // Purple velvet band near the end of the sleeve.
+  tube(
+    trimMaterial,
+    [
+      { p: [s * 0.25, 1.015, -0.034], rx: 0.071, rz: 0.075, w: { [bone('LowerArm')]: 1 } },
+      { p: [s * 0.253, 0.985, -0.031], rx: 0.073, rz: 0.077, w: { [bone('LowerArm')]: 1 } },
+    ],
+    { columns: 28, segments: 2, color: velvetTone },
   );
   // White shirt cuff.
   tube(
@@ -1314,15 +1400,15 @@ function legNodes(side, s) {
     low = `${side}LowerLeg`,
     foot = `${side}Foot`;
   return [
-    { p: [s * 0.088, 1.0, 0.0], rx: 0.082, rz: 0.09, w: { Hips: 0.7, [up]: 0.3 } },
-    { p: [s * 0.094, 0.87, 0.004], rx: 0.094, rz: 0.098, w: { Hips: 0.15, [up]: 0.85 } },
-    { p: [s * 0.098, 0.72, 0.008], rx: 0.09, rz: 0.094, w: { [up]: 1 } },
-    { p: [s * 0.1, 0.57, 0.012], rx: 0.084, rz: 0.088, w: { [up]: 1 } },
-    { p: [s * 0.1, 0.515, 0.013], rx: 0.083, rz: 0.087, w: { [up]: 0.5, [low]: 0.5 } },
-    { p: [s * 0.101, 0.47, 0.011], rx: 0.083, rz: 0.087, w: { [low]: 1 } },
-    { p: [s * 0.102, 0.33, 0.002], rx: 0.084, rz: 0.088, w: { [low]: 1 } },
-    { p: [s * 0.103, 0.17, -0.008], rx: 0.084, rz: 0.088, w: { [low]: 1 } },
-    { p: [s * 0.103, 0.1, -0.01], rx: 0.082, rz: 0.086, w: { [low]: 0.85, [foot]: 0.15 } },
+    { p: [s * 0.086, 1.0, 0.0], rx: 0.074, rz: 0.08, w: { Hips: 0.7, [up]: 0.3 } },
+    { p: [s * 0.09, 0.87, 0.004], rx: 0.082, rz: 0.085, w: { Hips: 0.15, [up]: 0.85 } },
+    { p: [s * 0.094, 0.72, 0.008], rx: 0.075, rz: 0.077, w: { [up]: 1 } },
+    { p: [s * 0.097, 0.57, 0.012], rx: 0.064, rz: 0.067, w: { [up]: 1 } },
+    { p: [s * 0.097, 0.515, 0.013], rx: 0.062, rz: 0.065, w: { [up]: 0.5, [low]: 0.5 } },
+    { p: [s * 0.098, 0.47, 0.011], rx: 0.061, rz: 0.064, w: { [low]: 1 } },
+    { p: [s * 0.099, 0.33, 0.002], rx: 0.059, rz: 0.062, w: { [low]: 1 } },
+    { p: [s * 0.1, 0.17, -0.008], rx: 0.057, rz: 0.061, w: { [low]: 1 } },
+    { p: [s * 0.1, 0.075, -0.01], rx: 0.061, rz: 0.068, w: { [low]: 0.75, [foot]: 0.25 } },
   ];
 }
 function makeTrousers() {
@@ -1408,7 +1494,8 @@ function makeShoe(side, s) {
 makeHead();
 makeNeck();
 makeShirt();
-makeShirtFront();
+makeCape();
+makeSkirt();
 makeArm('Left', 1);
 makeArm('Right', -1);
 makeTrousers();

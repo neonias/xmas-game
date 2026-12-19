@@ -155,5 +155,5 @@ Use a versioned `localStorage` save for progress on the same browser and site. S
 - Open: real-hardware FPS with split screen, two physical Xbox controllers, weapon balance.
 
 ### Patrik (2026-12-19)
-- `tools/build-patrik.mjs` (a copy of `build-driver-2.mjs`) builds `assets/patrik.glb` from `pictures/patrik.png` and `--cartoon` → `assets/patrik-cartoon.glb`: photo face with moustache, short dark hair, long black gown with a white shirt front, collar and cuffs, black shoes; same skeleton and Idle/Walk/Ride clips as the other drivers.
+- `tools/build-patrik.mjs` (a copy of `build-driver-2.mjs`) builds `assets/patrik.glb` from `pictures/patrik.png` and `--cartoon` → `assets/patrik-cartoon.glb`: photo face with moustache, short dark hair, ankle-length black robe with a shoulder cape, purple velvet shawl collar, cape and sleeve bands, white shirt in the V, dark trousers and black shoes (the skirt is skinned to the legs at the front so it drapes over the knees when riding); same skeleton and Idle/Walk/Ride clips as the other drivers.
 - Fifth driver in `src/driver-options.ts` (`male: true` like Janko, so he skips the handbrake line and the dog says „pil“). In the race mode his ability is `gavel-throw` (`src/versus/abilities/gavel-throw.ts`) with a speech bubble.
