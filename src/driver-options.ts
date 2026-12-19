@@ -6,14 +6,17 @@ import jankoCartoon from '../assets/driver-2-cartoon.glb?url';
 import zdenkaCartoon from '../assets/mother-cartoon.glb?url';
 import jankaCartoon from '../assets/sister-rider-cartoon.glb?url';
 import mirkaCartoon from '../assets/other-sister-cartoon.glb?url';
+import patrik from '../assets/patrik.glb?url';
+import patrikCartoon from '../assets/patrik-cartoon.glb?url';
 
-export type DriverId = 'janko' | 'zdenka' | 'janka' | 'mirka';
-/** `cartoon` is the model used in the cartoon theme, where one has been made. */
-export const drivers: Record<DriverId, { name: string; url: string; cartoon?: string }> = {
-  janko: { name: 'Janko', url: janko, cartoon: jankoCartoon },
+export type DriverId = 'janko' | 'zdenka' | 'janka' | 'mirka' | 'patrik';
+/** `cartoon` is the model used in the cartoon theme, where one has been made. `male` picks the masculine form in texts. */
+export const drivers: Record<DriverId, { name: string; url: string; cartoon?: string; male?: boolean }> = {
+  janko: { name: 'Janko', url: janko, cartoon: jankoCartoon, male: true },
   zdenka: { name: 'Zdenka', url: zdenka, cartoon: zdenkaCartoon },
   janka: { name: 'Janka', url: janka, cartoon: jankaCartoon },
   mirka: { name: 'Mirka', url: mirka, cartoon: mirkaCartoon },
+  patrik: { name: 'Patrik', url: patrik, cartoon: patrikCartoon, male: true },
 };
 export const driverIds = Object.keys(drivers) as DriverId[];
 const preference = 'xmas-scooter.driver';

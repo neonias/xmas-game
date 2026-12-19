@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import { drivers } from '../driver-options';
 import { vehicles } from '../vehicle-specs';
 import type { ScreenEffect } from './entities';
@@ -21,6 +22,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, pa
 
 class PlayerHud {
   readonly root: HTMLElement;
+  /** Speech bubbles in this half, one per speaking racer. */
+  readonly bubbles = new Map<Racer, HTMLElement>();
   private readonly place: HTMLElement;
   private readonly time: HTMLElement;
   private readonly speed: HTMLElement;
@@ -114,6 +117,7 @@ export class VersusHud {
   private readonly players: PlayerHud[];
   private readonly dots: HTMLElement[];
   private readonly countdown: HTMLElement;
+  private readonly speech = new Map<Racer, { text: string; time: number }>();
 
   constructor(parent: HTMLElement, racers: readonly Racer[]) {
     this.root = el('div', 'vs-hud', parent);
@@ -138,6 +142,45 @@ export class VersusHud {
     this.players[racer.index]?.deny();
   }
 
+  /** A speech bubble over `racer`'s head in both halves of the screen. */
+  say(racer: Racer, text: string, seconds: number) {
+    this.speech.set(racer, { text, time: seconds });
+  }
+
+  private placeBubbles(dt: number, racers: readonly Racer[]) {
+    for (const [speaker, line] of this.speech) {
+      line.time -= dt;
+      if (line.time <= 0) this.speech.delete(speaker);
+    }
+    for (const [i, viewer] of racers.entries()) {
+      const half = this.players[i];
+      for (const [speaker, bubble] of half.bubbles) {
+        if (!this.speech.has(speaker)) {
+          bubble.remove();
+          half.bubbles.delete(speaker);
+        }
+      }
+      for (const [speaker, line] of this.speech) {
+        let bubble = half.bubbles.get(speaker);
+        if (!bubble) {
+          bubble = el('div', 'vs-bubble', half.root);
+          bubble.style.setProperty('--speaker', playerColors[speaker.index]);
+          half.bubbles.set(speaker, bubble);
+        }
+        bubble.textContent = line.text;
+        speaker.rig.group.updateMatrixWorld(true);
+        const head = speaker.rig.group.localToWorld(new Vector3(0, 2.05, 0)).project(viewer.camera);
+        const visible = head.z < 1 && Math.abs(head.x) < 1.2 && Math.abs(head.y) < 1.2;
+        bubble.hidden = !visible;
+        if (!visible) continue;
+        const x = Math.min(88, Math.max(12, ((head.x + 1) / 2) * 100));
+        const y = Math.min(80, Math.max(14, ((1 - head.y) / 2) * 100));
+        bubble.style.left = `${x}%`;
+        bubble.style.top = `${y}%`;
+      }
+    }
+  }
+
   setCountdown(text: string | null) {
     this.countdown.hidden = !text;
     if (text && this.countdown.textContent !== text) {
@@ -149,6 +192,7 @@ export class VersusHud {
   }
 
   update(dt: number, racers: readonly Racer[], raceTime: number, messages: (string | null)[]) {
+    this.placeBubbles(dt, racers);
     for (const [i, racer] of racers.entries()) {
       this.players[i].update(dt, racer, raceTime, messages[i] ?? null);
       this.dots[i].style.left = `${racer.kart.fraction * 100}%`;

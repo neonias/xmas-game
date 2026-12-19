@@ -176,3 +176,27 @@ export function portalMesh() {
   holder.add(group);
   return { holder, ring: group };
 }
+
+/** Patrik's wooden mallet with a brass band, thrown end over end. */
+export function gavelMesh() {
+  const group = new Group();
+  const tumble = new Group();
+  group.add(tumble);
+  group.rotation.order = 'YXZ';
+  const wood = new MeshStandardMaterial({ color: 0x6b2f17, roughness: 0.38, metalness: 0.05 });
+  const brass = new MeshStandardMaterial({ color: 0xd8b25a, roughness: 0.25, metalness: 0.8 });
+  // Handle along y, head across it along x; scaled up so it reads at speed.
+  drum(tumble, wood, 0, -0.16, 0, 0.032, 0.42).castShadow = true;
+  drum(tumble, wood, 0, -0.38, 0, 0.042, 0.05);
+  const head = drum(tumble, wood, 0, 0.06, 0, 0.085, 0.34);
+  head.rotation.z = Math.PI / 2;
+  head.castShadow = true;
+  for (const side of [-1, 1]) {
+    const ring = drum(tumble, wood, side * 0.16, 0.06, 0, 0.098, 0.03);
+    ring.rotation.z = Math.PI / 2;
+  }
+  const band = drum(tumble, brass, 0, 0.06, 0, 0.089, 0.12);
+  band.rotation.z = Math.PI / 2;
+  tumble.scale.setScalar(1.3);
+  return group;
+}

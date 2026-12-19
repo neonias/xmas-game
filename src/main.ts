@@ -334,8 +334,8 @@ function setRide(leg: Leg) {
   ride.vehicle = vehicles[world.vehicleId];
   // Andrej Vanderflit's ambush from the bush is switched off for now; set MAYOR_AMBUSH to bring it back.
   ride.mayorAhead = MAYOR_AMBUSH && leg === 'eggs';
-  // Zdenka and the sisters set off at the start of a level with the handbrake still on.
-  ride.handbrakeOn = (leg === 'outbound' || leg === 'eggs') && world.driverId !== 'janko';
+  // Zdenka and the sisters set off at the start of a level with the handbrake still on (the line is feminine).
+  ride.handbrakeOn = (leg === 'outbound' || leg === 'eggs') && !drivers[world.driverId].male;
 }
 
 function speakerPowered() {
@@ -1327,7 +1327,7 @@ function tick() {
       if (ride.upgrade === 'sidecar') {
         audio.bark();
         const driver = world.driverId;
-        const verb = driver === 'janko' ? 'pil' : 'pila';
+        const verb = drivers[driver].male ? 'pil' : 'pila';
         message(`Hav! ${drivers[driver].name}, ty si ${verb}?`, true);
       } else {
         message(ride.damage === 'wheel' ? ride.vehicle.damage.wheel : ride.vehicle.damage.glass, true);

@@ -25,6 +25,8 @@ export type ProjectileOptions = {
   /** Lane metres per second it turns towards the rival ahead. */
   homing?: number;
   spin?: number;
+  /** Turns end over end (about the side axis) instead of spinning flat. */
+  tumble?: boolean;
   hitSound?: RaceSound;
   /** Called when it comes down on the road without hitting anyone. */
   onLand?: (at: number, lane: number) => void;
@@ -51,7 +53,9 @@ export class Projectile implements Entity {
 
   private place() {
     const { mesh, world } = this.options;
-    mesh.position.copy(world.track.route.coord(this.at, this.lane, this.height).position);
+    const point = world.track.route.coord(this.at, this.lane, this.height);
+    mesh.position.copy(point.position);
+    if (this.options.tumble) mesh.rotation.y = point.yaw + (this.sign < 0 ? Math.PI : 0);
   }
 
   update(dt: number) {
@@ -92,7 +96,8 @@ export class Projectile implements Entity {
     }
     if (this.travelled > range || this.at < 0 || this.at > world.track.route.length) return false;
     this.place();
-    if (spin) mesh.rotation.y += spin * dt;
+    if (spin && this.options.tumble) mesh.rotation.x += spin * dt;
+    else if (spin) mesh.rotation.y += spin * dt;
     return true;
   }
 

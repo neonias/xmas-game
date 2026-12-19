@@ -169,6 +169,10 @@ export class VersusRace implements RaceWorld {
     this.hud.effect(racer, effect, seconds);
   }
 
+  say(racer: Racer, text: string, seconds: number) {
+    this.hud.say(racer, text, seconds);
+  }
+
   private beep(final: boolean) {
     for (const audio of this.audios) {
       audio.jingle(final ? [[988, 0, 0.12, 0.5]] : [[659, 0, 0.09, 0.16]]);

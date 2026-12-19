@@ -35,6 +35,8 @@ export interface RaceWorld {
   spawn(entity: Entity): void;
   sound(kind: RaceSound, racer?: Racer): void;
   screen(racer: Racer, effect: ScreenEffect, seconds: number): void;
+  /** A speech bubble over the racer, seen by both players. */
+  say(racer: Racer, text: string, seconds: number): void;
 }
 
 export const rivalsOf = (world: RaceWorld, racer: Racer) => world.racers.filter((other) => other !== racer);
