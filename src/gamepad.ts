@@ -24,6 +24,7 @@ export function readGamepad() {
     index: pad.index,
     a: button(0),
     menu: button(9),
+    view: button(8),
     nitro: (pad.buttons[7]?.value ?? 0) > 0.15,
     throttle: up,
     brake: down || (pad.buttons[6]?.value ?? 0) > 0.15,

@@ -1456,6 +1456,11 @@ function updateGamepad() {
   const current = gamepad;
   const before = current.index === previous?.index ? previous : null;
   const justPressed = (action: Exclude<keyof typeof current, 'index'>) => current[action] && !before?.[action];
+  if (justPressed('view')) {
+    if (gameOptions.dialog.open) gameOptions.dialog.close();
+    else openGameOptions();
+    return;
+  }
   const optionsOpen = gameOptions.dialog.open;
   if ((optionsOpen || !inventory.open) && justPressed('menu')) {
     if (optionsOpen) gameOptions.dialog.close();
