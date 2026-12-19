@@ -108,6 +108,8 @@ export class ScooterAudio {
   private vacuumBuffer?: AudioBuffer;
   private boost = 0;
   private lastScheduledRpm = 0;
+  private readonly recordings = new Map<string, AudioBuffer | Promise<void>>();
+  private recording?: AudioBufferSourceNode;
   muted = false;
   /** Stereo position of everything this instance plays: -1 left, 1 right. The race mode gives each player a side. */
   pan = 0;
@@ -155,8 +157,58 @@ export class ScooterAudio {
     }
   }
 
+  /** Decodes recordings ahead, so `playRecording` can start them the moment they are wanted. */
+  loadRecordings(urls: readonly string[]) {
+    const context = this.context;
+    if (!context) return;
+    for (const url of urls) {
+      if (this.recordings.has(url)) continue;
+      this.recordings.set(
+        url,
+        decode(context, url)
+          .then((buffer) => {
+            this.recordings.set(url, buffer);
+          })
+          .catch((error: unknown) => {
+            this.recordings.delete(url);
+            console.warn('Nahrávku sa nepodarilo načítať.', error);
+          }),
+      );
+    }
+  }
+
+  /**
+   * Plays a loaded recording at full volume through the middle, whatever this instance's pan, stopping
+   * the one before. Returns its length in seconds, or 0 when muted or not loaded yet.
+   */
+  playRecording(url: string) {
+    const context = this.context;
+    const buffer = this.recordings.get(url);
+    if (!context || this.muted || !(buffer instanceof AudioBuffer)) return 0;
+    this.stopRecording();
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    source.onended = () => {
+      if (this.recording === source) this.recording = undefined;
+    };
+    source.start();
+    this.recording = source;
+    return buffer.duration;
+  }
+
+  stopRecording() {
+    try {
+      this.recording?.stop();
+    } catch {
+      // Already stopped.
+    }
+    this.recording = undefined;
+  }
+
   toggle() {
     this.muted = !this.muted;
+    if (this.muted) this.stopRecording();
     try {
       localStorage.setItem(preference, this.muted ? '1' : '0');
     } catch {

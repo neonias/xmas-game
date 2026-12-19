@@ -40,6 +40,7 @@ export function slickWeapon(kind: SlickKind): WeaponDef {
             world.sound(kind === 'dust' ? 'splat' : 'splat', target);
             if (kind === 'dust') world.screen(target, 'dust', 1.8);
             if (kind === 'rainbow') world.screen(target, 'rainbow', 1.2);
+            if (kind === 'oil') world.announce('oil');
             return true;
           },
           animate(time) {

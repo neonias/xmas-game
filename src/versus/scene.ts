@@ -22,7 +22,8 @@ import { nightSky, Snowfall } from '../winter-art';
 import { hazardScenery, sky, themeAtmosphere, type World } from '../world';
 import { Obstacles } from './obstacles';
 import type { Racer } from './racer';
-import type { Track } from './tracks';
+import { trackSign, type Track } from './tracks';
+import { loudspeakerPole } from './village-folk';
 
 function checkered() {
   const canvas = document.createElement('canvas');
@@ -108,6 +109,7 @@ export class VersusScene {
       finish = track.route.coord(track.finish).position;
     if (start.distanceTo(finish) > 4) this.addLine(track.start, false);
     this.addLine(track.finish, true);
+    this.addLoudspeakers(theme === 'cartoon');
     for (const racer of racers) {
       if (theme === 'cartoon') setToon(racer.rig.group, true);
       racer.rig.headlight.visible = this.winter;
@@ -146,6 +148,37 @@ export class VersusScene {
     cloth.position.y = 3.9;
     banner.add(cloth);
     this.scene.add(banner);
+  }
+
+  /**
+   * Poles with the village loudspeakers on the verge: one by the start, then about every 130 m,
+   * alternating sides and kept clear of obstacles, hazards, boxes, bridges and the finish.
+   */
+  private addLoudspeakers(cartoon: boolean) {
+    const { route, start, finish } = this.track;
+    const sign = trackSign(this.track);
+    const busy = [
+      finish,
+      ...this.track.hazards.map((hazard) => hazard.at),
+      ...this.track.weaponBoxes.map((row) => row.at),
+      ...route.moats.map((moat) => moat.at),
+      ...(this.track.obstacles ?? []).flatMap((spec) => ('at' in spec ? [spec.at] : [spec.from, spec.to])),
+    ];
+    const length = Math.abs(finish - start);
+    let side = 1;
+    for (let d = 14; d < length - 20; d += 130) {
+      // Nudged forward past whatever is in the way.
+      let at = start + sign * d;
+      for (let tries = 0; tries < 6 && busy.some((b) => Math.abs(b - at) < 12); tries++) at += sign * 8;
+      if (busy.some((b) => Math.abs(b - at) < 12)) continue;
+      const point = route.coord(at, side * sign * (route.halfWidth(at) + 1.4));
+      const pole = loudspeakerPole();
+      pole.position.copy(point.position);
+      pole.rotation.y = point.yaw;
+      if (cartoon) setToon(pole, true);
+      this.scene.add(pole);
+      side = -side;
+    }
   }
 
   /** Trees fall across the road as the leading racer comes near, and stay down. */

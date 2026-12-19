@@ -114,6 +114,7 @@ class Blocker implements Feature {
   lane = 0;
   /** The race's racers, for movers that react to them. */
   racers: readonly Racer[] = [];
+  world: RaceWorld | null = null;
   private readonly touching = new Set<Racer>();
 
   constructor(
@@ -124,8 +125,9 @@ class Blocker implements Feature {
     private readonly move: (dt: number, time: number, self: Blocker) => void,
   ) {}
 
-  update(dt: number, time: number, { racers, bump }: Context) {
+  update(dt: number, time: number, { racers, world, bump }: Context) {
     this.racers = racers;
+    this.world = world;
     this.move(dt, time, this);
     for (const racer of racers) {
       const kart = racer.kart;
@@ -201,6 +203,7 @@ export class Obstacles {
           target = MathUtils.clamp(racer.kart.lane, -halfWidth + 1.2, halfWidth - 1.2);
           state = 'entering';
           done = true;
+          self.world?.announce('cow');
         }
         if ((state === 'entering' || state === 'standing') && distance < -6) {
           state = 'leaving';
@@ -285,6 +288,7 @@ export class Obstacles {
             chased.add(chasing);
             chaseTime = 0;
             barkClock = 0;
+            world.announce('dog');
           }
         }
         for (const racer of chased) if (ahead(racer, at) < -60 || ahead(racer, at) > 80) chased.delete(racer);
@@ -554,6 +558,7 @@ export class Obstacles {
             raise = 1.5;
             context.world.sayAt(speaker, 'Stoj! Na červenú sa nejde!', 2.4, 0.1);
             context.world.sound('whistle', racer);
+            context.world.announce('roadworks');
             racer.crashes++;
           }
         }

@@ -4,6 +4,7 @@ import { drivers, type DriverId } from '../driver-options';
 import { vehicles, type VehicleId } from '../vehicle-specs';
 import type { World } from '../world';
 import { abilities } from './abilities';
+import { Announcer, type Announcement } from './announcer';
 import { WeaponBoxes } from './boxes';
 import { EggField } from './eggs';
 import type { DeviceId, Devices } from './devices';
@@ -37,6 +38,7 @@ export class VersusRace implements RaceWorld {
   private hud!: VersusHud;
   private boxes!: WeaponBoxes;
   private eggField: EggField | null = null;
+  private announcer!: Announcer;
   private entities: Entity[] = [];
   private time = -COUNTDOWN;
   private remainder = 0;
@@ -108,6 +110,9 @@ export class VersusRace implements RaceWorld {
       audio.unlock();
       audio.setVehicleSound(this.racers[i]?.rig.vehicle.sound ?? 'scooter');
     }
+    // One loudspeaker for both players, through the first player's audio (it plays unpanned).
+    this.announcer = new Announcer(this.audios[0]);
+    this.announcer.say('start');
     for (const racer of this.racers) {
       racer.rig.update(0, racer.kart, 0);
       racer.updateCamera(0, true);
@@ -181,6 +186,10 @@ export class VersusRace implements RaceWorld {
     }
   }
 
+  announce(occasion: Announcement) {
+    this.announcer.say(occasion);
+  }
+
   screen(racer: Racer, effect: ScreenEffect, seconds: number) {
     this.hud.effect(racer, effect, seconds);
   }
@@ -230,6 +239,7 @@ export class VersusRace implements RaceWorld {
     }
 
     this.clock += dt;
+    this.announcer.update(dt, this.state === 'racing');
     if (this.state === 'countdown') {
       this.time += dt;
       const left = Math.ceil(-this.time);
@@ -385,6 +395,7 @@ export class VersusRace implements RaceWorld {
 
   private pause(reason?: string) {
     for (const audio of this.audios) audio.stopEngines();
+    this.announcer.stop();
     this.openMenu({
       title: 'Pauza',
       text: reason,
@@ -509,6 +520,7 @@ export class VersusRace implements RaceWorld {
     for (const entity of this.entities) entity.dispose();
     this.entities = [];
     for (const audio of this.audios) audio.stopEngines();
+    this.announcer?.stop();
     this.hud?.dispose();
     this.scene?.dispose();
   }

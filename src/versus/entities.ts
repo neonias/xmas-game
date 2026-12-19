@@ -1,4 +1,5 @@
 import type { Group, Object3D } from 'three';
+import type { Announcement } from './announcer';
 import type { Racer } from './racer';
 import type { Track } from './tracks';
 
@@ -35,6 +36,8 @@ export interface RaceWorld {
   readonly clock: number;
   spawn(entity: Entity): void;
   sound(kind: RaceSound, racer?: Racer): void;
+  /** Perhaps the village loudspeaker comments on it: by chance, never too often. */
+  announce(occasion: Announcement): void;
   screen(racer: Racer, effect: ScreenEffect, seconds: number): void;
   /** A speech bubble over the racer, seen by both players. */
   say(racer: Racer, text: string, seconds: number): void;

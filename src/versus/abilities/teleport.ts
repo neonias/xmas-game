@@ -53,6 +53,7 @@ export const teleport: AbilityDef = {
       return { holder, ring };
     });
     world.sound('teleport', owner);
+    world.announce('teleport');
     let time = 0;
     let warped: number | null = null;
     const done = () => portals.forEach(({ holder }) => holder.removeFromParent());

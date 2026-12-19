@@ -319,3 +319,24 @@ export function excavation(length: number, width: number) {
   castShadows(group);
   return group;
 }
+
+/** A wooden pole with the village loudspeakers: two horns on a crossbar, facing along the road (±Z). */
+export function loudspeakerPole() {
+  const group = new Group();
+  const wood = 0x6e5236,
+    metal = 0x8f9a92,
+    dark = 0x2b2f2c;
+  drum(group, wood, 0, 3.1, 0, 0.11, 6.2, true);
+  box(group, dark, 0, 5.35, 0, 0.12, 0.12, 0.9);
+  for (const facing of [-1, 1]) {
+    const z = facing * 0.32;
+    // Throat at the crossbar, a widening bell outwards and a little down.
+    rod(group, dark, [0, 5.35, z], [0, 5.32, z + facing * 0.12], 0.07);
+    rod(group, metal, [0, 5.18, z + facing * 0.62], [0, 5.3, z + facing * 0.1], 0.3, true);
+    drum(group, metal, 0, 5.32, z + facing * 0.12, 0.13, 0.08).rotation.x = Math.PI / 2;
+  }
+  // The wire running down the pole.
+  rod(group, dark, [0.12, 5.3, 0], [0.12, 0.4, 0], 0.012);
+  castShadows(group);
+  return group;
+}
