@@ -3,6 +3,7 @@ import type { AbilityDef } from './ability';
 import { dishThrow } from './dish-throw';
 import { dogTow } from './dog-tow';
 import { flowerSeed } from './flower-seed';
+import { forklift } from './forklift';
 import { gavelThrow } from './gavel-throw';
 import { iceQueen } from './ice-queen';
 import { musclePush } from './muscle-push';
@@ -18,4 +19,5 @@ export const abilities: Record<AbilityId, AbilityDef> = {
   'gavel-throw': gavelThrow,
   'flower-seed': flowerSeed,
   'ice-queen': iceQueen,
+  forklift,
 };

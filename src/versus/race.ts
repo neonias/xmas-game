@@ -6,6 +6,7 @@ import { vehicles, type VehicleId } from '../vehicle-specs';
 import type { World } from '../world';
 import { abilities } from './abilities';
 import { elzaFor, preloadElza } from './abilities/elza-model';
+import { prepareForklift } from './abilities/forklift';
 import { Announcer, type Announcement } from './announcer';
 import { WeaponBoxes } from './boxes';
 import { EggField } from './eggs';
@@ -112,6 +113,8 @@ export class VersusRace implements RaceWorld {
       const racer = new Racer(index, player.device, player.driver, player.vehicle, kart, rig, loadout);
       racer.world = this;
       if (driver.ability === 'ice-queen') elzaFor(rig, cartoon);
+      // Zdenka's forklift is built now, so her vehicle turns into it at once.
+      if (driver.ability === 'forklift') prepareForklift(rig, cartoon);
       return racer;
     });
     const theme = this.world.currentTheme;
@@ -204,6 +207,22 @@ export class VersusRace implements RaceWorld {
         break;
       case 'elza-end':
         audio.elzaMusic(false);
+        break;
+      case 'forklift':
+        // The reversing beeper, then a toot of the horn.
+        audio.jingle([
+          [1046, 0, 0.09, 0.14],
+          [1046, 0.24, 0.09, 0.14],
+          [1046, 0.48, 0.09, 0.14],
+          [330, 0.72, 0.12, 0.3],
+          [415, 0.72, 0.1, 0.3],
+        ]);
+        break;
+      case 'forklift-end':
+        audio.jingle([
+          [784, 0, 0.08, 0.1],
+          [523, 0.1, 0.08, 0.22],
+        ]);
         break;
       case 'denied':
         audio.jingle([[208, 0, 0.07, 0.13]]);
@@ -405,9 +424,11 @@ export class VersusRace implements RaceWorld {
       racer.snapCamera = false;
       const audio = this.audios[i];
       if (audio) {
+        // The engine follows the vehicle under the rider: Zdenka's forklift has its own.
+        audio.setVehicleSound(racer.rig.vehicle.sound);
         const driving = dt > 0 && this.state !== 'results';
         audio.update(dt, driving, racer.kart.speed, racer.kart.speed > 1 && !racer.kart.finished, racer.kart.boosting);
-        if (racer.kart.boosting && !this.boosting[i] && racer.vehicleId === 'unicorn') audio.fart();
+        if (racer.kart.boosting && !this.boosting[i] && racer.rig.vehicle.id === 'unicorn') audio.fart();
         this.boosting[i] = racer.kart.boosting;
       }
     }

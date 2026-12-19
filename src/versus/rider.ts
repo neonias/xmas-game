@@ -32,20 +32,20 @@ export class RiderRig {
   private steerNow = 0;
   private extent?: Box3;
   private current: Driver;
+  private ride: VehicleRig;
 
   constructor(
-    readonly vehicle: VehicleRig,
+    vehicle: VehicleRig,
     driver: Driver,
     color: number,
     markerLayer: number,
   ) {
     this.current = driver;
+    this.ride = vehicle;
     this.group.add(this.body);
     this.body.add(vehicle.root, driver, this.flame, this.headlight, this.headlight.target);
-    this.flame.position.copy(vehicle.exhaust);
+    this.placeFittings(vehicle);
     this.flame.visible = false;
-    this.headlight.position.copy(vehicle.headlight);
-    this.headlight.target.position.set(vehicle.headlight.x, 0.1, vehicle.headlight.z + 12);
     this.headlight.visible = false;
     driver.position.copy(vehicle.seat);
     this.marker = new Mesh(
@@ -101,6 +101,45 @@ export class RiderRig {
     const back = new Vector3(0, 0, -1).applyQuaternion(this.group.quaternion);
     const carry = back.clone().multiplyScalar(-kart.speed);
     this.trail.update(dt, kart.boosting ? vehicle.nitro : null, nozzle, back, carry);
+  }
+
+  /** The vehicle under the rider now; `setVehicle` can swap it (Zdenka's forklift). */
+  get vehicle() {
+    return this.ride;
+  }
+
+  /**
+   * Puts the rider on another vehicle at once, e.g. a different skin for an ability, and returns the
+   * one it replaces. The driver moves to the new seat; wheels, steering, lean, the exhaust flame, the
+   * nitro trail and the headlight follow the new vehicle. Prepare the new rig like the race's own
+   * (shadows, hidden carrier, the theme's look) before swapping it in.
+   */
+  setVehicle(vehicle: VehicleRig) {
+    const previous = this.ride;
+    if (vehicle === previous) return previous;
+    previous.root.removeFromParent();
+    this.body.add(vehicle.root);
+    vehicle.root.visible = previous.root.visible;
+    this.ride = vehicle;
+    this.placeFittings(vehicle);
+    // The wheels and the steering carry on from where the old ones were.
+    const turn = previous.wheels[0]?.rotation.x ?? 0;
+    for (const wheel of vehicle.wheels) wheel.rotation.x = turn;
+    for (const { node } of previous.steering) node.rotation.y = 0;
+    this.extent = undefined;
+    // Seat the rider at once, so they never float a frame above the old seat.
+    if (!this.customPose && this.driver.parent === this.body) {
+      this.ridePose(0);
+      this.afterPose?.(0);
+    }
+    return previous;
+  }
+
+  /** The flame and the headlight sit where this vehicle has its exhaust and its lamp. */
+  private placeFittings(vehicle: VehicleRig) {
+    this.flame.position.copy(vehicle.exhaust);
+    this.headlight.position.copy(vehicle.headlight);
+    this.headlight.target.position.set(vehicle.headlight.x, 0.1, vehicle.headlight.z + 12);
   }
 
   /** The rider on the seat now; `setDriver` can swap it (Mato turning into Elza). */
