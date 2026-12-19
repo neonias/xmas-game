@@ -40,11 +40,11 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import mayorUrl from '../assets/mayor.png?url';
 import scooterUrl from '../assets/yamaha-xmax.glb?url';
-import neighborUrl from '../assets/neighbor.glb?url';
+import neighborUrl from '../assets/neighbor-alternative.glb?url';
 import sisterUrl from '../assets/sister.glb?url';
 import unicornUrl from '../assets/unicorn.glb?url';
 import sisterCartoonUrl from '../assets/sister-cartoon.glb?url';
-import neighborCartoonUrl from '../assets/neighbor-cartoon.glb?url';
+import neighborCartoonUrl from '../assets/neighbor-alternative-cartoon.glb?url';
 import mayorModelUrl from '../assets/mayor.glb?url';
 import mayorCartoonUrl from '../assets/mayor-cartoon.glb?url';
 
@@ -1727,7 +1727,10 @@ export class World {
     const { model: next, mirka } = await this.loadDriver(id);
     if (next === this.driver) return;
     next.position.copy(this.driver.position);
-    next.quaternion.copy(this.driver.quaternion);
+    // Only the heading carries over, as a plain yaw. Copying the quaternion would let three.js read a
+    // heading past 90° back as (π, y', π), and the frame, which sets only rotation.y, would then leave
+    // the new driver mirrored: facing backwards on the seat and walking the wrong way.
+    next.rotation.set(0, this.driver.rotation.y, 0);
     this.driver.parent?.add(next);
     this.driver.removeFromParent();
     this.driver = next;
