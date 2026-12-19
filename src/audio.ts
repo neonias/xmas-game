@@ -109,6 +109,24 @@ export class ScooterAudio {
   private boost = 0;
   private lastScheduledRpm = 0;
   muted = false;
+  /** Stereo position of everything this instance plays: -1 left, 1 right. The race mode gives each player a side. */
+  pan = 0;
+  private panner?: StereoPannerNode;
+
+  private out(context: AudioContext): AudioNode {
+    if (!this.pan || !context.createStereoPanner) return context.destination;
+    if (!this.panner || this.panner.context !== context) {
+      this.panner = context.createStereoPanner();
+      this.panner.pan.value = this.pan;
+      this.panner.connect(context.destination);
+    }
+    return this.panner;
+  }
+
+  /** A short tune of bell notes: [frequency, delay, volume, duration]. */
+  jingle(notes: [frequency: number, delay: number, volume: number, duration: number][]) {
+    this.chime(notes);
+  }
 
   constructor() {
     try {
@@ -161,7 +179,7 @@ export class ScooterAudio {
       if (this.context) {
         const level = this.context.createGain();
         level.gain.value = 0.24;
-        this.context.createMediaElementSource(music).connect(level).connect(this.context.destination);
+        this.context.createMediaElementSource(music).connect(level).connect(this.out(this.context));
       } else {
         music.volume = 0.24;
       }
@@ -186,7 +204,7 @@ export class ScooterAudio {
       if (this.context) {
         const level = this.context.createGain();
         level.gain.value = 0.3;
-        this.context.createMediaElementSource(music).connect(level).connect(this.context.destination);
+        this.context.createMediaElementSource(music).connect(level).connect(this.out(this.context));
       } else {
         music.volume = 0.3;
       }
@@ -218,7 +236,7 @@ export class ScooterAudio {
     filter.frequency.exponentialRampToValueAtTime(1300, now + duration);
     const level = context.createGain();
     level.gain.value = 0.32;
-    source.connect(filter).connect(level).connect(context.destination);
+    source.connect(filter).connect(level).connect(this.out(context));
     source.start(now);
   }
 
@@ -255,7 +273,7 @@ export class ScooterAudio {
     source.loop = true;
     const level = context.createGain();
     level.gain.value = 0.35;
-    source.connect(level).connect(context.destination);
+    source.connect(level).connect(this.out(context));
     this.fightMusicStartedAt = context.currentTime;
     source.start(0, this.fightMusicOffset);
     this.fightMusicSource = source;
@@ -291,7 +309,7 @@ export class ScooterAudio {
       envelope.gain.setValueAtTime(0.001, start);
       envelope.gain.exponentialRampToValueAtTime(volume, start + 0.009);
       envelope.gain.exponentialRampToValueAtTime(0.001, start + duration);
-      bell.connect(envelope).connect(context.destination);
+      bell.connect(envelope).connect(this.out(context));
       bell.start(start);
       bell.stop(start + duration + 0.012);
     }
@@ -304,7 +322,7 @@ export class ScooterAudio {
     source.buffer = this.barkBuffer;
     const level = context.createGain();
     level.gain.value = 0.48;
-    source.connect(level).connect(context.destination);
+    source.connect(level).connect(this.out(context));
     source.start();
   }
 
@@ -331,7 +349,7 @@ export class ScooterAudio {
     filter.frequency.exponentialRampToValueAtTime(effect === 'swing' ? 490 : effect === 'hit' ? 350 : 540, time + duration);
     const level = context.createGain();
     level.gain.value = effect === 'hit' ? 0.55 : 0.37;
-    source.connect(filter).connect(level).connect(context.destination);
+    source.connect(filter).connect(level).connect(this.out(context));
     source.start();
     if (effect === 'swing') return;
     const thump = context.createOscillator();
@@ -341,7 +359,7 @@ export class ScooterAudio {
     decay.gain.setValueAtTime(0.001, time);
     decay.gain.exponentialRampToValueAtTime(effect === 'hit' ? 0.34 : 0.14, time + 0.012);
     decay.gain.exponentialRampToValueAtTime(0.001, time + 0.19);
-    thump.connect(decay).connect(context.destination);
+    thump.connect(decay).connect(this.out(context));
     thump.start();
     thump.stop(time + 0.2);
   }
@@ -365,7 +383,7 @@ export class ScooterAudio {
     filter.frequency.value = glass ? 4300 : 930;
     const noiseLevel = context.createGain();
     noiseLevel.gain.value = glass ? 0.38 : 0.59;
-    impact.connect(filter).connect(noiseLevel).connect(context.destination);
+    impact.connect(filter).connect(noiseLevel).connect(this.out(context));
     impact.start(now);
 
     const thump = context.createOscillator();
@@ -375,7 +393,7 @@ export class ScooterAudio {
     envelope.gain.setValueAtTime(0.001, now);
     envelope.gain.exponentialRampToValueAtTime(0.31, now + 0.008);
     envelope.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
-    thump.connect(envelope).connect(context.destination);
+    thump.connect(envelope).connect(this.out(context));
     thump.start(now);
     thump.stop(now + 0.24);
   }
@@ -394,7 +412,7 @@ export class ScooterAudio {
     const compressor = context.createDynamicsCompressor();
     compressor.threshold.value = -18;
     compressor.ratio.value = 2.4;
-    source.connect(highpass).connect(filter).connect(output).connect(compressor).connect(context.destination);
+    source.connect(highpass).connect(filter).connect(output).connect(compressor).connect(this.out(context));
     source.start();
     return { source, filter, output };
   }
@@ -437,7 +455,7 @@ export class ScooterAudio {
     level.gain.exponentialRampToValueAtTime(0.4, now + 0.03);
     level.gain.setValueAtTime(0.4, now + 0.4);
     level.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-    buzz.connect(filter).connect(level).connect(context.destination);
+    buzz.connect(filter).connect(level).connect(this.out(context));
     for (const node of [buzz, wobble]) {
       node.start(now);
       node.stop(now + 0.62);
@@ -453,7 +471,7 @@ export class ScooterAudio {
     envelope.gain.setValueAtTime(0.001, now);
     envelope.gain.exponentialRampToValueAtTime(0.22 * strength, now + 0.004);
     envelope.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-    knock.connect(envelope).connect(context.destination);
+    knock.connect(envelope).connect(this.out(context));
     knock.start(now);
     knock.stop(now + 0.09);
   }
@@ -487,7 +505,7 @@ export class ScooterAudio {
       filter.gain.value = 0;
       const output = context.createGain();
       output.gain.value = 0;
-      source.connect(filter).connect(output).connect(context.destination);
+      source.connect(filter).connect(output).connect(this.out(context));
       source.start(0, offset);
       this.hum = { source, filter, output };
     }
@@ -535,7 +553,7 @@ export class ScooterAudio {
       filter.Q.value = 0.8;
       const output = context.createGain();
       output.gain.value = 0;
-      source.connect(filter).connect(output).connect(context.destination);
+      source.connect(filter).connect(output).connect(this.out(context));
       source.start();
       this.hum = { source, filter, output };
     }

@@ -148,3 +148,8 @@ Use a versioned `localStorage` save for progress on the same browser and site. S
 ### Zvuk vysávača
 - `assets/audio/vacuum-cleaner.mp3` (20 s recording) replaces the synthetic whine: `audio.ts` `updateVacuum` decodes it once, `seamlessLoop` trims 0.3 s at each end and crossfades the last 1 s into the start (loop 18.4 s), random start offset.
 - Pitch via `playbackRate`: 0.94 standing → 1.0 at full speed (+0.02 on throttle); nitro +0.26 (≈ +4 semitones) with a +6 dB high shelf at 2.5 kHz and a little more volume. `audio.update(..., boost)` gets `ride.boosting` from `main.ts`.
+
+### Preteky pre dvoch (2026-12-19)
+- Separate two-player race mode in `src/versus/`; plan and file map in [MULTIPLAYER_PLAN.md](MULTIPLAYER_PLAN.md). Opened from the welcome screen and the options menu („Preteky pre dvoch“); the story pauses and resumes where it was.
+- It borrows the egg route scenery from `World` (`borrowScenery`) and builds its own drivers and vehicles (`createDriver`, `createVehicle`); story code paths are unchanged.
+- Open: real-hardware FPS with split screen, two physical Xbox controllers, weapon balance.

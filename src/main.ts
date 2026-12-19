@@ -8,6 +8,7 @@ import { ExhaustPreview } from './exhaust-preview';
 import { readGamepad } from './gamepad';
 import { drivers, loadDriverPreference, saveDriverPreference, type DriverId } from './driver-options';
 import { GameOptions } from './game-options';
+import { VersusMode } from './versus/versus';
 import { secretGate } from './secret-gate';
 import { loadThemePreference, saveThemePreference, type Theme } from './theme';
 import { loadVehiclePreference, saveVehiclePreference, vehicles, type VehicleId } from './vehicle-specs';
@@ -160,6 +161,7 @@ let ride = new Ride('outbound', null);
 let screen: Screen = 'welcome';
 let shot: Shot = 'home';
 let world: World;
+let versus: VersusMode | undefined;
 const gameOptions = new GameOptions(() => world, changeDriver, changeReward, changeTheme, changeVehicle);
 let wasBoosting = false;
 let repaintUnderOptions = false;
@@ -343,7 +345,10 @@ function speakerPowered() {
 }
 
 function syncSpeakerAudio() {
-  audio.setSpeaker(speakerPowered(), screen === 'paused' || gameOptions.dialog.open || document.hidden);
+  audio.setSpeaker(
+    speakerPowered(),
+    screen === 'paused' || gameOptions.dialog.open || document.hidden || !!versus?.active,
+  );
   syncFestiveMusic();
 }
 
@@ -409,6 +414,30 @@ function changeReward(upgrade: Upgrade) {
   world.setUpgrade(upgrade);
   paintBackdrop = true;
   if (screen === 'equipped') showEquipped(upgrade);
+}
+
+/** The two-player race. The story pauses where it is and carries on after the race mode closes. */
+function openVersus() {
+  if (!world) return;
+  versus ??= new VersusMode(world, audio, game, closedVersus);
+  if (gameOptions.dialog.open) gameOptions.dialog.close();
+  if (screen === 'riding' || screen === 'moat') togglePause();
+  clearInput();
+  audio.stopEngines();
+  game.toggleAttribute('data-versus', true);
+  versus.open();
+  syncSpeakerAudio();
+  syncFightAudio();
+}
+
+function closedVersus() {
+  game.removeAttribute('data-versus');
+  clearInput();
+  lastFrame = 0;
+  paintBackdrop = repaintUnderOptions = true;
+  syncSpeakerAudio();
+  syncFightAudio();
+  refreshControlHints();
 }
 
 function openGameOptions() {
@@ -655,6 +684,7 @@ function welcome() {
         handler: () => (resume ? restore() : begin()),
       },
       ...(resume ? [{ label: 'Nová hra', handler: restart }] : []),
+      { label: 'Preteky pre dvoch', handler: openVersus },
     ],
     { hint: 'Cestou pozbieraj 10 mincí a dovez pizzu domov, kým je horúca.', records: 'all' },
   );
@@ -1505,6 +1535,11 @@ function updateGamepad() {
 function frame(now: number) {
   const dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 1 / 60;
   lastFrame = now;
+  if (versus?.active) {
+    versus.frame(document.hidden ? 0 : dt);
+    requestAnimationFrame(frame);
+    return;
+  }
   updateGamepad();
   if (gameOptions.dialog.open) {
     if (repaintUnderOptions) {
@@ -1706,6 +1741,7 @@ canvas.addEventListener('click', (event) => {
   if (screen === 'gift' && world.isGiftAt(event.clientX, event.clientY)) openGift();
 });
 pauseButton.addEventListener('click', pause);
+element('game-options-versus').addEventListener('click', openVersus);
 element('fight-jump').addEventListener('click', fightJump);
 element('fight-swing').addEventListener('click', fightSwing);
 interactButton.addEventListener('click', interact);
@@ -1738,6 +1774,7 @@ soundButton.addEventListener('click', () => {
   syncFightAudio();
 });
 window.addEventListener('keydown', (event) => {
+  if (versus?.active) return;
   if (event.code === 'Backquote' || event.key === '`') {
     event.preventDefault();
     if (!event.repeat) {

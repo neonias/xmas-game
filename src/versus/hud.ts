@@ -1,0 +1,161 @@
+import { drivers } from '../driver-options';
+import { vehicles } from '../vehicle-specs';
+import type { ScreenEffect } from './entities';
+import type { Racer } from './racer';
+
+export const playerColors = ['#ef5b4c', '#4c9bef'] as const;
+
+export function formatTime(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds - minutes * 60;
+  return `${minutes}:${rest.toFixed(1).padStart(4, '0')}`;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent?: HTMLElement, text?: string) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  parent?.append(node);
+  return node;
+}
+
+class PlayerHud {
+  readonly root: HTMLElement;
+  private readonly place: HTMLElement;
+  private readonly time: HTMLElement;
+  private readonly speed: HTMLElement;
+  private readonly nitro: HTMLElement;
+  private readonly slots: HTMLElement;
+  private readonly slotName: HTMLElement;
+  private readonly message: HTMLElement;
+  private readonly effects = new Map<ScreenEffect, { node: HTMLElement; time: number; length: number }>();
+  private denied = 0;
+  private slotKey = '';
+
+  constructor(parent: HTMLElement, racer: Racer) {
+    this.root = el('div', `vs-half vs-player-${racer.index}`, parent);
+    this.root.style.setProperty('--player', playerColors[racer.index]);
+    for (const effect of ['dust', 'rainbow', 'flash', 'hit'] as const) {
+      this.effects.set(effect, { node: el('div', `vs-effect vs-${effect}`, this.root), time: 0, length: 1 });
+    }
+    const top = el('div', 'vs-top', this.root);
+    this.place = el('strong', 'vs-place', top, '1.');
+    el('span', 'vs-name', top, `${racer.name} · ${drivers[racer.driverId].name} · ${vehicles[racer.vehicleId].name}`);
+    this.time = el('span', 'vs-time', top, '0:00.0');
+    this.message = el('div', 'vs-message', this.root);
+    this.message.hidden = true;
+    const bottom = el('div', 'vs-bottom', this.root);
+    const weapons = el('div', 'vs-weapons', bottom);
+    this.slots = el('div', 'vs-slots', weapons);
+    this.slotName = el('div', 'vs-slot-name', weapons);
+    const gauges = el('div', 'vs-gauges', bottom);
+    this.speed = el('div', 'vs-speed', gauges);
+    const nitro = el('div', 'vs-nitro', gauges);
+    el('span', '', nitro, 'Nitro');
+    this.nitro = el('i', '', el('div', 'vs-nitro-bar', nitro));
+    const keys = racer.device === 'keyboard'
+      ? '↑↓←→ jazda · Medzerník nitro · W zbraň · E použiť · Esc pauza'
+      : 'Páčka jazda · RT nitro · Y zbraň · X použiť · Menu pauza';
+    el('div', 'vs-keys', this.root, keys);
+  }
+
+  effect(effect: ScreenEffect, seconds: number) {
+    const state = this.effects.get(effect)!;
+    state.time = state.length = seconds;
+  }
+
+  deny() {
+    this.denied = 0.35;
+  }
+
+  update(dt: number, racer: Racer, raceTime: number, message: string | null) {
+    this.place.textContent = `${racer.place}.`;
+    this.time.textContent = formatTime(racer.finishTime ?? raceTime);
+    this.speed.innerHTML = `<b>${Math.round(racer.kart.speed * 3.6)}</b> km/h`;
+    this.nitro.style.width = `${Math.round(racer.kart.nitroCharge * 100)}%`;
+    this.root.classList.toggle('vs-boosting', racer.kart.boosting);
+    this.message.hidden = !message;
+    if (message) this.message.textContent = message;
+    for (const state of this.effects.values()) {
+      state.time = Math.max(0, state.time - dt);
+      state.node.style.opacity = String(Math.min(1, state.time / Math.min(0.5, state.length)));
+    }
+    this.denied = Math.max(0, this.denied - dt);
+    const view = racer.loadout.view();
+    const key = view.map((slot) => `${slot.icon}${slot.kind}`).join();
+    if (key !== this.slotKey) {
+      this.slotKey = key;
+      this.slots.replaceChildren(
+        ...view.map((slot) => {
+          const node = el('div', `vs-slot vs-slot-${slot.kind}`);
+          el('span', 'vs-slot-icon', node, slot.icon);
+          el('i', 'vs-slot-charge', node);
+          el('b', 'vs-slot-count', node);
+          return node;
+        }),
+      );
+    }
+    for (const [i, slot] of view.entries()) {
+      const node = this.slots.children[i] as HTMLElement;
+      node.classList.toggle('active', slot.active);
+      node.classList.toggle('ready', slot.ready >= 1 && slot.running === undefined);
+      node.classList.toggle('running', slot.running !== undefined);
+      node.classList.toggle('denied', slot.active && this.denied > 0);
+      node.style.setProperty('--ready', String(slot.running !== undefined ? slot.running : slot.ready));
+      (node.children[2] as HTMLElement).textContent = slot.charges && slot.charges > 1 ? String(slot.charges) : '';
+      if (slot.active) this.slotName.textContent = slot.name;
+    }
+  }
+}
+
+/** Both players' heads-up displays, a progress bar with both racers and the countdown. */
+export class VersusHud {
+  readonly root: HTMLElement;
+  private readonly players: PlayerHud[];
+  private readonly dots: HTMLElement[];
+  private readonly countdown: HTMLElement;
+
+  constructor(parent: HTMLElement, racers: readonly Racer[]) {
+    this.root = el('div', 'vs-hud', parent);
+    this.players = racers.map((racer) => new PlayerHud(this.root, racer));
+    el('div', 'vs-divider', this.root);
+    const progress = el('div', 'vs-progress', this.root);
+    el('span', 'vs-progress-flag', progress, '🏁');
+    this.dots = racers.map((racer) => {
+      const dot = el('i', 'vs-dot', progress);
+      dot.style.background = playerColors[racer.index];
+      return dot;
+    });
+    this.countdown = el('div', 'vs-countdown', this.root);
+    this.countdown.hidden = true;
+  }
+
+  effect(racer: Racer, effect: ScreenEffect, seconds: number) {
+    this.players[racer.index]?.effect(effect, seconds);
+  }
+
+  deny(racer: Racer) {
+    this.players[racer.index]?.deny();
+  }
+
+  setCountdown(text: string | null) {
+    this.countdown.hidden = !text;
+    if (text && this.countdown.textContent !== text) {
+      this.countdown.textContent = text;
+      this.countdown.classList.remove('pop');
+      void this.countdown.offsetWidth;
+      this.countdown.classList.add('pop');
+    }
+  }
+
+  update(dt: number, racers: readonly Racer[], raceTime: number, messages: (string | null)[]) {
+    for (const [i, racer] of racers.entries()) {
+      this.players[i].update(dt, racer, raceTime, messages[i] ?? null);
+      this.dots[i].style.left = `${racer.kart.fraction * 100}%`;
+    }
+  }
+
+  dispose() {
+    this.root.remove();
+  }
+}

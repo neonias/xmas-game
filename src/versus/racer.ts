@@ -1,0 +1,103 @@
+import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
+import type { DriverId } from '../driver-options';
+import type { VehicleId } from '../vehicle-specs';
+import type { DeviceId } from './devices';
+import type { RaceWorld } from './entities';
+import type { KartPhysics } from './kart';
+import type { Loadout } from './loadout';
+import { versusDrivers } from './profiles';
+import type { RiderRig } from './rider';
+
+const THROW_TIME = 0.5;
+
+/** One player in the race: their device, kart, rig, weapons and camera. */
+export class Racer {
+  readonly camera = new PerspectiveCamera(70, 1, 0.045, 790);
+  /** Set by the race once it starts. */
+  world!: RaceWorld;
+  finishTime: number | null = null;
+  place = 1;
+  hitsGiven = 0;
+  hitsTaken = 0;
+  crashes = 0;
+  slicked = 0;
+  /** Jump the camera to its place next frame instead of gliding, e.g. after a teleport. */
+  snapCamera = false;
+  private throwTime = THROW_TIME;
+  private readonly look = new Vector3();
+  private cameraReady = false;
+
+  constructor(
+    readonly index: 0 | 1,
+    readonly device: DeviceId,
+    readonly driverId: DriverId,
+    readonly vehicleId: VehicleId,
+    readonly kart: KartPhysics,
+    readonly rig: RiderRig,
+    readonly loadout: Loadout,
+  ) {
+    rig.afterPose = (dt) => this.poseThrow(dt);
+  }
+
+  get name() {
+    return `Hráč ${this.index + 1}`;
+  }
+
+  get profile() {
+    return versusDrivers[this.driverId];
+  }
+
+  get halfWidth() {
+    return this.kart.vehicle.halfWidth;
+  }
+
+  /** A weapon hit this racer; returns false if it bounced off. */
+  hit(seconds: number, by?: { hitsGiven: number }) {
+    if (!this.kart.applyHit(seconds)) return false;
+    this.hitsTaken++;
+    if (by) by.hitsGiven++;
+    this.rig.shake = 0.7;
+    this.world?.screen(this, 'hit', 0.35);
+    return true;
+  }
+
+  /** Swings the right arm forward, as when throwing a snowball. */
+  throwAnimation() {
+    this.throwTime = 0;
+  }
+
+  private poseThrow(dt: number) {
+    if (this.throwTime >= THROW_TIME) return;
+    this.throwTime += dt;
+    const t = this.throwTime / THROW_TIME;
+    const windUp = new Vector3(-0.3, 1.5, -0.25);
+    const release = new Vector3(-0.18, 1.35, 0.55);
+    const swing = MathUtils.smoothstep(t, 0.25, 0.6);
+    const back = 1 - MathUtils.smoothstep(t, 0.7, 1);
+    const target = windUp.lerp(release, swing);
+    const rest = new Vector3(-0.22, 1.0, 0.25);
+    this.rig.driver.updateMatrixWorld(true);
+    this.rig.driver.reach('right', rest.lerp(target, back), new Vector3(0, 0, 1));
+  }
+
+  /** The chase camera behind the racer. */
+  updateCamera(dt: number, snap = false) {
+    const group = this.rig.group;
+    group.updateMatrixWorld(true);
+    const desired = group.localToWorld(new Vector3(0, 2.2, -5.3));
+    const look = group.localToWorld(new Vector3(0, 1.05, 4.6));
+    if (!this.cameraReady || snap) {
+      this.camera.position.copy(desired);
+      this.look.copy(look);
+      this.cameraReady = true;
+    } else {
+      this.camera.position.lerp(desired, 1 - Math.exp(-dt * 7));
+      this.look.lerp(look, 1 - Math.exp(-dt * 10));
+    }
+    const shake = this.rig.shake;
+    const jitter = shake > 0 ? new Vector3(Math.random() - 0.5, Math.random() - 0.5, 0).multiplyScalar(shake * 0.25) : null;
+    if (jitter) this.camera.position.add(jitter);
+    this.camera.lookAt(this.look);
+    if (jitter) this.camera.position.sub(jitter);
+  }
+}

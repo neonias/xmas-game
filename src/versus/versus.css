@@ -1,0 +1,495 @@
+/* Two-player race mode. While it is open the story's own overlays step aside. */
+#game[data-versus] > :not(#scene):not(.versus) {
+  display: none !important;
+}
+
+.versus {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  color: var(--paper);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.versus.vs-in-lobby {
+  background: radial-gradient(circle at 50% 30%, #1f3b31e6, #0d1a16f5);
+}
+.versus button,
+.versus .vs-panel {
+  pointer-events: auto;
+}
+
+.vs-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  background: #0d1a16d9;
+}
+
+/* Panels: lobby, pause, results */
+.vs-panel {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(980px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid #e8c87e;
+  border-radius: 19px;
+  background: #192f27f2;
+  box-shadow: 0 18px 56px #081b177d;
+}
+.vs-panel h2 {
+  margin: 0 0 14px;
+  font-size: clamp(1.4rem, 3.4vw, 2rem);
+  text-align: center;
+}
+.vs-menu {
+  width: min(620px, calc(100vw - 28px));
+}
+.vs-menu-text {
+  margin-bottom: 16px;
+  text-align: center;
+  color: var(--muted);
+}
+.vs-menu-actions {
+  display: grid;
+  gap: 10px;
+}
+.vs-menu-actions .action.focused,
+.vs-menu-actions .action:hover {
+  outline: 3px solid #fff3bd;
+  outline-offset: 2px;
+}
+.vs-results {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--paper);
+  text-align: left;
+}
+.vs-results th,
+.vs-results td {
+  padding: 7px 8px;
+  border-bottom: 1px solid #f3e5b033;
+}
+.vs-results th {
+  font-size: 0.75rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.vs-results tr td:first-child {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--player);
+}
+.vs-results small {
+  color: var(--muted);
+}
+.vs-record {
+  margin: 12px 0 0;
+  color: var(--gold);
+}
+
+/* Lobby */
+.vs-devices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.vs-chip {
+  padding: 6px 12px;
+  border-radius: 99px;
+  border: 1px solid #f3e5b07a;
+  background: #21382e;
+  font-size: 0.9rem;
+}
+.vs-chip.side-0,
+.vs-chip.side-1 {
+  border-color: var(--player);
+  box-shadow: 0 0 0 2px var(--player) inset;
+}
+.vs-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.vs-side {
+  min-height: 250px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 2px solid var(--player);
+  background: #10231dcc;
+}
+.vs-side h3 {
+  margin: 0 0 6px;
+  color: var(--player);
+}
+.vs-empty,
+.vs-device,
+.vs-step-keys {
+  margin: 4px 0 10px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.vs-step-keys {
+  margin-top: 10px;
+  font-size: 0.8rem;
+}
+.vs-card {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 8px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: #1c352c;
+}
+.vs-card.choosing {
+  border-color: var(--gold);
+  background: #2a4537;
+}
+.vs-card strong {
+  display: block;
+  font-size: 1.1rem;
+}
+.vs-card small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+.vs-portrait {
+  width: 84px;
+  height: 84px;
+  border-radius: 10px;
+  background: #0d1a16;
+  object-fit: contain;
+}
+.vs-ready {
+  margin: 6px 0 0;
+  font-weight: 800;
+  color: #8fe08f;
+}
+.vs-tracks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.vs-tracks h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #ef5b4c;
+}
+.vs-track {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  background: #1c352c;
+}
+.vs-track.choosing {
+  border-color: var(--gold);
+  background: #2a4537;
+}
+.vs-track strong {
+  display: block;
+  font-size: 1.15rem;
+}
+.vs-track small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.vs-track .vs-track-record {
+  color: var(--gold);
+}
+.vs-hint {
+  margin: 14px 0 10px;
+  text-align: center;
+  color: var(--muted);
+}
+.vs-exit {
+  display: block;
+  margin: 0 auto;
+}
+
+/* In-race HUD */
+.vs-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.vs-half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  overflow: hidden;
+}
+.vs-player-0 {
+  left: 0;
+}
+.vs-player-1 {
+  right: 0;
+}
+.vs-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 4px;
+  transform: translateX(-50%);
+  background: #0d1a16;
+  box-shadow: 0 0 8px #000a;
+}
+.vs-top {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-shadow: 0 1px 3px #000c;
+}
+.vs-place {
+  min-width: 2.2ch;
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  line-height: 1;
+  color: var(--player);
+}
+.vs-name {
+  flex: 1;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.vs-time {
+  font-size: 1.2rem;
+  font-weight: 750;
+}
+.vs-message {
+  position: absolute;
+  top: 34%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: clamp(1.4rem, 3.5vw, 2.4rem);
+  font-weight: 850;
+  text-shadow: 0 2px 8px #000d;
+}
+.vs-bottom {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 30px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px;
+}
+.vs-weapons {
+  display: grid;
+  gap: 4px;
+}
+.vs-slots {
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+}
+.vs-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #0d1a16b8;
+  border: 2px solid #f3e5b033;
+  opacity: 0.6;
+  overflow: hidden;
+  transition: transform 0.12s;
+}
+.vs-slot.active {
+  width: 62px;
+  height: 62px;
+  opacity: 1;
+  border-color: var(--player);
+  box-shadow: 0 0 12px var(--player);
+}
+.vs-slot-ability {
+  border-style: dashed;
+}
+.vs-slot-ability.ready.active {
+  box-shadow: 0 0 18px #fff3bd;
+}
+.vs-slot-bonus {
+  border-color: var(--gold);
+  border-width: 3px;
+  opacity: 1;
+}
+.vs-slot-icon {
+  position: relative;
+  z-index: 1;
+  font-size: 1.4rem;
+}
+.vs-slot.active .vs-slot-icon {
+  font-size: 2rem;
+}
+.vs-slot-charge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--ready, 1) * 100%);
+  background: #f5cb7944;
+}
+.vs-slot.ready .vs-slot-charge {
+  background: #f5cb7922;
+}
+.vs-slot.running .vs-slot-charge {
+  background: #8fe08f66;
+}
+.vs-slot-count {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  z-index: 2;
+  font-size: 0.75rem;
+}
+.vs-slot.denied {
+  animation: vs-denied 0.3s;
+}
+@keyframes vs-denied {
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+.vs-slot-name {
+  font-size: 0.8rem;
+  font-weight: 650;
+  text-shadow: 0 1px 3px #000c;
+}
+.vs-gauges {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  text-shadow: 0 1px 3px #000c;
+}
+.vs-speed b {
+  font-size: 1.8rem;
+}
+.vs-nitro {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+}
+.vs-nitro-bar {
+  width: 110px;
+  height: 9px;
+  border-radius: 9px;
+  background: #0d1a16b8;
+  overflow: hidden;
+}
+.vs-nitro-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ff9a3d, #ffd36b);
+}
+.vs-boosting .vs-nitro-bar i {
+  background: linear-gradient(90deg, #ff4d2e, #fff09a);
+}
+.vs-keys {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  text-align: center;
+  font-size: 0.7rem;
+  color: #fcf4dacc;
+  text-shadow: 0 1px 2px #000;
+}
+.vs-progress {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  width: min(26vw, 260px);
+  height: 8px;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  background: #0d1a16c8;
+  border: 1px solid #f3e5b055;
+  z-index: 2;
+}
+.vs-progress-flag {
+  position: absolute;
+  right: -22px;
+  top: -9px;
+}
+.vs-dot {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  transform: translate(-50%, -50%);
+}
+.vs-countdown {
+  position: absolute;
+  top: 38%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: clamp(3rem, 10vw, 7rem);
+  font-weight: 900;
+  color: var(--gold);
+  text-shadow: 0 4px 16px #000c;
+}
+.vs-countdown.pop {
+  animation: vs-pop 0.45s ease-out;
+}
+@keyframes vs-pop {
+  from {
+    transform: scale(1.6);
+    opacity: 0.2;
+  }
+}
+
+/* Effects over one player's half */
+.vs-effect {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.vs-dust {
+  background:
+    radial-gradient(circle at 30% 40%, #8e877bee 0 18%, transparent 40%),
+    radial-gradient(circle at 70% 55%, #a79f90ee 0 20%, transparent 45%),
+    radial-gradient(circle at 50% 75%, #6f695fdd 0 15%, transparent 40%),
+    #8e877b99;
+}
+.vs-rainbow {
+  background: linear-gradient(135deg, #e8413b55, #f39a2b55, #f5d93a55, #52c45a55, #3f8fe055, #8a55d055);
+}
+.vs-flash {
+  background: #fff;
+}
+.vs-hit {
+  box-shadow: inset 0 0 80px 20px #ff3b2e;
+}

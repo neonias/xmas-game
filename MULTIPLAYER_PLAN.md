@@ -1,6 +1,6 @@
 # Plán: Preteky pre dvoch (samostatný pretekársky režim)
 
-Stav: **návrh schválený, implementácia ešte nezačala.** Všetky rozhodnutia sú zapracované (pozri „Rozhodnuté“).
+Stav: **verzia 1 je implementovaná** (2026-12-19) v [src/versus/](src/versus/). Pozri „Stav implementácie“ na konci.
 
 ## Cieľ
 
@@ -299,3 +299,34 @@ V príbehu je W plyn. Vo versus režime je plyn len na šípke ↑, aby W mohlo 
 | **Spolu** | **asi 13,5–15,5 dňa** |
 
 Prvá hrateľná verzia so základnými zbraňami (pevne nastavené zariadenia a trať, bez lobby, schopností, krabíc a výsledkov) je reálna po fázach 1, 3, 4 a 5, teda asi za 5,5–6 dní. Schopnosti sa potom dajú pridávať po jednej.
+
+## Stav implementácie (2026-12-19)
+
+Hotové sú všetky fázy 1–9 v rozsahu verzie 1. Vstup do režimu je na úvodnej obrazovke a v menu nastavení (`` ` `` / View) cez položku „Preteky pre dvoch“.
+
+| Súbor | Čo robí |
+|---|---|
+| `versus.ts` | Otvorenie a zatvorenie režimu, lobby → preteky → výsledky; dva zvukové zdroje (Hráč 1 vľavo, Hráč 2 vpravo). |
+| `devices.ts` | Klávesnica a každý ovládač zvlášť; rýchle ťuknutia medzi snímkami sa nestratia. |
+| `lobby.ts` | Strany, postava, vozidlo, trať (vyberá Hráč 1), rekordy tratí. |
+| `race.ts` | Odpočítavanie, fyzika v krokoch 1/120 s, zbrane, poradie, pauza, výsledky, rekord v `localStorage`. |
+| `kart.ts` | Jazda skopírovaná z `Ride.step` plus efekty `addBoost`, `applyHit`, `applySlick`, `warpTo`, `setImmune`, `slickProof`. |
+| `rider.ts`, `racer.ts` | Model jazdca na trati, kamera, animácia hodu. |
+| `scene.ts` | Požičaná scenéria trasy z `World`, prekážky, štart a cieľ, split screen s tieňmi pre každého hráča. |
+| `weapons/`, `abilities/`, `loadout.ts`, `boxes.ts` | Snehová guľa, kaluže podľa vozidla, krabice (navádzaná guľa, mega nitro), štyri schopnosti. |
+| `hud.ts`, `versus.css` | HUD oboch hráčov, efekty cez obrazovku, panely. |
+
+Zmeny mimo `src/versus/` (príbeh sa nimi nemení): `World` má `borrowScenery/returnScenery`, `createDriver`, `createVehicle`, `refreshSize` a exportované `themeAtmosphere`, `sky`, `eventScenery`; `Driver` má `reach`, `handPosition`, `bulk`; `ScooterAudio` má `pan` a `jingle`; `gamepad.ts` má `readGamepads`.
+
+Odchýlky od plánu:
+- Položka „Preteky pre dvoch“ nie je neaktívna bez ovládača: prehliadač ovládač ukáže až po stlačení tlačidla, preto lobby ukazuje pokyn „Pripoj ovládač a stlač na ňom tlačidlo“.
+- Na ovládači pridáva plyn aj A (popri páčke a D-pade); na klávesnici potvrdzuje Enter aj E.
+- Štart: Hráč 1 vľavo, Hráč 2 vpravo, 1,7 m od stredu.
+
+Overené automatickým testom v Chromiu so simulovaným ovládačom (softvérové vykresľovanie, asi 1,5 FPS): lobby, obe trate, všetky tri témy, všetky štyri schopnosti, snehová guľa, kaluže, krabice, dojazd do cieľa, výsledky, pauza, odveta a návrat do príbehu, bez chýb v konzole.
+
+Neoverené:
+- Skutočné FPS na notebooku so split screenom.
+- Skutočné Xbox ovládače, hlavne dva naraz.
+- Zásah snehovou guľou a taniermi v praxi (v teste súpera netrafili, logika zásahu nebola zachytená).
+- Vyváženie rýchlostí, dobíjania a zbraní.

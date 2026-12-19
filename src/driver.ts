@@ -17,6 +17,7 @@ import {
   Quaternion,
   Scene,
   Shape,
+  SphereGeometry,
   SRGBColorSpace,
   Vector3,
   type WebGLRenderer,
@@ -235,6 +236,45 @@ export class Driver extends Group {
       .normalize();
     aimArm(arm, this.localToWorld(wrist), this.localToWorld(pole), direction);
     return this.worldToLocal(arm.hand.localToWorld(arm.fingers.clone().multiplyScalar(0.08)));
+  }
+
+  /** Puts one hand at `target`, in the driver's own space. Returns where the fingers end up. Used by the race abilities. */
+  reach(side: 'left' | 'right', target: Vector3, fingers = down) {
+    return this.grip(this.arms[side === 'right' ? 0 : 1], target, fingers);
+  }
+
+  /** Where a hand is now, in the driver's own space. */
+  handPosition(side: 'left' | 'right') {
+    const arm = this.arms[side === 'right' ? 0 : 1];
+    return this.worldToLocal(arm.hand.localToWorld(arm.fingers.clone().multiplyScalar(0.06)));
+  }
+
+  private muscles?: Mesh[];
+  /** Bulging arms for Mirka's race ability: 0 is normal, 1 is fully pumped. */
+  bulk(amount: number) {
+    if (!this.muscles) {
+      const skin = new MeshStandardMaterial({ color: 0xe9b391, roughness: 0.62 });
+      this.muscles = this.arms.flatMap(({ upper, lower, hand }) =>
+        [
+          [upper, lower.position, 0.5, 0.085],
+          [lower, hand.position, 0.42, 0.06],
+        ].map(([bone, end, at, radius]) => {
+          const tip = end as Vector3;
+          const mesh = new Mesh(new SphereGeometry(1, 14, 10), skin);
+          mesh.position.copy(tip).multiplyScalar(at as number);
+          mesh.quaternion.setFromUnitVectors(up, tip.clone().normalize());
+          mesh.userData.size = new Vector3(radius as number, tip.length() * 0.42, radius as number);
+          mesh.castShadow = true;
+          (bone as Bone).add(mesh);
+          return mesh;
+        }),
+      );
+    }
+    for (const mesh of this.muscles) {
+      mesh.visible = amount > 0.01;
+      const size = mesh.userData.size as Vector3;
+      mesh.scale.set(size.x * amount, size.y * (0.6 + amount * 0.4), size.z * amount);
+    }
   }
 
   /** Spreads the legs around a wide saddle and lets them hang down, for vehicles other than the scooter. */

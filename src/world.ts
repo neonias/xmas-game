@@ -227,7 +227,7 @@ function surfaceStrip(
   group.add(road);
 }
 
-function sky() {
+export function sky() {
   const mat = new ShaderMaterial({
     side: DoubleSide,
     depthWrite: false,
@@ -1012,7 +1012,7 @@ function buildScenery(
   return { group, actors, homeActor: sister, moatForeground, focus, fuelCan, neighbor, mayor } satisfies SceneScenery;
 }
 
-function eventScenery(leg: Leg, theme: Theme) {
+export function eventScenery(leg: Leg, theme: Theme) {
   const stage = new Group();
   const route = legPlan[leg].route;
   const holes: Group[] = [];
@@ -1114,6 +1114,25 @@ const realmKind = (leg: Leg): RealmKind => (legPlan[leg].route === eggRoute ? 'e
 const SUN_OFFSET = new Vector3(-15, 23, 11);
 const MOON_OFFSET = MOON_DIRECTION.clone().multiplyScalar(32);
 
+/** Sky, fog and light colours of a theme; the story world and the race scene share them. */
+export function themeAtmosphere(theme: Theme) {
+  const winter = theme === 'winter';
+  const cartoon = theme === 'cartoon';
+  return {
+    haze: winter ? NIGHT_FOG : cartoon ? 0xa9d6f0 : 0xbdd2d3,
+    fogDensity: winter ? 0.0068 : cartoon ? 0.0024 : 0.0036,
+    sky: (winter ? 'night' : cartoon ? 'cartoon' : 'day') as 'night' | 'cartoon' | 'day',
+    sun: winter ? 0xa8bde6 : cartoon ? 0xfff7e6 : 0xffe5b3,
+    sunIntensity: winter ? 1.15 : cartoon ? 2.3 : 2.5,
+    ambient: winter ? 0x5a6c9c : cartoon ? 0xe0f0ff : 0xc0d9e8,
+    ground: winter ? 0x262c3c : cartoon ? 0xa8c890 : 0xa19976,
+    ambientIntensity: winter ? 1.45 : cartoon ? 2.3 : 2.05,
+    fill: winter ? 0x7b8cc0 : 0xfff0d7,
+    fillIntensity: winter ? 0.42 : cartoon ? 0.35 : 0.24,
+    lightOffset: winter ? MOON_OFFSET : SUN_OFFSET,
+  };
+}
+
 async function makeDriver(id: DriverId, loadAsset: LoadDriverAsset, cartoon = false) {
   const [asset, mirka] = await Promise.all([
     loadAsset(id, cartoon),
@@ -1162,6 +1181,8 @@ export class World {
   private readonly ray = new Raycaster();
   private projectionShot: Shot | null = null;
   private vehicle: VehicleRig;
+  /** An untouched copy of the scooter for the race mode, which needs one per player. */
+  private readonly scooterTemplate: Object3D;
   private readonly vehicleRigs = new Map<VehicleId, VehicleRig>();
   private readonly frontRest = { position: new Vector3(), scale: new Vector3(1, 1, 1) };
   private readonly trail = new NitroTrail();
@@ -1236,6 +1257,7 @@ export class World {
     this.renderer = renderer;
     this.cartoonPeople = cartoonPeople;
     this.theme = theme;
+    this.scooterTemplate = clone(scooter);
     this.vehicle = scooterRig(scooter);
     this.vehicleRigs.set('scooter', this.vehicle);
     this.driver = driver.model;
@@ -1431,24 +1453,22 @@ export class World {
   }
 
   private applyAtmosphere() {
-    const winter = this.theme === 'winter';
-    const cartoon = this.theme === 'cartoon';
-    const haze = winter ? NIGHT_FOG : cartoon ? 0xa9d6f0 : 0xbdd2d3;
-    (this.scene.background as Color).setHex(haze);
+    const look = themeAtmosphere(this.theme);
+    (this.scene.background as Color).setHex(look.haze);
     const fog = this.scene.fog as FogExp2;
-    fog.color.setHex(haze);
-    fog.density = winter ? 0.0068 : cartoon ? 0.0024 : 0.0036;
-    this.sky.visible = !winter && !cartoon;
-    this.cartoonSky.visible = cartoon;
-    this.winterSky.visible = this.snowfall.visible = this.headlight.visible = winter;
-    this.sunlight.color.setHex(winter ? 0xa8bde6 : cartoon ? 0xfff7e6 : 0xffe5b3);
-    this.sunlight.intensity = winter ? 1.15 : cartoon ? 2.3 : 2.5;
-    this.ambient.color.setHex(winter ? 0x5a6c9c : cartoon ? 0xe0f0ff : 0xc0d9e8);
-    this.ambient.groundColor.setHex(winter ? 0x262c3c : cartoon ? 0xa8c890 : 0xa19976);
-    this.ambient.intensity = winter ? 1.45 : cartoon ? 2.3 : 2.05;
-    this.fill.color.setHex(winter ? 0x7b8cc0 : 0xfff0d7);
-    this.fill.intensity = winter ? 0.42 : cartoon ? 0.35 : 0.24;
-    this.lightOffset.copy(winter ? MOON_OFFSET : SUN_OFFSET);
+    fog.color.setHex(look.haze);
+    fog.density = look.fogDensity;
+    this.sky.visible = look.sky === 'day';
+    this.cartoonSky.visible = look.sky === 'cartoon';
+    this.winterSky.visible = this.snowfall.visible = this.headlight.visible = look.sky === 'night';
+    this.sunlight.color.setHex(look.sun);
+    this.sunlight.intensity = look.sunIntensity;
+    this.ambient.color.setHex(look.ambient);
+    this.ambient.groundColor.setHex(look.ground);
+    this.ambient.intensity = look.ambientIntensity;
+    this.fill.color.setHex(look.fill);
+    this.fill.intensity = look.fillIntensity;
+    this.lightOffset.copy(look.lightOffset);
     this.syncToon();
   }
 
@@ -1495,6 +1515,55 @@ export class World {
       this.vehicleRigs.set(id, rig);
     }
     return rig;
+  }
+
+  /** A new driver model of its own, for the race mode; it matches the current theme. */
+  async createDriver(id: DriverId) {
+    return (await makeDriver(id, this.loadDriverAsset, this.theme === 'cartoon' && !!drivers[id].cartoon)).model;
+  }
+
+  /** A new vehicle of its own, for the race mode. */
+  createVehicle(id: VehicleId) {
+    const rig =
+      id === 'scooter' ? scooterRig(clone(this.scooterTemplate)) : buildVehicle(id, this.vehicleAssets);
+    rig.root.traverse((node) => {
+      if (node instanceof Mesh) {
+        node.castShadow = true;
+        node.receiveShadow = true;
+      }
+    });
+    if (rig.carrier) rig.carrier.visible = false;
+    return rig;
+  }
+
+  private borrowed: { realm: SceneScenery; foreground: boolean } | null = null;
+
+  /** Lends the egg route's scenery, without its people, to the race scene. Give it back with `returnScenery`. */
+  borrowScenery() {
+    const realm = this.realm(this.theme, 'eggs');
+    this.borrowed = { realm, foreground: realm.moatForeground.visible };
+    realm.actors.visible = false;
+    realm.moatForeground.visible = true;
+    return realm.group;
+  }
+
+  returnScenery() {
+    if (!this.borrowed) return;
+    const { realm, foreground } = this.borrowed;
+    realm.actors.visible = true;
+    realm.moatForeground.visible = foreground;
+    realm.group.removeFromParent();
+    if (realm === this.active) this.scene.add(realm.group);
+    this.borrowed = null;
+    this.ready = false;
+  }
+
+  /** Brings the canvas size and pixel ratio back after the race mode drew on it. */
+  refreshSize() {
+    this.renderer.setScissorTest(false);
+    this.resize();
+    const canvas = this.renderer.domElement;
+    this.renderer.setViewport(0, 0, canvas.clientWidth, canvas.clientHeight);
   }
 
   vehiclePortrait(id: VehicleId) {
