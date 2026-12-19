@@ -5,6 +5,7 @@ import { vehicles, type VehicleId } from '../vehicle-specs';
 import type { World } from '../world';
 import { abilities } from './abilities';
 import { WeaponBoxes } from './boxes';
+import { EggField } from './eggs';
 import type { DeviceId, Devices } from './devices';
 import type { Entity, RaceSound, RaceWorld, ScreenEffect } from './entities';
 import { formatTime, playerColors, VersusHud } from './hud';
@@ -35,6 +36,7 @@ export class VersusRace implements RaceWorld {
   private scene!: VersusScene;
   private hud!: VersusHud;
   private boxes!: WeaponBoxes;
+  private eggField: EggField | null = null;
   private entities: Entity[] = [];
   private time = -COUNTDOWN;
   private remainder = 0;
@@ -44,6 +46,7 @@ export class VersusRace implements RaceWorld {
   private menuNode: HTMLElement | null = null;
   private lastCount = '';
   private boosting = [false, false];
+  private lastShove = -1;
   private disposed = false;
 
   private constructor(
@@ -96,7 +99,11 @@ export class VersusRace implements RaceWorld {
     for (const racer of this.racers) racer.kart.icy = theme === 'winter';
     this.boxes = new WeaponBoxes(this);
     this.scene.effects.add(this.boxes.group);
-    this.hud = new VersusHud(this.root, this.racers);
+    if (this.track.eggs?.length) {
+      this.eggField = new EggField(this);
+      this.scene.effects.add(this.eggField.group);
+    }
+    this.hud = new VersusHud(this.root, this.racers, !!this.eggField);
     for (const [i, audio] of this.audios.entries()) {
       audio.unlock();
       audio.setVehicleSound(this.racers[i]?.rig.vehicle.sound ?? 'scooter');
@@ -250,6 +257,7 @@ export class VersusRace implements RaceWorld {
       return alive;
     });
     this.boxes.update(dt);
+    this.eggField?.update();
     this.scene.obstacles.update(dt, Math.max(0, this.time), this.racers, this, (racer) => {
       if (!racer.kart.bump()) return;
       racer.crashes++;
@@ -261,7 +269,7 @@ export class VersusRace implements RaceWorld {
 
     if (this.state === 'racing') {
       const allDone = this.racers.every((racer) => racer.kart.finished);
-      if (allDone || (this.firstFinish !== null && this.time - this.firstFinish > GRACE)) this.showResults();
+      if (allDone || (this.firstFinish !== null && this.time - this.firstFinish > this.grace)) this.showResults();
     }
     this.draw(dt);
   }
@@ -287,13 +295,65 @@ export class VersusRace implements RaceWorld {
         }
       }
     }
+    if (running) this.collide();
+  }
+
+  /** Touching racers shove each other sideways; one running into the back of the other loses speed. */
+  private collide() {
+    for (let i = 0; i < this.racers.length; i++) {
+      for (let j = i + 1; j < this.racers.length; j++) {
+        const a = this.racers[i].kart,
+          b = this.racers[j].kart;
+        if (a.finished || b.finished || Math.abs(a.height - b.height) > 0.6) continue;
+        const along = Math.abs(a.at - b.at);
+        const reach = a.vehicle.halfWidth + b.vehicle.halfWidth + 0.08;
+        const across = b.lane - a.lane;
+        if (along > 1.9 || Math.abs(across) >= reach) continue;
+        const overlap = reach - Math.abs(across);
+        const away = Math.sign(across) || (i % 2 ? 1 : -1);
+        // Mega nitro makes a racer the immovable one.
+        const share = a.immune > 0 && b.immune === 0 ? 0 : b.immune > 0 && a.immune === 0 ? 1 : 0.5;
+        a.lane = a.clampLane(a.at, a.lane - away * overlap * share);
+        b.lane = b.clampLane(b.at, b.lane + away * overlap * (1 - share));
+        a.slide -= away * 1.6 * share * a.sign;
+        b.slide += away * 1.6 * (1 - share) * b.sign;
+        // Mostly one behind the other: the one behind is held back by the one in front.
+        if (along > 1.1 && Math.abs(across) < reach * 0.6) {
+          const [front, back] = (a.at - b.at) * a.sign > 0 ? [a, b] : [b, a];
+          if (back.speed > front.speed) {
+            const spare = back.speed - front.speed;
+            back.speed = front.speed + spare * 0.2;
+            front.speed += spare * 0.25;
+          }
+        }
+        const now = this.clock;
+        if (now - this.lastShove > 0.35) {
+          this.lastShove = now;
+          for (const racer of [this.racers[i], this.racers[j]]) racer.rig.shake = Math.max(racer.rig.shake, 0.25);
+          this.audios[0]?.moatEffect('hit');
+        }
+      }
+    }
+  }
+
+  /** Finishing time with a second off for every egg; null until the racer is home. */
+  private score(racer: Racer) {
+    return racer.finishTime === null ? null : racer.finishTime - (this.eggField ? racer.eggs : 0);
+  }
+
+  /** How long the others get after the first finish: on egg tracks, also the eggs they could still win back. */
+  private get grace() {
+    if (!this.eggField) return GRACE;
+    const first = this.racers.find((racer) => racer.finishTime !== null);
+    const most = Math.max(...this.racers.map((racer) => racer.eggs));
+    return GRACE + Math.max(0, most - (first?.eggs ?? 0));
   }
 
   private rank() {
     const order = [...this.racers].sort((a, b) => {
-      if (a.finishTime !== null || b.finishTime !== null) {
-        return (a.finishTime ?? Infinity) - (b.finishTime ?? Infinity);
-      }
+      const sa = this.score(a),
+        sb = this.score(b);
+      if (sa !== null || sb !== null) return (sa ?? Infinity) - (sb ?? Infinity);
       return b.kart.progress - a.kart.progress;
     });
     for (const [place, racer] of order.entries()) racer.place = place + 1;
@@ -341,24 +401,29 @@ export class VersusRace implements RaceWorld {
   private showResults() {
     this.state = 'results';
     for (const racer of this.racers) racer.loadout.cancel();
+    this.rank();
     const best = recordTime(this.track.id);
     const winner = this.racers.find((racer) => racer.place === 1);
+    const winning = winner ? this.score(winner) : null;
     let improved = false;
-    if (winner?.finishTime != null && (best === null || winner.finishTime < best)) {
-      saveRecord(this.track.id, winner.finishTime);
+    if (winning !== null && (best === null || winning < best)) {
+      saveRecord(this.track.id, winning);
       improved = true;
     }
+    const eggs = !!this.eggField;
     const rows = [...this.racers]
       .sort((a, b) => a.place - b.place)
       .map((racer) => {
         const time = racer.finishTime !== null ? formatTime(racer.finishTime) : 'nedojel(a)';
-        return `<tr style="--player:${playerColors[racer.index]}"><td>${racer.place}.</td><td><b>${racer.name}</b><br><small>${versusName(racer)}</small></td><td>${time}</td><td>${racer.hitsGiven}</td><td>${racer.hitsTaken}</td><td>${racer.crashes}</td></tr>`;
+        const score = this.score(racer);
+        const eggCells = eggs ? `<td>${racer.eggs} (−${racer.eggs} s)</td><td><b>${score !== null ? formatTime(score) : '—'}</b></td>` : '';
+        return `<tr style="--player:${playerColors[racer.index]}"><td>${racer.place}.</td><td><b>${racer.name}</b><br><small>${versusName(racer)}</small></td><td>${time}</td>${eggCells}<td>${racer.hitsGiven}</td><td>${racer.hitsTaken}</td><td>${racer.crashes}</td></tr>`;
       })
       .join('');
     const record = recordTime(this.track.id);
     this.openMenu({
       title: winner ? `Vyhráva ${winner.name}!` : 'Koniec pretekov',
-      text: `<table class="vs-results"><thead><tr><th></th><th>Hráč</th><th>Čas</th><th>Zásahy</th><th>Zásahy do neho</th><th>Nárazy</th></tr></thead><tbody>${rows}</tbody></table>
+      text: `<table class="vs-results"><thead><tr><th></th><th>Hráč</th><th>Čas</th>${eggs ? '<th>Vajíčka</th><th>Výsledok</th>' : ''}<th>Zásahy</th><th>Zásahy do neho</th><th>Nárazy</th></tr></thead><tbody>${rows}</tbody></table>
         <p class="vs-record">${improved ? '🏅 Nový rekord trate: ' : 'Rekord trate: '}${record !== null ? formatTime(record) : '—'}</p>`,
       focus: 0,
       items: [

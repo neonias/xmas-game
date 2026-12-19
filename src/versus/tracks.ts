@@ -20,7 +20,29 @@ export type Track = {
   /** Rows of weapon boxes across the road, by distance along the route. */
   weaponBoxes: { at: number; lanes: number[] }[];
   obstacles?: ObstacleSpec[];
+  /** Eggs to collect: each one takes a second off its collector's time. */
+  eggs?: { at: number; lane: number }[];
 };
+
+/** One egg every 36 m along a leg, weaving across the road and clear of hazards, ramps and boxes. */
+function eggTrail(leg: 'eggs' | 'eggs-return', boxes: number[]) {
+  const plan = legPlan[leg];
+  const sign = Math.sign(plan.finish - plan.start);
+  const length = Math.abs(plan.finish - plan.start);
+  const lanes = [-1.8, 0.6, 1.8, -0.6];
+  const eggs: { at: number; lane: number }[] = [];
+  for (let d = 30, k = 0; d < length - 20; d += 36) {
+    const at = plan.start + sign * d;
+    if (plan.hazards.some((hazard) => Math.abs(hazard.at - at) < 6)) continue;
+    if (plan.route.moats.some((moat) => Math.abs(moat.at - at) < 16)) continue;
+    if (boxes.some((box) => Math.abs(box - at) < 5)) continue;
+    const limit = plan.route.halfWidth(at) - 1;
+    eggs.push({ at, lane: Math.max(-limit, Math.min(limit, lanes[k++ % lanes.length])) });
+  }
+  return eggs;
+}
+const toGrandmaBoxes = [100, 215, 400, 520, 655];
+const fromGrandmaBoxes = [655, 555, 395, 300, 165];
 
 const boxLanes = [-2.2, 0, 2.2];
 const narrowLanes = [-1.6, 0, 1.6];
@@ -32,24 +54,26 @@ export const tracks: Track[] = [
   {
     id: 'to-grandma',
     name: 'Ku babke',
-    description: 'Z domu cez potok až k babkinej bráne.',
+    description: 'Z domu cez potok až k babkinej bráne. Každé vajíčko ti uberie sekundu z času.',
     route: legPlan.eggs.route,
     scenery: 'eggs',
     start: legPlan.eggs.start,
     finish: EGG_FINISH,
     hazards: legPlan.eggs.hazards,
-    weaponBoxes: [100, 215, 400, 520, 655].map((at) => ({ at, lanes: boxLanes })),
+    weaponBoxes: toGrandmaBoxes.map((at) => ({ at, lanes: boxLanes })),
+    eggs: eggTrail('eggs', toGrandmaBoxes),
   },
   {
     id: 'from-grandma',
     name: 'Od babky',
-    description: 'Od babky dolu k potoku a späť domov.',
+    description: 'Od babky dolu k potoku a späť domov. Každé vajíčko ti uberie sekundu z času.',
     route: legPlan['eggs-return'].route,
     scenery: 'eggs',
     start: EGG_FINISH,
     finish: legPlan['eggs-return'].finish,
     hazards: legPlan['eggs-return'].hazards,
-    weaponBoxes: [655, 555, 395, 300, 165].map((at) => ({ at, lanes: boxLanes })),
+    weaponBoxes: fromGrandmaBoxes.map((at) => ({ at, lanes: boxLanes })),
+    eggs: eggTrail('eggs-return', fromGrandmaBoxes),
   },
   {
     // The way home runs over the first stretch again, so hazards and boxes stay off it (before ~200 m).
@@ -89,6 +113,10 @@ export const tracks: Track[] = [
       // Before the junction at Pohľad 3 two cows graze on the verges, and each steps into the road for its own player.
       { kind: 'cow', at: view3 - 40, side: 1, waitsFor: 0 },
       { kind: 'cow', at: view3 - 24, side: -1, waitsFor: 1 },
+      // Down the hill to the stream half the road is dug up: one-way traffic by a light, and a policeman.
+      { kind: 'roadworks', at: 282, length: 14, side: 1 },
+      // After Pohľad 3 the postwoman cycles down the middle of the road.
+      { kind: 'postwoman', from: view3 + 18, to: view4 - 15, startAt: view3 - 60 },
       // A yard dog on the left after Pohľad 3 chases racers for a bit.
       { kind: 'dog', at: view3 + 62, side: 1 },
       // On the way down to the church an old lady on her bench throws a slipper at speeders.

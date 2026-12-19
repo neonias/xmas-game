@@ -1,5 +1,5 @@
-import { Group, Mesh, Vector3 } from 'three';
-import { box, drum, grandmotherHead, grandmotherSweater, oval, rod } from '../art';
+import { Group, Mesh, MeshStandardMaterial, TorusGeometry, Vector3 } from 'three';
+import { box, drum, grandmotherHead, grandmotherSweater, oval, rod, signMaterial } from '../art';
 
 const castShadows = (group: Group) =>
   group.traverse((node) => {
@@ -140,6 +140,182 @@ export function hayBale() {
     const band = drum(group, 0x8f6b2e, x, 0, 0, 0.455, 0.03);
     band.rotation.z = Math.PI / 2;
   }
+  castShadows(group);
+  return group;
+}
+
+/** A simple standing villager: body colours, a cap, and a right arm that can be raised. Faces +Z. */
+function figure(coat: number, trousers: number, cap: number, capBrim = true) {
+  const group = new Group();
+  const skin = 0xe9b896;
+  oval(group, coat, 0, 1.12, 0, 0.21, 0.3, 0.14);
+  oval(group, trousers, 0, 0.82, 0, 0.17, 0.1, 0.1);
+  for (const side of [-1, 1]) {
+    rod(group, trousers, [side * 0.09, 0.8, 0], [side * 0.1, 0.08, 0.01], 0.065, true);
+    oval(group, 0x232323, side * 0.1, 0.05, 0.06, 0.06, 0.05, 0.11);
+  }
+  drum(group, skin, 0, 1.43, 0, 0.05, 0.1);
+  oval(group, skin, 0, 1.57, 0.01, 0.1, 0.12, 0.1);
+  for (const side of [-1, 1]) oval(group, 0x1d1d1d, side * 0.035, 1.59, 0.09, 0.012, 0.014, 0.01);
+  drum(group, cap, 0, 1.67, 0, 0.105, 0.07);
+  if (capBrim) box(group, cap, 0, 1.64, 0.1, 0.16, 0.015, 0.09);
+  // Left arm down; the right arm hangs from a shoulder pivot.
+  rod(group, coat, [-0.2, 1.32, 0], [-0.24, 0.92, 0.04], 0.055, true);
+  oval(group, skin, -0.245, 0.88, 0.05, 0.04, 0.045, 0.04);
+  const arm = new Group();
+  arm.position.set(0.2, 1.32, 0);
+  rod(arm, coat, [0, 0, 0], [0.04, -0.4, 0.04], 0.055, true);
+  oval(arm, skin, 0.045, -0.44, 0.05, 0.04, 0.045, 0.04);
+  group.add(arm);
+  castShadows(group);
+  return { group, arm };
+}
+
+/** The postwoman on her bicycle, with a yellow bag of letters. Faces +Z. */
+export function postwoman() {
+  const group = new Group();
+  const frame = 0x2f6fb5,
+    tyre = 0x1c1c1c;
+  const wheels = [-0.55, 0.55].map((z) => {
+    const wheel = new Group();
+    wheel.position.set(0, 0.34, z);
+    const rim = new Mesh(new TorusGeometry(0.32, 0.025, 6, 24), new MeshStandardMaterial({ color: tyre }));
+    rim.rotation.y = Math.PI / 2;
+    wheel.add(rim);
+    for (let i = 0; i < 4; i++) {
+      const spoke = box(wheel, 0xc8c8c8, 0, 0, 0, 0.01, 0.62, 0.01);
+      spoke.rotation.x = (i * Math.PI) / 4;
+    }
+    group.add(wheel);
+    return wheel;
+  });
+  rod(group, frame, [0, 0.34, -0.55], [0, 0.42, 0], 0.025);
+  rod(group, frame, [0, 0.42, 0], [0, 0.82, -0.18], 0.025);
+  rod(group, frame, [0, 0.82, -0.18], [0, 0.85, 0.42], 0.025);
+  rod(group, frame, [0, 0.42, 0], [0, 0.85, 0.42], 0.025);
+  rod(group, frame, [0, 0.85, 0.42], [0, 0.34, 0.55], 0.025);
+  box(group, 0x222222, 0, 0.9, -0.2, 0.14, 0.04, 0.24);
+  rod(group, 0x9a9a9a, [-0.24, 1.02, 0.4], [0.24, 1.02, 0.4], 0.018);
+  rod(group, 0x9a9a9a, [0, 0.85, 0.42], [0, 1.02, 0.4], 0.02);
+  // Basket of letters on the front.
+  box(group, 0x8a6a3e, 0, 0.92, 0.62, 0.34, 0.2, 0.26);
+  for (let i = 0; i < 5; i++) box(group, 0xf5f2e8, -0.12 + i * 0.06, 1.03, 0.62, 0.04, 0.12, 0.2).rotation.z = (i - 2) * 0.12;
+  // Rider: blue uniform, sitting.
+  const coat = 0x2a5d9c,
+    skin = 0xe9b896;
+  oval(group, coat, 0, 1.22, -0.1, 0.18, 0.26, 0.13).rotation.x = 0.25;
+  oval(group, 0x3a3f4a, 0, 0.95, -0.18, 0.16, 0.09, 0.12);
+  drum(group, skin, 0, 1.5, 0, 0.045, 0.09);
+  oval(group, skin, 0, 1.62, 0.02, 0.095, 0.115, 0.1);
+  oval(group, 0x6b3b22, 0, 1.68, -0.03, 0.11, 0.09, 0.1);
+  drum(group, 0x2a5d9c, 0, 1.73, 0, 0.1, 0.06);
+  box(group, 0x2a5d9c, 0, 1.71, 0.1, 0.15, 0.012, 0.08);
+  // Yellow post bag at her side.
+  box(group, 0xf2c230, -0.22, 1.0, -0.12, 0.08, 0.26, 0.3);
+  rod(group, 0x8f6b2e, [-0.2, 1.13, -0.12], [0.12, 1.4, -0.06], 0.012);
+  // Left arm to the handlebar; the right one can wave.
+  rod(group, coat, [-0.18, 1.38, -0.05], [-0.22, 1.02, 0.38], 0.045, true);
+  const arm = new Group();
+  arm.position.set(0.18, 1.38, -0.05);
+  rod(arm, coat, [0, 0, 0], [0.04, -0.36, 0.43], 0.045, true);
+  oval(arm, skin, 0.04, -0.38, 0.45, 0.035, 0.035, 0.035);
+  group.add(arm);
+  const legs = [-1, 1].map((side) => {
+    const leg = new Group();
+    leg.position.set(side * 0.1, 0.92, -0.16);
+    rod(leg, 0x3a3f4a, [0, 0, 0], [0, -0.32, 0.22], 0.05, true);
+    rod(leg, 0x3a3f4a, [0, -0.32, 0.22], [0, -0.55, 0.12], 0.04, true);
+    oval(leg, 0x222222, 0, -0.57, 0.16, 0.045, 0.035, 0.09);
+    group.add(leg);
+    return { leg, side };
+  });
+  castShadows(group);
+  return {
+    group,
+    /** Pedalling at `speed` m/s; `wave` 0–1 lifts the right arm off the bar to wave. */
+    animate(time: number, speed: number, wave: number) {
+      for (const wheel of wheels) wheel.rotation.x = (time * speed) / 0.34;
+      for (const { leg, side } of legs) leg.rotation.x = Math.sin(time * speed * 1.6 + (side > 0 ? 0 : Math.PI)) * 0.45;
+      arm.rotation.x = -wave * (1.9 + Math.sin(time * 12) * 0.25);
+      arm.rotation.z = wave * 0.4;
+    },
+  };
+}
+
+/** A road worker in an orange vest with a STOJ / CHOĎ paddle. */
+export function roadWorker() {
+  const { group, arm } = figure(0xf06d1f, 0x3c4450, 0xf5d10f, false);
+  box(group, 0xd8e04a, 0, 1.12, 0.145, 0.3, 0.04, 0.01);
+  const paddle = new Group();
+  paddle.position.set(0.05, -0.5, 0.06);
+  rod(paddle, 0x5a5a5a, [0, 0, 0], [0, 0.55, 0], 0.015);
+  const stop = box(paddle, signMaterial('STOJ', { color: '#ffffff', background: '#d42b2b' }), 0, 0.68, 0, 0.42, 0.28, 0.02);
+  const go = box(paddle, signMaterial('CHOĎ', { color: '#ffffff', background: '#2a9d4a' }), 0, 0.68, 0, 0.42, 0.28, 0.02);
+  arm.add(paddle);
+  return {
+    group,
+    /** Shows the red STOJ or the green CHOĎ side and holds the paddle up. */
+    set(red: boolean) {
+      stop.visible = red;
+      go.visible = !red;
+      arm.rotation.x = red ? -1.25 : -0.6;
+    },
+  };
+}
+
+/** A policeman with a cap; raises his arm to stop someone. */
+export function policeman() {
+  const { group, arm } = figure(0x2e4a3a, 0x24302a, 0x23362b);
+  box(group, 0xc9b25a, 0, 1.68, 0.11, 0.06, 0.03, 0.01);
+  return {
+    group,
+    raise(amount: number) {
+      arm.rotation.x = -amount * 2.6;
+    },
+  };
+}
+
+/** An orange traffic cone with a white band. */
+export function cone() {
+  const group = new Group();
+  drum(group, 0xf26a1b, 0, 0.36, 0, 0.17, 0.72, true);
+  drum(group, 0xf5f5f5, 0, 0.42, 0, 0.11, 0.1);
+  box(group, 0x2b2b2b, 0, 0.02, 0, 0.42, 0.04, 0.42);
+  castShadows(group);
+  return group;
+}
+
+/** A portable traffic light on a stand, red over green. */
+export function trafficLight() {
+  const group = new Group();
+  rod(group, 0x707070, [0, 0, 0], [0, 2.1, 0], 0.04);
+  box(group, 0x1c1c1c, 0, 2.45, 0, 0.32, 0.7, 0.24);
+  const lamp = (color: number, y: number) => {
+    const material = new MeshStandardMaterial({ color: 0x2a2a2a, emissive: color, emissiveIntensity: 0 });
+    const light = drum(group, material, 0, y, 0.13, 0.1, 0.04);
+    light.rotation.x = Math.PI / 2;
+    return material;
+  };
+  const red = lamp(0xff2a1a, 2.62);
+  const green = lamp(0x22ff55, 2.3);
+  castShadows(group);
+  return {
+    group,
+    set(stop: boolean) {
+      red.emissiveIntensity = stop ? 3 : 0;
+      red.color.setHex(stop ? 0xff2a1a : 0x2a2a2a);
+      green.emissiveIntensity = stop ? 0 : 3;
+      green.color.setHex(stop ? 0x2a2a2a : 0x22ff55);
+    },
+  };
+}
+
+/** A dug-up half of the road: a pit with a heap of earth. Centred, about 12 m by 2.6 m. */
+export function excavation(length: number, width: number) {
+  const group = new Group();
+  box(group, 0x3d2a1c, 0, 0.0, 0, width, 0.04, length);
+  box(group, 0x2a1c12, 0, 0.01, 0, width * 0.7, 0.04, length * 0.8);
+  for (let i = 0; i < 4; i++) oval(group, 0x6b4a2e, (i % 2 ? 0.3 : -0.3) * width, 0.25, -length * 0.35 + i * length * 0.22, 0.6, 0.35, 0.9);
   castShadows(group);
   return group;
 }

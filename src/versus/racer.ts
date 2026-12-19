@@ -21,6 +21,8 @@ export class Racer {
   hitsTaken = 0;
   crashes = 0;
   slicked = 0;
+  /** Eggs picked up; each takes a second off the finishing time. */
+  eggs = 0;
   /** Jump the camera to its place next frame instead of gliding, e.g. after a teleport. */
   snapCamera = false;
   private throwTime = THROW_TIME;

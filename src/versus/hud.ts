@@ -34,16 +34,18 @@ class PlayerHud {
   private readonly effects = new Map<ScreenEffect, { node: HTMLElement; time: number; length: number }>();
   private denied = 0;
   private slotKey = '';
+  private readonly eggs: HTMLElement | null;
 
-  constructor(parent: HTMLElement, racer: Racer) {
+  constructor(parent: HTMLElement, racer: Racer, eggs: boolean) {
     this.root = el('div', `vs-half vs-player-${racer.index}`, parent);
     this.root.style.setProperty('--player', playerColors[racer.index]);
-    for (const effect of ['dust', 'rainbow', 'flash', 'hit', 'feathers'] as const) {
+    for (const effect of ['dust', 'rainbow', 'flash', 'hit', 'feathers', 'letters'] as const) {
       this.effects.set(effect, { node: el('div', `vs-effect vs-${effect}`, this.root), time: 0, length: 1 });
     }
     const top = el('div', 'vs-top', this.root);
     this.place = el('strong', 'vs-place', top, '1.');
     el('span', 'vs-name', top, `${racer.name} · ${drivers[racer.driverId].name} · ${vehicles[racer.vehicleId].name}`);
+    this.eggs = eggs ? el('span', 'vs-eggs', top, '🥚 0') : null;
     this.time = el('span', 'vs-time', top, '0:00.0');
     this.message = el('div', 'vs-message', this.root);
     this.message.hidden = true;
@@ -73,6 +75,7 @@ class PlayerHud {
 
   update(dt: number, racer: Racer, raceTime: number, message: string | null) {
     this.place.textContent = `${racer.place}.`;
+    if (this.eggs) this.eggs.textContent = `🥚 ${racer.eggs}  −${racer.eggs} s`;
     this.time.textContent = formatTime(racer.finishTime ?? raceTime);
     this.speed.innerHTML = `<b>${Math.round(racer.kart.speed * 3.6)}</b> km/h`;
     this.nitro.style.width = `${Math.round(racer.kart.nitroCharge * 100)}%`;
@@ -119,9 +122,9 @@ export class VersusHud {
   private readonly countdown: HTMLElement;
   private readonly speech = new Map<Object3D, { text: string; time: number; height: number; color: string }>();
 
-  constructor(parent: HTMLElement, racers: readonly Racer[]) {
+  constructor(parent: HTMLElement, racers: readonly Racer[], eggs = false) {
     this.root = el('div', 'vs-hud', parent);
-    this.players = racers.map((racer) => new PlayerHud(this.root, racer));
+    this.players = racers.map((racer) => new PlayerHud(this.root, racer, eggs));
     el('div', 'vs-divider', this.root);
     const progress = el('div', 'vs-progress', this.root);
     el('span', 'vs-progress-flag', progress, '🏁');
@@ -178,9 +181,12 @@ export class VersusHud {
         const visible = head.z < 1 && Math.abs(head.x) < 1.2 && Math.abs(head.y) < 1.2;
         bubble.hidden = !visible;
         if (!visible) continue;
-        const x = Math.min(88, Math.max(12, ((head.x + 1) / 2) * 100));
+        // Keep the whole bubble inside this half of the screen.
+        const width = half.root.clientWidth,
+          margin = bubble.offsetWidth / 2 + 8;
+        const x = Math.min(width - margin, Math.max(margin, ((head.x + 1) / 2) * width));
         const y = Math.min(80, Math.max(14, ((1 - head.y) / 2) * 100));
-        bubble.style.left = `${x}%`;
+        bubble.style.left = `${x}px`;
         bubble.style.top = `${y}%`;
       }
     }

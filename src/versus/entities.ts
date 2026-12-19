@@ -24,7 +24,7 @@ export type RaceSound =
   | 'honk';
 
 /** Effects drawn over one player's half of the screen. */
-export type ScreenEffect = 'dust' | 'rainbow' | 'flash' | 'hit' | 'feathers';
+export type ScreenEffect = 'dust' | 'rainbow' | 'flash' | 'hit' | 'feathers' | 'letters';
 
 /** What weapons and abilities may use of the running race. */
 export interface RaceWorld {

@@ -1,4 +1,16 @@
-import { AnimationClip, AnimationMixer, Euler, Group, MathUtils, Mesh, Quaternion, Vector3, type Object3D } from 'three';
+import {
+  AnimationClip,
+  AnimationMixer,
+  BoxGeometry,
+  Euler,
+  Group,
+  MathUtils,
+  Mesh,
+  MeshStandardMaterial,
+  Quaternion,
+  Vector3,
+  type Object3D,
+} from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { sidecar } from '../art';
 import type { VehicleRig } from '../vehicles';
@@ -7,7 +19,19 @@ import { Cow } from './cow';
 import type { RaceWorld } from './entities';
 import type { Racer } from './racer';
 import { trackSign, type Track } from './tracks';
-import { benchGranny, goose, hayBale, kennel, slipper } from './village-folk';
+import {
+  benchGranny,
+  cone,
+  excavation,
+  goose,
+  hayBale,
+  kennel,
+  policeman,
+  postwoman,
+  roadWorker,
+  slipper,
+  trafficLight,
+} from './village-folk';
 
 /**
  * Things by and on the road that come alive during a race. A cow and the neighbour's tractor get in the
@@ -26,7 +50,14 @@ export type ObstacleSpec =
    * A tractor parked on the verge (`side`) at `from` sets off when player `waitsFor` passes `startAt`, and
    * drives to `to`, weaving and losing bales of straw.
    */
-  | { kind: 'hay'; from: number; to: number; startAt: number; waitsFor: 0 | 1; side: 1 | -1 };
+  | { kind: 'hay'; from: number; to: number; startAt: number; waitsFor: 0 | 1; side: 1 | -1 }
+  /** The postwoman sets off on her bicycle from `from` when the leading racer passes `startAt`, and rides to `to`. */
+  | { kind: 'postwoman'; from: number; to: number; startAt: number }
+  /**
+   * Roadworks: half the road dug up for `length` metres around `at` (on `side`), traffic on the other half
+   * by a light; whoever drives in on red is stopped by the policeman.
+   */
+  | { kind: 'roadworks'; at: number; length: number; side: 1 | -1 };
 
 type Context = {
   world: RaceWorld;
@@ -134,7 +165,11 @@ export class Obstacles {
                 ? this.granny(spec.at, spec.side)
                 : spec.kind === 'hay'
                   ? this.hay(world, spec)
-                  : this.geese(spec.at);
+                  : spec.kind === 'postwoman'
+                    ? this.postwoman(spec)
+                    : spec.kind === 'roadworks'
+                      ? this.roadworks(spec)
+                      : this.geese(spec.at);
       if (cartoon) toon(feature.object);
       this.group.add(feature.object);
       this.features.push(feature);
@@ -350,6 +385,182 @@ export class Obstacles {
    * The mayor on his tractor, a little ahead of the leading racer, weaving from side to side; a bale of
    * straw falls off the trailer at each swing, alternately left and right, and rolls back down the hill.
    */
+  /** The postwoman cycles slowly down the middle of the road; she waves at anyone who gets by, and running into her scatters the post. */
+  private postwoman(spec: Extract<ObstacleSpec, { kind: 'postwoman' }>): Feature {
+    const { from, to, startAt } = spec;
+    const route = this.track.route;
+    const sign = this.sign;
+    const rider = postwoman();
+    const group = new Group();
+    group.add(rider.group);
+    const speaker = new Group();
+    speaker.position.set(0, 1.85, 0);
+    rider.group.add(speaker);
+    const letters = new Group();
+    group.add(letters);
+    const flying: { mesh: Mesh; velocity: Vector3; spin: number; age: number }[] = [];
+    const speed = 5.5;
+    let state: 'waiting' | 'riding' | 'done' = 'waiting';
+    let ride = 0;
+    let wave = 0;
+    const greeted = new Set<Racer>();
+    const blocker = new Blocker(rider.group, sign, 0.9, 0.35, (dt, time, self) => {
+      const leader = self.racers.reduce<Racer | null>((best, racer) => (!best || racer.kart.progress > best.kart.progress ? racer : best), null);
+      if (state === 'waiting' && leader && (leader.kart.at - startAt) * sign >= 0) state = 'riding';
+      if (state === 'riding') {
+        ride += dt;
+        self.at = from + sign * speed * ride;
+        if ((self.at - to) * sign >= 0) state = 'done';
+      } else if (state === 'waiting') self.at = from;
+      // She keeps to the middle, wobbling a little; at the end she pulls in to the verge.
+      self.lane = state === 'done' ? -sign * (route.halfWidth(self.at) + 1.2) : Math.sin(ride * 1.3) * 0.25;
+      const point = route.coord(self.at, self.lane, 0.02);
+      rider.group.position.copy(point.position);
+      rider.group.rotation.y = point.yaw + (sign < 0 ? Math.PI : 0);
+      rider.group.rotation.z = Math.sin(ride * 1.3) * 0.05;
+      wave = Math.max(0, wave - dt * 0.7);
+      rider.animate(time, state === 'riding' ? speed : 0, wave);
+    });
+    const scatter = (racer: Racer, world: RaceWorld) => {
+      world.screen(racer, 'letters', 1.6);
+      world.sayAt(speaker, 'Jéj, moje listy!', 2, 0.1);
+      const paper = new MeshStandardMaterial({ color: 0xf8f5ea, side: 2 });
+      for (let i = 0; i < 14; i++) {
+        const mesh = new Mesh(new BoxGeometry(0.22, 0.005, 0.15), paper);
+        mesh.position.copy(rider.group.position).add(new Vector3(0, 1.1, 0));
+        letters.add(mesh);
+        flying.push({
+          mesh,
+          velocity: new Vector3((Math.random() - 0.5) * 5, 2 + Math.random() * 3, (Math.random() - 0.5) * 5),
+          spin: (Math.random() - 0.5) * 12,
+          age: 0,
+        });
+      }
+    };
+    return {
+      object: group,
+      update: (dt, time, context) => {
+        blocker.update(dt, time, {
+          ...context,
+          bump: (racer) => {
+            context.bump(racer);
+            scatter(racer, context.world);
+          },
+        });
+        for (const racer of context.racers) {
+          const behind = ahead(racer, blocker.at);
+          if (state === 'riding' && !greeted.has(racer) && behind < -1 && behind > -4) {
+            greeted.add(racer);
+            wave = 1.6;
+            context.world.sayAt(speaker, 'Dobrý deň!', 1.6, 0.1);
+          }
+        }
+        for (let i = flying.length - 1; i >= 0; i--) {
+          const letter = flying[i];
+          letter.age += dt;
+          letter.velocity.y -= 4 * dt;
+          letter.velocity.multiplyScalar(1 - dt * 0.8);
+          letter.mesh.position.addScaledVector(letter.velocity, dt);
+          letter.mesh.rotation.x += letter.spin * dt;
+          letter.mesh.rotation.z += letter.spin * 0.6 * dt;
+          const floor = route.terrainHeight(letter.mesh.position.z) + 0.03;
+          if (letter.mesh.position.y < floor) {
+            letter.mesh.position.y = floor;
+            letter.velocity.set(0, 0, 0);
+            letter.spin = 0;
+          }
+          if (letter.age > 8) {
+            letter.mesh.removeFromParent();
+            flying.splice(i, 1);
+          }
+        }
+      },
+    };
+  }
+
+  /** Half the road dug up, one-way traffic by a light; driving in on red gets you stopped by the policeman. */
+  private roadworks(spec: Extract<ObstacleSpec, { kind: 'roadworks' }>): Feature {
+    const { at, length, side } = spec;
+    const route = this.track.route;
+    const sign = this.sign;
+    const group = new Group();
+    const half = route.halfWidth(at);
+    // Lane side of the dug half for the racers' direction.
+    const dug = side * sign;
+    const pitLane = (dug * half) / 2;
+    const pitPoint = route.coord(at, pitLane, 0.03);
+    const pit = excavation(length - 1.5, half - 0.2);
+    pit.position.copy(pitPoint.position);
+    pit.rotation.y = pitPoint.yaw;
+    group.add(pit);
+    for (let d = -length / 2; d <= length / 2 + 0.01; d += 1.75) {
+      const marker = cone();
+      marker.position.copy(route.coord(at + d, dug * 0.15).position);
+      group.add(marker);
+    }
+    for (const end of [-1, 1]) {
+      for (let k = 0; k < 3; k++) {
+        const marker = cone();
+        marker.position.copy(route.coord(at + end * (length / 2 + 0.6), dug * (0.6 + k * 0.9)).position);
+        group.add(marker);
+      }
+    }
+    // Light and worker at the entrance, the policeman just past it, all on the open side's verge.
+    const entry = at - sign * (length / 2 + 2.5);
+    const verge = -dug * (half + 1.3);
+    const place = (object: Object3D, distance: number, lane: number) => {
+      const point = route.coord(distance, lane);
+      object.position.copy(point.position);
+      object.rotation.y = point.yaw + (sign < 0 ? 0 : Math.PI) + dug * sign * 0.6;
+      group.add(object);
+    };
+    const light = trafficLight();
+    place(light.group, entry, verge);
+    const worker = roadWorker();
+    place(worker.group, entry - sign * 1.5, verge - dug * 0.9);
+    const officer = policeman();
+    place(officer.group, entry + sign * 4, verge - dug * 0.4);
+    const speaker = new Group();
+    speaker.position.set(0, 1.85, 0);
+    officer.group.add(speaker);
+    // Green 4.5 s, red 3.5 s.
+    const green = 4.5,
+      red = 3.5;
+    const pitBlocker = new Blocker(new Group(), sign, length / 2, half / 2, (_dt, _time, self) => {
+      self.at = at;
+      self.lane = pitLane;
+    });
+    const passed = new Map<Racer, number>();
+    let raise = 0;
+    return {
+      object: group,
+      update: (dt, time, context) => {
+        const stop = time % (green + red) >= green;
+        light.set(stop);
+        worker.set(stop);
+        raise = Math.max(0, raise - dt * 0.6);
+        officer.raise(raise);
+        pitBlocker.update(dt, time, context);
+        for (const racer of context.racers) {
+          const kart = racer.kart;
+          const before = passed.get(racer) ?? kart.at;
+          passed.set(racer, kart.at);
+          // Into the one-way stretch on red: the policeman stops you.
+          const crossed = (before - entry) * sign < 0 && (kart.at - entry) * sign >= 0;
+          if (crossed && stop && kart.height < 1) {
+            kart.speed = 0;
+            kart.bump();
+            kart.stunned = Math.max(kart.stunned, 1.4);
+            raise = 1.5;
+            context.world.sayAt(speaker, 'Stoj! Na červenú sa nejde!', 2.4, 0.1);
+            context.world.sound('whistle', racer);
+            racer.crashes++;
+          }
+        }
+      },
+    };
+  }
+
   /** When the last hay tractor set off, so two never pull out at the same moment. */
   private hayStart = -Infinity;
 

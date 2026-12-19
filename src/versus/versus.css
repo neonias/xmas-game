@@ -536,3 +536,21 @@
     radial-gradient(ellipse 7% 3% at 88% 38%, #fffdf6 60%, transparent 62%),
     #ffffff33;
 }
+.vs-eggs {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #0d1a16b8;
+  font-size: 0.85rem;
+  font-weight: 750;
+  white-space: pre;
+}
+.vs-letters {
+  background:
+    linear-gradient(20deg, transparent 47%, #c8c2b0 48%, transparent 49%) 18% 22% / 22% 16% no-repeat,
+    linear-gradient(#fbf8ef, #fbf8ef) 18% 22% / 22% 16% no-repeat,
+    linear-gradient(#f4f0e4, #f4f0e4) 70% 30% / 18% 13% no-repeat,
+    linear-gradient(#fbf8ef, #fbf8ef) 44% 58% / 24% 17% no-repeat,
+    linear-gradient(#f4f0e4, #f4f0e4) 82% 70% / 16% 12% no-repeat,
+    linear-gradient(#fbf8ef, #fbf8ef) 12% 74% / 20% 14% no-repeat,
+    #ffffff22;
+}
