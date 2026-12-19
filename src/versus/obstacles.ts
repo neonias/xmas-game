@@ -15,7 +15,8 @@ import { benchGranny, goose, kennel, slipper } from './village-folk';
  * speeding past; geese by the nursery school scatter in a cloud of feathers.
  */
 export type ObstacleSpec =
-  | { kind: 'cow'; at: number }
+  /** Grazes on the verge on `side` and steps into the lane of the racer `waitsFor` (player index) as they come. */
+  | { kind: 'cow'; at: number; side: 1 | -1; waitsFor: 0 | 1 }
   | { kind: 'tractor'; from: number; to: number; speed: number }
   /** `side` 1 is the left of the road for the racers, −1 the right. */
   | { kind: 'dog'; at: number; side: 1 | -1 }
@@ -75,6 +76,8 @@ class SeatedNeighbor extends Group {
 class Blocker implements Feature {
   at = 0;
   lane = 0;
+  /** The race's racers, for movers that react to them. */
+  racers: readonly Racer[] = [];
   private readonly touching = new Set<Racer>();
 
   constructor(
@@ -86,6 +89,7 @@ class Blocker implements Feature {
   ) {}
 
   update(dt: number, time: number, { racers, bump }: Context) {
+    this.racers = racers;
     this.move(dt, time, this);
     for (const racer of racers) {
       const kart = racer.kart;
@@ -116,7 +120,7 @@ export class Obstacles {
     for (const spec of track.obstacles ?? []) {
       const feature =
         spec.kind === 'cow'
-          ? this.cow(spec.at)
+          ? this.cow(spec.at, spec.side, spec.waitsFor)
           : spec.kind === 'tractor'
             ? this.tractor(world, spec.from, spec.to, spec.speed)
             : spec.kind === 'dog'
@@ -135,29 +139,46 @@ export class Obstacles {
     for (const feature of this.features) feature.update(dt, time, context);
   }
 
-  private cow(at: number): Feature {
+  /** A cow that waits on the verge for one racer and walks into their lane as they come; then back to graze. */
+  private cow(at: number, side: 1 | -1, waitsFor: 0 | 1): Feature {
     const cow = new Cow();
     const route = this.track.route;
-    const reach = route.halfWidth(at) + 1.6;
-    // Across the road and back at an amble, with a pause to graze on each verge.
-    const walk = 1.1,
-      graze = 2.5;
-    const crossing = (2 * reach) / walk;
-    const cycle = 2 * (crossing + graze);
-    return new Blocker(cow, this.sign, 0.5, 1.1, (_dt, time, self) => {
-      const t = (time + crossing * 0.35) % cycle;
-      let lane: number, heading: number, pace: number;
-      if (t < crossing) [lane, heading, pace] = [-reach + walk * t, 1, 1];
-      else if (t < crossing + graze) [lane, heading, pace] = [reach, 1, 0];
-      else if (t < 2 * crossing + graze) [lane, heading, pace] = [reach - walk * (t - crossing - graze), -1, 1];
-      else [lane, heading, pace] = [-reach, -1, 0];
+    const halfWidth = route.halfWidth(at);
+    const verge = side * this.sign * (halfWidth + 1.6);
+    const walk = 1.9;
+    let state: 'grazing' | 'entering' | 'standing' | 'leaving' = 'grazing';
+    let lane = verge;
+    let target = verge;
+    let done = false;
+    return new Blocker(cow, this.sign, 0.5, 1.1, (dt, time, self) => {
+      const racer = self.racers[waitsFor];
+      if (racer) {
+        const distance = ahead(racer, at);
+        if (state === 'grazing' && !done && distance < 55 && distance > 8) {
+          // Into the lane the racer is in now, leaving room to get by on one side.
+          target = MathUtils.clamp(racer.kart.lane, -halfWidth + 1.2, halfWidth - 1.2);
+          state = 'entering';
+          done = true;
+        }
+        if ((state === 'entering' || state === 'standing') && distance < -6) {
+          state = 'leaving';
+          target = verge;
+        }
+      }
+      const goal = state === 'grazing' ? verge : target;
+      const step = MathUtils.clamp(goal - lane, -walk * dt, walk * dt);
+      lane += step;
+      const moving = Math.abs(step) > 1e-4;
+      if (state === 'entering' && !moving) state = 'standing';
+      if (state === 'leaving' && !moving) state = 'grazing';
       self.at = at;
       self.lane = lane;
       const point = route.coord(at, lane);
       cow.position.copy(point.position);
-      // Walking towards +lane means facing the road's side vector.
-      cow.rotation.y = point.yaw + (heading > 0 ? -Math.PI / 2 : Math.PI / 2);
-      cow.animate(time, pace);
+      // Facing the way she walks, otherwise towards the middle of the road.
+      const towards = moving ? Math.sign(step) : -Math.sign(verge);
+      cow.rotation.y = point.yaw + (towards > 0 ? -Math.PI / 2 : Math.PI / 2);
+      cow.animate(time, moving ? 1 : 0);
     });
   }
 

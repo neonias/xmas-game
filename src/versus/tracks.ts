@@ -82,8 +82,9 @@ export const tracks: Track[] = [
       { kind: 'tractor', from: turn + 25, to: view2 - 22, speed: 4.5 },
       // Geese graze on the road by the nursery school.
       { kind: 'geese', at: nurserySchool },
-      // A cow crosses just before the junction at Pohľad 3.
-      { kind: 'cow', at: view3 - 32 },
+      // Before the junction at Pohľad 3 two cows graze on the verges, and each steps into the road for its own player.
+      { kind: 'cow', at: view3 - 40, side: 1, waitsFor: 0 },
+      { kind: 'cow', at: view3 - 24, side: -1, waitsFor: 1 },
       // A yard dog on the left after Pohľad 3 chases racers for a bit.
       { kind: 'dog', at: view3 + 62, side: 1 },
       // On the way down to the church an old lady on her bench throws a slipper at speeders.
