@@ -1,5 +1,6 @@
 import { CylinderGeometry, MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { sidecar } from '../../art';
+import { createDog, dogFor } from '../../dogs';
 import type { AbilityDef } from './ability';
 
 const ARRIVE = 0.9;
@@ -8,7 +9,7 @@ const LEAVE = 1;
 const DOG_SCALE = 2.3;
 const up = new Vector3(0, 1, 0);
 
-/** Janko whistles; the dog dashes in, catches the rope and pulls him faster for five seconds. */
+/** The driver whistles; their dog (Ela for Mato, Penny for Luky, Raya for the rest) dashes in, catches the rope and pulls him faster for five seconds. */
 export const dogTow: AbilityDef = {
   id: 'dog-tow',
   name: 'Pes na lane',
@@ -17,7 +18,8 @@ export const dogTow: AbilityDef = {
   cooldown: 11,
   start(owner, world) {
     const rig = owner.rig;
-    const { dog, dogPose } = sidecar(new Vector3(), new Vector3());
+    const { dog, dogPose, setDog } = sidecar(new Vector3(), new Vector3());
+    setDog(createDog(dogFor(owner.driverId), world.cartoon));
     dog.removeFromParent();
     dog.position.set(0, 0, 0);
     dog.scale.setScalar(DOG_SCALE);

@@ -34,6 +34,8 @@ export interface RaceWorld {
   /** Scene group for entity meshes. */
   readonly effects: Group;
   readonly clock: number;
+  /** The cartoon theme is on: models brought in mid-race take its look. */
+  readonly cartoon: boolean;
   spawn(entity: Entity): void;
   sound(kind: RaceSound, racer?: Racer): void;
   /** Perhaps the village loudspeaker comments on it: by chance, never too often. */

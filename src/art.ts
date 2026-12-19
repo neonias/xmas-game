@@ -18,6 +18,7 @@ import {
   Vector3,
 } from 'three';
 import { bulb } from './lights';
+import type { ModelDog } from './dogs';
 
 let winterArt = false;
 let cartoonArt = false;
@@ -505,12 +506,17 @@ export function sidecar(frontMount: Vector3, rearMount: Vector3) {
   oval(g, 0xac3431, 0.813, 0.395, -0.733, 0.085, 0.035, 0.023);
   const dog = new Group();
   dog.position.set(0.785, 0.548, -0.21);
+  // Raya, drawn here; setDog swaps in a loaded model dog (Ela, Penny) in her place.
+  const raya = new Group();
+  raya.name = 'Raya';
+  dog.add(raya);
+  let model: ModelDog | null = null;
   const coat = 0x262b2c,
     white = 0xf5eee0;
-  const torso = oval(dog, coat, 0, 0.116, -0.076, 0.134, 0.18, 0.166);
-  const chest = oval(dog, white, 0, 0.197, 0.038, 0.112, 0.151, 0.117);
+  const torso = oval(raya, coat, 0, 0.116, -0.076, 0.134, 0.18, 0.166);
+  const chest = oval(raya, white, 0, 0.197, 0.038, 0.112, 0.151, 0.117);
   const head = new Group();
-  dog.add(head);
+  raya.add(head);
   oval(head, coat, 0, 0.352, 0.062, 0.117, 0.123, 0.119);
   oval(head, white, 0.008, 0.342, 0.143, 0.042, 0.092, 0.055);
   oval(head, white, 0, 0.313, 0.18, 0.069, 0.053, 0.098);
@@ -534,7 +540,7 @@ export function sidecar(frontMount: Vector3, rearMount: Vector3) {
       rod(shin, white, [0, 0, 0], [0, -0.142, hind ? -0.043 : 0], 0.027, true);
       oval(shin, white, 0, -0.143, hind ? -0.023 : 0.025, 0.042, 0.027, 0.056);
       root.add(shin);
-      dog.add(root);
+      raya.add(root);
       legs.push({ root, shin, hind, side: sign });
     }
   }
@@ -542,8 +548,12 @@ export function sidecar(frontMount: Vector3, rearMount: Vector3) {
   rod(tail, coat, [0, 0, 0], [0.072, 0.058, -0.155], 0.039);
   rod(tail, coat, [0.072, 0.058, -0.155], [0.135, 0.093, -0.255], 0.034, true);
   oval(tail, white, 0.132, 0.092, -0.253, 0.039, 0.027, 0.062).rotation.y = -0.52;
-  dog.add(tail);
+  raya.add(tail);
   function dogPose(time: number, stance: number, bark = 0, stride = 0, leap = 0) {
+    if (model) {
+      model.pose(time, stance, bark, stride, leap);
+      return;
+    }
     torso.scale.set(0.134, MathUtils.lerp(0.18, 0.132, stance), MathUtils.lerp(0.166, 0.267, stance));
     torso.position.set(0, 0.116 + stance * 0.245, -0.076 - stance * 0.072);
     chest.position.set(0, 0.197 + stance * 0.173, 0.038 + stance * 0.102);
@@ -570,13 +580,21 @@ export function sidecar(frontMount: Vector3, rearMount: Vector3) {
     tongue.position.y = 0.258 - bark * 0.022;
   }
   dogPose(0, 0);
+  /** Puts a model dog in Raya's place, or brings Raya back with null. */
+  function setDog(next: ModelDog | null) {
+    if (model) model.root.removeFromParent();
+    model = next;
+    raya.visible = !next;
+    if (next) dog.add(next.root);
+    dogPose(0, 0);
+  }
   // The sidecar body is its own group so other vehicles can carry the dog without it.
   const shell = new Group();
   shell.name = 'Sidecar';
   for (const part of [...g.children]) shell.add(part);
   g.add(shell, dog);
   g.visible = false;
-  return { group: g, shell, wheel, dog, dogPose };
+  return { group: g, shell, wheel, dog, dogPose, setDog };
 }
 
 export function exhaust() {

@@ -1,4 +1,5 @@
 import type { Object3D } from 'three';
+import { dogFor, preloadDog } from '../dogs';
 import type { ScooterAudio } from '../audio';
 import { drivers, type DriverId } from '../driver-options';
 import { vehicles, type VehicleId } from '../vehicle-specs';
@@ -51,6 +52,10 @@ export class VersusRace implements RaceWorld {
   private lastShove = -1;
   private disposed = false;
 
+  get cartoon() {
+    return this.world.currentTheme === 'cartoon';
+  }
+
   private constructor(
     private readonly world: World,
     readonly track: Track,
@@ -78,7 +83,14 @@ export class VersusRace implements RaceWorld {
   }
 
   private async build() {
-    const models = await Promise.all(this.setup.map((player) => this.world.createDriver(player.driver)));
+    const cartoon = this.world.currentTheme === 'cartoon';
+    const [models] = await Promise.all([
+      Promise.all(this.setup.map((player) => this.world.createDriver(player.driver))),
+      // Dogs come in mid-race (the dog-tow ability), so their models are ready before the start.
+      ...this.setup.map((player) =>
+        preloadDog(dogFor(player.driver), cartoon).catch((error: unknown) => console.warn('Psa sa nepodarilo načítať.', error)),
+      ),
+    ]);
     this.racers = this.setup.map((player, i) => {
       const index = i as 0 | 1;
       const vehicleRig = this.world.createVehicle(player.vehicle);

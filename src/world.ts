@@ -100,6 +100,7 @@ import { loadModel } from './packed-asset';
 import { Hippo } from './hippo';
 import { Driver } from './driver';
 import { drivers, type DriverId } from './driver-options';
+import { dogFor, loadDog } from './dogs';
 import { Sister } from './sister';
 import { GrandmotherRacer } from './grandmother-racer';
 import { MoatStage } from './moat-art';
@@ -1174,6 +1175,7 @@ export class World {
   private readonly body = new Group();
   private driver: Driver;
   private currentDriver: DriverId;
+  private dogRequest = 0;
   private readonly driverModels = new Map<string, ReturnType<typeof makeDriver>>();
   private upgrade: Upgrade | null = null;
   private readonly grandmotherRacer = new GrandmotherRacer();
@@ -1287,6 +1289,7 @@ export class World {
     };
     this.passenger = sidecar(named('Sidecar front mount').position, named('Sidecar rear mount').position);
     this.moatStage = new MoatStage(this.rig, this.passenger);
+    void this.syncDog();
     this.scene.add(this.moatStage);
     this.realmSetup();
     this.mirka = driver.mirka;
@@ -1432,6 +1435,7 @@ export class World {
     this.moatStage.setFestive(theme === 'winter');
     this.hippo.setFestive(theme === 'winter');
     this.applyAtmosphere();
+    void this.syncDog();
     // Switch to or from the driver's cartoon model; the rest of the ride carries on meanwhile.
     void this.selectDriver(this.currentDriver, this.upgrade).catch((error: unknown) =>
       console.warn('Vodiča pre túto tému sa nepodarilo načítať.', error),
@@ -1729,6 +1733,7 @@ export class World {
     this.driver = next;
     this.currentDriver = id;
     this.mirka = mirka;
+    void this.syncDog();
     for (const [theme, realms] of Object.entries(this.realms)) {
       for (const realm of Object.values(realms)) {
         this.placeResident(realm, theme as Theme);
@@ -1736,6 +1741,18 @@ export class World {
       }
     }
     this.setUpgrade(upgrade);
+    this.syncToon();
+  }
+
+  /** Mato brings Ela and Luky brings Penny to the sidecar; the others ride with Raya. */
+  private async syncDog() {
+    const request = ++this.dogRequest;
+    const dog = await loadDog(dogFor(this.currentDriver), this.theme === 'cartoon').catch((error: unknown) => {
+      console.warn('Psa sa nepodarilo načítať.', error);
+      return null;
+    });
+    if (request !== this.dogRequest) return;
+    this.passenger.setDog(dog);
     this.syncToon();
   }
 

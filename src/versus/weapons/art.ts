@@ -177,7 +177,7 @@ export function portalMesh() {
   return { holder, ring: group };
 }
 
-/** Patrik's wooden mallet with a brass band, thrown end over end. */
+/** Paťo's wooden mallet with a brass band, thrown end over end. */
 export function gavelMesh() {
   const group = new Group();
   const tumble = new Group();

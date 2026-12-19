@@ -39,6 +39,8 @@ export const versusDrivers: Record<DriverId, VersusDriver> = {
   janka: { id: 'janka', defaultVehicle: 'unicorn', weapons: ['snowball'], ability: 'teleport', color: '#c75fd1' },
   mirka: { id: 'mirka', defaultVehicle: 'vacuum', weapons: ['snowball'], ability: 'muscle-push', color: '#5fb86a' },
   patrik: { id: 'patrik', defaultVehicle: 'scooter', weapons: ['snowball'], ability: 'gavel-throw', color: '#b08a3e' },
+  luky: { id: 'luky', defaultVehicle: 'scooter', weapons: ['snowball'], ability: 'dog-tow', color: '#e3a23b' },
+  mato: { id: 'mato', defaultVehicle: 'scooter', weapons: ['snowball'], ability: 'dog-tow', color: '#2fb3a6' },
 };
 export const versusDriverIds = Object.keys(versusDrivers) as DriverId[];
 

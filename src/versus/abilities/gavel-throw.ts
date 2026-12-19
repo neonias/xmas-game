@@ -6,7 +6,7 @@ const DURATION = 0.8;
 const RELEASE = 0.3;
 export const GAVEL_LINE = 'V mene Slovenskej republiky, stoj!';
 
-/** Patrik calls out and throws his mallet; it steers itself to the rival ahead and stops them for a moment. */
+/** Paťo calls out and throws his mallet; it steers itself to the rival ahead and stops them for a moment. */
 export const gavelThrow: AbilityDef = {
   id: 'gavel-throw',
   name: 'Kladivko',
