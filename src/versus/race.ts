@@ -5,6 +5,7 @@ import { drivers, type DriverId } from '../driver-options';
 import { vehicles, type VehicleId } from '../vehicle-specs';
 import type { World } from '../world';
 import { abilities } from './abilities';
+import { elzaFor, preloadElza } from './abilities/elza-model';
 import { Announcer, type Announcement } from './announcer';
 import { WeaponBoxes } from './boxes';
 import { EggField } from './eggs';
@@ -90,6 +91,10 @@ export class VersusRace implements RaceWorld {
       ...this.setup.map((player) =>
         preloadDog(dogFor(player.driver), cartoon).catch((error: unknown) => console.warn('Psa sa nepodarilo načítať.', error)),
       ),
+      // So is Elza, whom Mato turns into (the ice-queen ability).
+      this.setup.some((player) => versusDrivers[player.driver].ability === 'ice-queen')
+        ? preloadElza(cartoon).catch((error: unknown) => console.warn('Elzu sa nepodarilo načítať.', error))
+        : null,
     ]);
     this.racers = this.setup.map((player, i) => {
       const index = i as 0 | 1;
@@ -106,6 +111,7 @@ export class VersusRace implements RaceWorld {
       );
       const racer = new Racer(index, player.device, player.driver, player.vehicle, kart, rig, loadout);
       racer.world = this;
+      if (driver.ability === 'ice-queen') elzaFor(rig, cartoon);
       return racer;
     });
     const theme = this.world.currentTheme;
@@ -120,6 +126,7 @@ export class VersusRace implements RaceWorld {
     this.hud = new VersusHud(this.root, this.racers, !!this.eggField);
     for (const [i, audio] of this.audios.entries()) {
       audio.unlock();
+      if (this.racers[i]?.profile.ability === 'ice-queen') audio.loadElzaMusic();
       audio.setVehicleSound(this.racers[i]?.rig.vehicle.sound ?? 'scooter');
     }
     // One loudspeaker for both players, through the first player's audio (it plays unpanned).
@@ -191,6 +198,12 @@ export class VersusRace implements RaceWorld {
           [392, 0.26, 0.12, 0.09],
           [330, 0.36, 0.13, 0.16],
         ]);
+        break;
+      case 'elza':
+        audio.elzaMusic(true);
+        break;
+      case 'elza-end':
+        audio.elzaMusic(false);
         break;
       case 'denied':
         audio.jingle([[208, 0, 0.07, 0.13]]);
@@ -273,11 +286,15 @@ export class VersusRace implements RaceWorld {
       this.step(STEP, devices);
     }
     for (const racer of this.racers) racer.loadout.update(dt);
-    this.entities = this.entities.filter((entity) => {
+    // Entities may spawn others while they update (a dish leaves its shards): those join the new list.
+    const current = this.entities;
+    this.entities = [];
+    const survivors = current.filter((entity) => {
       const alive = entity.update(dt);
       if (!alive) entity.dispose();
       return alive;
     });
+    this.entities = [...survivors, ...this.entities];
     this.boxes.update(dt);
     this.eggField?.update();
     this.scene.obstacles.update(dt, Math.max(0, this.time), this.racers, this, (racer) => {

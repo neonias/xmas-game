@@ -4,6 +4,7 @@ import fightMusicUrl from '../assets/audio/music-fight.mp3';
 import festiveMusicUrl from '../assets/audio/xmas-song.mp3';
 import cartoonMusicUrl from '../assets/audio/simpsons-theme.mp3';
 import vacuumUrl from '../assets/audio/vacuum-cleaner.mp3';
+import elzaMusicUrl from '../assets/audio/mato-elza-effect.mp3';
 import { assetUrl, audioElement, pauseAudio, playAudio } from './packed-asset';
 
 export type ThemeTrack = 'xmas' | 'cartoon';
@@ -110,6 +111,7 @@ export class ScooterAudio {
   private lastScheduledRpm = 0;
   private readonly recordings = new Map<string, AudioBuffer | Promise<void>>();
   private recording?: AudioBufferSourceNode;
+  private elzaMusicPlaying?: { source: AudioBufferSourceNode; level: GainNode };
   muted = false;
   /** Stereo position of everything this instance plays: -1 left, 1 right. The race mode gives each player a side. */
   pan = 0;
@@ -206,9 +208,56 @@ export class ScooterAudio {
     this.recording = undefined;
   }
 
+  /** Decodes Mato's transformation music ahead, for the race (see `elzaMusic`). */
+  loadElzaMusic() {
+    this.loadRecordings([elzaMusicUrl]);
+  }
+
+  /**
+   * Mato turns into Elza in the race: starts her music through this player's side, or with `false`
+   * fades it out over `fade` seconds and stops it. Unlike `playRecording` it leaves the loudspeaker alone.
+   */
+  elzaMusic(playing: boolean, fade = 0.6) {
+    const context = this.context;
+    const current = this.elzaMusicPlaying;
+    if (current && context) {
+      const now = context.currentTime;
+      const gain = current.level.gain;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(gain.value, now);
+      gain.linearRampToValueAtTime(0, now + (playing ? 0.05 : fade));
+      try {
+        current.source.stop(now + (playing ? 0.05 : fade) + 0.02);
+      } catch {
+        // Already stopped.
+      }
+      this.elzaMusicPlaying = undefined;
+    }
+    if (!playing || !context || this.muted) return;
+    const buffer = this.recordings.get(elzaMusicUrl);
+    if (!(buffer instanceof AudioBuffer)) {
+      // Not decoded yet: load it for the next time rather than start late.
+      this.loadElzaMusic();
+      return;
+    }
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    const level = context.createGain();
+    level.gain.value = 0.9;
+    source.connect(level).connect(this.out(context));
+    source.onended = () => {
+      if (this.elzaMusicPlaying?.source === source) this.elzaMusicPlaying = undefined;
+    };
+    source.start();
+    this.elzaMusicPlaying = { source, level };
+  }
+
   toggle() {
     this.muted = !this.muted;
-    if (this.muted) this.stopRecording();
+    if (this.muted) {
+      this.stopRecording();
+      this.elzaMusic(false, 0.05);
+    }
     try {
       localStorage.setItem(preference, this.muted ? '1' : '0');
     } catch {

@@ -22,7 +22,10 @@ export type RaceSound =
   | 'bark'
   | 'denied'
   | 'muscle'
-  | 'honk';
+  | 'honk'
+  /** Mato turns into Elza: her music starts; 'elza-end' fades it out. */
+  | 'elza'
+  | 'elza-end';
 
 /** Effects drawn over one player's half of the screen. */
 export type ScreenEffect = 'dust' | 'rainbow' | 'flash' | 'hit' | 'feathers' | 'letters';

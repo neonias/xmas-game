@@ -2,7 +2,9 @@ import type { AbilityId } from '../profiles';
 import type { AbilityDef } from './ability';
 import { dishThrow } from './dish-throw';
 import { dogTow } from './dog-tow';
+import { flowerSeed } from './flower-seed';
 import { gavelThrow } from './gavel-throw';
+import { iceQueen } from './ice-queen';
 import { musclePush } from './muscle-push';
 import { teleport } from './teleport';
 
@@ -14,4 +16,6 @@ export const abilities: Record<AbilityId, AbilityDef> = {
   'muscle-push': musclePush,
   teleport,
   'gavel-throw': gavelThrow,
+  'flower-seed': flowerSeed,
+  'ice-queen': iceQueen,
 };

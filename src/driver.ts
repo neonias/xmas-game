@@ -77,6 +77,7 @@ export class Driver extends Group {
   private portraitUrl?: string;
   private readonly face: Mesh[] = [];
   private readonly headgear;
+  private readonly pack: Group;
   private readonly canister = fuelCanister();
   private readonly wrench = wrench();
   private readonly tape = tapeRoll();
@@ -151,6 +152,7 @@ export class Driver extends Group {
     const pack = rucksack();
     pack.position.set(0, -0.035, -0.139);
     this.chest.add(pack);
+    this.pack = pack;
     this.headgear = id === 'janka' ? pikachuCap() : helmet();
     if (id !== 'janka') {
       this.headgear.position.set(0, 0.058, 0.01);
@@ -182,6 +184,11 @@ export class Driver extends Group {
   setHelmet(wearingHelmet: boolean) {
     this.headgear.visible = wearingHelmet;
     for (const mesh of this.face) mesh.visible = !wearingHelmet;
+  }
+
+  /** Shows or hides the rucksack on the back (a costume with a cape hides it). */
+  setRucksack(visible: boolean) {
+    this.pack.visible = visible;
   }
 
   portrait(renderer: WebGLRenderer) {

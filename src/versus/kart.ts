@@ -34,6 +34,8 @@ export class KartPhysics {
   stunned = 0;
   /** Seconds the tyres keep sliding after a slick. */
   slipping = 0;
+  /** Seconds left of being held fast (Luky's flower): no speed, no steering. */
+  held = 0;
   /** Seconds left of immunity to hits and slicks. */
   immune = 0;
   /** Seconds left of immunity to slicks only. */
@@ -84,6 +86,17 @@ export class KartPhysics {
     return true;
   }
 
+  /** Something grabs the kart and holds it still for `seconds` (Luky's flower), unless immune. */
+  hold(seconds: number) {
+    if (this.immune > 0) return false;
+    this.held = Math.max(this.held, seconds);
+    this.speed = 0;
+    this.slide = 0;
+    this.boosting = false;
+    this.recovery = Math.max(this.recovery, 0.5);
+    return true;
+  }
+
   /** A slick on the road: the tyres break loose and the kart drifts to one side. */
   applySlick(push: number) {
     if (this.immune > 0 || this.slickProof > 0 || this.airborne) return false;
@@ -129,20 +142,21 @@ export class KartPhysics {
     this.slipping = Math.max(0, this.slipping - dt);
     this.immune = Math.max(0, this.immune - dt);
     this.slickProof = Math.max(0, this.slickProof - dt);
+    this.held = Math.max(0, this.held - dt);
     for (const boost of this.boosts) boost.time -= dt;
     this.boosts = this.boosts.filter((boost) => boost.time > 0);
-    if (this.finished || !running) {
+    if (this.finished || !running || this.held > 0) {
       // Before the start and after the finish the kart rolls to a stop.
       input = { throttle: false, brake: this.finished, steer: 0, nitro: false };
     }
 
     this.steer = MathUtils.damp(this.steer, input.steer, 8, dt);
     const extraBoost = this.boosts.some((boost) => boost.nitro);
-    this.boosting = extraBoost || (input.nitro && !input.brake && this.nitroCharge > 0 && this.stunned === 0);
+    this.boosting = this.held === 0 && (extraBoost || (input.nitro && !input.brake && this.nitroCharge > 0 && this.stunned === 0));
     if (this.boosting && !extraBoost) this.nitroCharge = Math.max(0, this.nitroCharge - dt / 2.4);
     else if (!input.nitro) this.nitroCharge = Math.min(1, this.nitroCharge + dt / 6);
 
-    const pulled = this.boosts.length > 0 && !extraBoost;
+    const pulled = this.boosts.length > 0 && !extraBoost && this.held === 0;
     const throttle = input.throttle || this.boosting || pulled;
     const patch = this.icy && !this.airborne && this.height < 0.05 ? iceAt(this.route, this.at, this.lane) : undefined;
     this.onIce = !!patch;
@@ -154,6 +168,7 @@ export class KartPhysics {
       (input.brake && !pulled ? 27 : this.boosting || pulled ? 20 : throttle ? this.stats.accel : 4.4) *
       (patch ? 0.4 : 1);
     this.speed += MathUtils.clamp(targetSpeed - this.speed, -rate * dt * (this.stunned > 0 ? 3 : 1), rate * dt);
+    if (this.held > 0) this.speed = 0;
     const previous = this.at;
     const previousLane = this.lane;
     this.at += this.sign * this.speed * dt;

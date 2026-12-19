@@ -31,13 +31,15 @@ export class RiderRig {
   private ready = false;
   private steerNow = 0;
   private extent?: Box3;
+  private current: Driver;
 
   constructor(
     readonly vehicle: VehicleRig,
-    readonly driver: Driver,
+    driver: Driver,
     color: number,
     markerLayer: number,
   ) {
+    this.current = driver;
     this.group.add(this.body);
     this.body.add(vehicle.root, driver, this.flame, this.headlight, this.headlight.target);
     this.flame.position.copy(vehicle.exhaust);
@@ -99,6 +101,35 @@ export class RiderRig {
     const back = new Vector3(0, 0, -1).applyQuaternion(this.group.quaternion);
     const carry = back.clone().multiplyScalar(-kart.speed);
     this.trail.update(dt, kart.boosting ? vehicle.nitro : null, nozzle, back, carry);
+  }
+
+  /** The rider on the seat now; `setDriver` can swap it (Mato turning into Elza). */
+  get driver() {
+    return this.current;
+  }
+
+  /**
+   * Puts another driver model on the seat at once, e.g. a costume for an ability, and returns the one it
+   * replaces. The new model takes over the riding pose, `customPose` and `afterPose` (they read `driver`).
+   */
+  setDriver(driver: Driver) {
+    const previous = this.current;
+    if (driver === previous) return previous;
+    const parent = previous.parent ?? this.body;
+    previous.removeFromParent();
+    parent.add(driver);
+    driver.position.copy(previous.position);
+    driver.quaternion.copy(previous.quaternion);
+    driver.scale.copy(previous.scale);
+    // Driver models cast and receive shadows from their constructor.
+    driver.visible = previous.visible;
+    this.current = driver;
+    // Pose it now, so it never shows a frame in its bind pose.
+    if (!this.customPose && parent === this.body) {
+      this.ridePose(0);
+      this.afterPose?.(0);
+    }
+    return previous;
   }
 
   /** The usual riding pose: seated, hands on the handlebar while steering. */

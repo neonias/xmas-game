@@ -4,7 +4,7 @@ import type { VehicleId } from '../vehicle-specs';
 /** Weapons every driver can carry. Box weapons come only from weapon boxes. */
 export type WeaponId = 'snowball';
 export type BoxWeaponId = 'homing' | 'mega-nitro';
-export type AbilityId = 'dish-throw' | 'dog-tow' | 'muscle-push' | 'teleport' | 'gavel-throw';
+export type AbilityId = 'dish-throw' | 'dog-tow' | 'muscle-push' | 'teleport' | 'gavel-throw' | 'flower-seed' | 'ice-queen';
 /** The trap a vehicle leaves behind: oil from engines, dust from the vacuum, a rainbow puddle from the unicorn. */
 export type SlickKind = 'oil' | 'dust' | 'rainbow';
 
@@ -39,8 +39,8 @@ export const versusDrivers: Record<DriverId, VersusDriver> = {
   janka: { id: 'janka', defaultVehicle: 'unicorn', weapons: ['snowball'], ability: 'teleport', color: '#c75fd1' },
   mirka: { id: 'mirka', defaultVehicle: 'vacuum', weapons: ['snowball'], ability: 'muscle-push', color: '#5fb86a' },
   patrik: { id: 'patrik', defaultVehicle: 'scooter', weapons: ['snowball'], ability: 'gavel-throw', color: '#b08a3e' },
-  luky: { id: 'luky', defaultVehicle: 'scooter', weapons: ['snowball'], ability: 'dog-tow', color: '#e3a23b' },
-  mato: { id: 'mato', defaultVehicle: 'scooter', weapons: ['snowball'], ability: 'dog-tow', color: '#2fb3a6' },
+  luky: { id: 'luky', defaultVehicle: 'scooter', weapons: ['snowball'], ability: 'flower-seed', color: '#e3a23b' },
+  mato: { id: 'mato', defaultVehicle: 'scooter', weapons: ['snowball'], ability: 'ice-queen', color: '#2fb3a6' },
 };
 export const versusDriverIds = Object.keys(versusDrivers) as DriverId[];
 
