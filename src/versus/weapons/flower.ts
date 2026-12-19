@@ -1,6 +1,6 @@
 import { Group, MathUtils, Mesh, SphereGeometry, Vector3, type BufferGeometry } from 'three';
 import { setToon } from '../../cartoon-art';
-import type { Entity, RaceWorld } from '../entities';
+import type { Danger, Entity, RaceWorld } from '../entities';
 import type { Racer } from '../racer';
 import { flowerModel, seedMesh, vineGeometry, vineMaterial, vineTipMaterial, type FlowerModel } from './flower-art';
 
@@ -104,6 +104,11 @@ export class FlowerSeed implements Entity {
   private placeSeed() {
     const point = this.world.track.route.coord(this.seedAt, this.seedLane, this.seedHeight);
     this.seed.group.position.copy(point.position);
+  }
+
+  danger(racer: Racer): Danger | null {
+    if (!this.flower || this.wiltTime !== null || this.victim || racer === this.options.owner) return null;
+    return { at: this.at, lane: this.lane, halfAlong: 1.3, halfAcross: this.halfZone };
   }
 
   update(dt: number) {

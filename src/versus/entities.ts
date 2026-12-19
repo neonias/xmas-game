@@ -3,11 +3,16 @@ import type { Announcement } from './announcer';
 import type { Racer } from './racer';
 import type { Track } from './tracks';
 
+/** A patch of road to keep out of, as the computer driver sees it. */
+export type Danger = { at: number; lane: number; halfAlong: number; halfAcross: number };
+
 /** Anything that lives on the track for a while: snowballs, slicks, plates, portals. */
 export interface Entity {
   /** Advances by `dt`; returns false once it is gone. */
   update(dt: number): boolean;
   dispose(): void;
+  /** Where on the road it would catch `racer`, if it would: the computer driver steers around it. */
+  danger?(racer: Racer): Danger | null;
 }
 
 export type RaceSound =

@@ -193,15 +193,15 @@ export class VersusScene {
     }
   }
 
-  /** Draws each racer's view into its half of the canvas. */
-  render(renderer: WebGLRenderer, racers: readonly Racer[], clock: number) {
+  /** Draws each viewer's view into its share of the canvas (all of it when there is one viewer). */
+  render(renderer: WebGLRenderer, viewers: readonly Racer[], racers: readonly Racer[], clock: number) {
     const canvas = renderer.domElement;
     const width = canvas.clientWidth,
       height = canvas.clientHeight;
     if (!width || !height) return;
-    const half = width / racers.length;
+    const half = width / viewers.length;
     renderer.setScissorTest(true);
-    for (const [i, racer] of racers.entries()) {
+    for (const [i, racer] of viewers.entries()) {
       const camera = racer.camera;
       camera.aspect = half / height;
       camera.fov = camera.aspect < 0.75 ? 78 : 70;

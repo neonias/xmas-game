@@ -114,38 +114,46 @@ class PlayerHud {
   }
 }
 
-/** Both players' heads-up displays, a progress bar with both racers and the countdown. */
+/**
+ * The heads-up display of every player at the screen (both halves, or the whole screen against the
+ * computer), a progress bar with all racers and the countdown.
+ */
 export class VersusHud {
   readonly root: HTMLElement;
-  private readonly players: PlayerHud[];
-  private readonly dots: HTMLElement[];
+  private readonly players = new Map<Racer, PlayerHud>();
+  private readonly dots = new Map<Racer, HTMLElement>();
   private readonly countdown: HTMLElement;
   private readonly speech = new Map<Object3D, { text: string; time: number; height: number; color: string }>();
 
-  constructor(parent: HTMLElement, racers: readonly Racer[], eggs = false) {
-    this.root = el('div', 'vs-hud', parent);
-    this.players = racers.map((racer) => new PlayerHud(this.root, racer, eggs));
-    el('div', 'vs-divider', this.root);
+  constructor(
+    parent: HTMLElement,
+    private readonly viewers: readonly Racer[],
+    private readonly racers: readonly Racer[],
+    eggs = false,
+  ) {
+    this.root = el('div', `vs-hud ${viewers.length === 1 ? 'vs-solo' : ''}`, parent);
+    for (const racer of viewers) this.players.set(racer, new PlayerHud(this.root, racer, eggs));
+    if (viewers.length > 1) el('div', 'vs-divider', this.root);
     const progress = el('div', 'vs-progress', this.root);
     el('span', 'vs-progress-flag', progress, '🏁');
-    this.dots = racers.map((racer) => {
+    for (const racer of racers) {
       const dot = el('i', 'vs-dot', progress);
       dot.style.background = playerColors[racer.index];
-      return dot;
-    });
+      this.dots.set(racer, dot);
+    }
     this.countdown = el('div', 'vs-countdown', this.root);
     this.countdown.hidden = true;
   }
 
   effect(racer: Racer, effect: ScreenEffect, seconds: number) {
-    this.players[racer.index]?.effect(effect, seconds);
+    this.players.get(racer)?.effect(effect, seconds);
   }
 
   deny(racer: Racer) {
-    this.players[racer.index]?.deny();
+    this.players.get(racer)?.deny();
   }
 
-  /** A speech bubble over `racer`'s head in both halves of the screen. */
+  /** A speech bubble over `racer`'s head in every view. */
   say(racer: Racer, text: string, seconds: number) {
     this.speech.set(racer.rig.group, { text, time: seconds, height: 2.05, color: playerColors[racer.index] });
   }
@@ -155,13 +163,12 @@ export class VersusHud {
     this.speech.set(anchor, { text, time: seconds, height, color: '#8a6a3a' });
   }
 
-  private placeBubbles(dt: number, racers: readonly Racer[]) {
+  private placeBubbles(dt: number) {
     for (const [speaker, line] of this.speech) {
       line.time -= dt;
       if (line.time <= 0) this.speech.delete(speaker);
     }
-    for (const [i, viewer] of racers.entries()) {
-      const half = this.players[i];
+    for (const [viewer, half] of this.players) {
       for (const [speaker, bubble] of half.bubbles) {
         if (!this.speech.has(speaker)) {
           bubble.remove();
@@ -202,12 +209,10 @@ export class VersusHud {
     }
   }
 
-  update(dt: number, racers: readonly Racer[], raceTime: number, messages: (string | null)[]) {
-    this.placeBubbles(dt, racers);
-    for (const [i, racer] of racers.entries()) {
-      this.players[i].update(dt, racer, raceTime, messages[i] ?? null);
-      this.dots[i].style.left = `${racer.kart.fraction * 100}%`;
-    }
+  update(dt: number, raceTime: number, message: (racer: Racer) => string | null) {
+    this.placeBubbles(dt);
+    for (const [racer, hud] of this.players) hud.update(dt, racer, raceTime, message(racer));
+    for (const racer of this.racers) this.dots.get(racer)!.style.left = `${racer.kart.fraction * 100}%`;
   }
 
   dispose() {

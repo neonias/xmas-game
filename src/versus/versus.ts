@@ -3,10 +3,14 @@ import { ScooterAudio } from '../audio';
 import type { World } from '../world';
 import { Devices } from './devices';
 import { Lobby, type LobbyResult } from './lobby';
+import { SoloLobby } from './solo-lobby';
 import { VersusRace, type RaceOutcome } from './race';
 
+/** Two players on a split screen, or one player against the computer. */
+export type VersusKind = 'duel' | 'solo';
+
 /**
- * The two-player race mode. It runs apart from the story: while it is open the story's loop and keys
+ * The race mode, for two players or against the computer. It runs apart from the story: while it is open the story's loop and keys
  * are idle, and closing it returns to the story exactly where it was.
  */
 export class VersusMode {
@@ -14,9 +18,11 @@ export class VersusMode {
   private readonly devices = new Devices();
   private readonly root: HTMLElement;
   private readonly loading: HTMLElement;
-  private lobby: Lobby | null = null;
+  private lobby: Lobby | SoloLobby | null = null;
   private race: VersusRace | null = null;
-  private last: LobbyResult | undefined;
+  private kind: VersusKind = 'duel';
+  /** The last choices of each kind, for "Zmeniť výber" and the next time the mode opens. */
+  private readonly last: Partial<Record<VersusKind, LobbyResult>> = {};
   /** One sound source per player, panned to their side of the screen. */
   private readonly audios = [new ScooterAudio(), new ScooterAudio()];
   private starting = false;
@@ -36,13 +42,15 @@ export class VersusMode {
     this.loading.hidden = true;
     this.root.append(this.loading);
     parent.append(this.root);
-    this.audios[0].pan = -0.65;
-    this.audios[1].pan = 0.65;
   }
 
-  open() {
+  open(kind: VersusKind = 'duel') {
     if (this.active) return;
     this.active = true;
+    this.kind = kind;
+    // Each player's sounds on their side of the screen; one player hears everything in the middle.
+    this.audios[0].pan = kind === 'solo' ? 0 : -0.65;
+    this.audios[1].pan = kind === 'solo' ? 0 : 0.65;
     this.root.hidden = false;
     for (const audio of this.audios) audio.muted = this.story.muted;
     this.devices.listen();
@@ -53,13 +61,14 @@ export class VersusMode {
   private showLobby() {
     this.lobby?.dispose();
     this.root.classList.add('vs-in-lobby');
-    this.lobby = new Lobby(this.root, this.world, (result) => void this.start(result), () => this.close(), this.last);
+    const Choice = this.kind === 'solo' ? SoloLobby : Lobby;
+    this.lobby = new Choice(this.root, this.world, (result) => void this.start(result), () => this.close(), this.last[this.kind]);
   }
 
   private async start(result: LobbyResult) {
     if (this.starting) return;
     this.starting = true;
-    this.last = result;
+    this.last[this.kind] = result;
     this.lobby?.dispose();
     this.lobby = null;
     this.loading.hidden = false;
@@ -85,7 +94,8 @@ export class VersusMode {
   private finished(outcome: RaceOutcome) {
     this.race?.dispose();
     this.race = null;
-    if (outcome === 'rematch' && this.last) void this.start(this.last);
+    const last = this.last[this.kind];
+    if (outcome === 'rematch' && last) void this.start(last);
     else if (outcome === 'lobby') this.showLobby();
     else this.close();
   }

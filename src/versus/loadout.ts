@@ -39,7 +39,8 @@ export class Loadout {
     ];
   }
 
-  private get all(): Slot[] {
+  /** Every slot in W/Y order, the bonus last. */
+  get all(): Slot[] {
     return this.bonus ? [...this.slots, this.bonus] : this.slots;
   }
 

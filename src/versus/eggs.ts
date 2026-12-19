@@ -31,6 +31,11 @@ export class EggField {
     return this.eggs.length;
   }
 
+  /** Eggs still on the road, for the computer driver. */
+  remaining() {
+    return this.eggs.filter((egg) => !egg.taken).map(({ at, lane }) => ({ at, lane }));
+  }
+
   update() {
     const clock = this.world.clock;
     for (const [i, egg] of this.eggs.entries()) {

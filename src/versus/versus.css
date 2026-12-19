@@ -243,6 +243,11 @@
 .vs-player-1 {
   right: 0;
 }
+.vs-solo .vs-half {
+  left: 0;
+  right: 0;
+  width: auto;
+}
 .vs-divider {
   position: absolute;
   top: 0;

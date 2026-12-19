@@ -16,7 +16,7 @@ import { sidecar } from '../art';
 import type { VehicleRig } from '../vehicles';
 import type { World } from '../world';
 import { Cow } from './cow';
-import type { RaceWorld } from './entities';
+import type { Danger, RaceWorld } from './entities';
 import type { Racer } from './racer';
 import { trackSign, type Track } from './tracks';
 import {
@@ -120,8 +120,8 @@ class Blocker implements Feature {
   constructor(
     readonly object: Group,
     private readonly sign: number,
-    private readonly halfAlong: number,
-    private readonly halfAcross: number,
+    readonly halfAlong: number,
+    readonly halfAcross: number,
     private readonly move: (dt: number, time: number, self: Blocker) => void,
   ) {}
 
@@ -145,6 +145,9 @@ class Blocker implements Feature {
   }
 }
 
+/** A traffic light across the whole road at `at`: crossing it while `red(time)` gets a racer stopped. */
+export type Gate = { at: number; red(time: number): boolean };
+
 /** Ahead of the racer (positive) or behind, along the track. */
 const ahead = (racer: Racer, at: number) => (at - racer.kart.at) * racer.kart.sign;
 
@@ -152,6 +155,12 @@ export class Obstacles {
   readonly group = new Group();
   private readonly features: Feature[] = [];
   private readonly sign: number;
+  /** What the computer driver can see: everything that stops a racer, and the traffic lights. */
+  private readonly blockers: Blocker[] = [];
+  private readonly loose: (() => Danger[])[] = [];
+  readonly gates: Gate[] = [];
+  /** Race time of the last update, which the lights run on. */
+  time = 0;
 
   constructor(world: World, private readonly track: Track, cartoon: boolean, toon: (object: Object3D) => void) {
     this.sign = trackSign(track);
@@ -178,7 +187,22 @@ export class Obstacles {
     }
   }
 
+  private blocker(...args: ConstructorParameters<typeof Blocker>) {
+    const blocker = new Blocker(...args);
+    this.blockers.push(blocker);
+    return blocker;
+  }
+
+  /** Where moving obstacles stand right now, as patches of road to keep out of. */
+  dangers(): Danger[] {
+    return [
+      ...this.blockers.map((b) => ({ at: b.at, lane: b.lane, halfAlong: b.halfAlong + 0.9, halfAcross: b.halfAcross })),
+      ...this.loose.flatMap((list) => list()),
+    ];
+  }
+
   update(dt: number, time: number, racers: readonly Racer[], world: RaceWorld, bump: (racer: Racer) => void) {
+    this.time = time;
     const context = { world, racers, bump };
     for (const feature of this.features) feature.update(dt, time, context);
   }
@@ -194,7 +218,7 @@ export class Obstacles {
     let lane = verge;
     let target = verge;
     let done = false;
-    return new Blocker(cow, this.sign, 0.5, 1.1, (dt, time, self) => {
+    return this.blocker(cow, this.sign, 0.5, 1.1, (dt, time, self) => {
       const racer = self.racers[waitsFor];
       if (racer) {
         const distance = ahead(racer, at);
@@ -240,7 +264,7 @@ export class Obstacles {
     const route = this.track.route;
     // In the right-hand lane for the racers' direction of travel.
     const lane = -this.sign * 1.45;
-    return new Blocker(holder, this.sign, 1.9, 0.95, (dt, time, self) => {
+    return this.blocker(holder, this.sign, 1.9, 0.95, (dt, time, self) => {
       self.at = from + this.sign * ((Math.max(0, time) * speed) % Math.abs(to - from));
       self.lane = lane;
       const point = route.coord(self.at, lane, 0.041);
@@ -408,7 +432,7 @@ export class Obstacles {
     let ride = 0;
     let wave = 0;
     const greeted = new Set<Racer>();
-    const blocker = new Blocker(rider.group, sign, 0.9, 0.35, (dt, time, self) => {
+    const blocker = this.blocker(rider.group, sign, 0.9, 0.35, (dt, time, self) => {
       const leader = self.racers.reduce<Racer | null>((best, racer) => (!best || racer.kart.progress > best.kart.progress ? racer : best), null);
       if (state === 'waiting' && leader && (leader.kart.at - startAt) * sign >= 0) state = 'riding';
       if (state === 'riding') {
@@ -530,10 +554,11 @@ export class Obstacles {
     // Green 4.5 s, red 3.5 s.
     const green = 4.5,
       red = 3.5;
-    const pitBlocker = new Blocker(new Group(), sign, length / 2, half / 2, (_dt, _time, self) => {
+    const pitBlocker = this.blocker(new Group(), sign, length / 2, half / 2, (_dt, _time, self) => {
       self.at = at;
       self.lane = pitLane;
     });
+    this.gates.push({ at: entry, red: (time) => time % (green + red) >= green });
     const passed = new Map<Racer, number>();
     let raise = 0;
     return {
@@ -605,7 +630,10 @@ export class Obstacles {
     let nextDrop = 0.6;
     let dropSide = 1;
     const bales: { mesh: Group; at: number; lane: number; height: number; fall: number; roll: number; drift: number; age: number; hit: Set<Racer> }[] = [];
-    const tractor = new Blocker(holder, sign, 1.9, 0.95, (dt, time, self) => {
+    this.loose.push(() =>
+      bales.filter((bale) => bale.age < 13.4).map((bale) => ({ at: bale.at, lane: bale.lane, halfAlong: 1.3, halfAcross: 0.55 })),
+    );
+    const tractor = this.blocker(holder, sign, 1.9, 0.95, (dt, time, self) => {
       const racer = self.racers[waitsFor];
       if (state === 'waiting' && racer && (racer.kart.at - startAt) * sign >= 0 && time - this.hayStart > 2.5) {
         state = 'driving';

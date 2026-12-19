@@ -124,6 +124,7 @@ export class ScooterAudio {
       this.panner.pan.value = this.pan;
       this.panner.connect(context.destination);
     }
+    this.panner.pan.value = this.pan;
     return this.panner;
   }
 

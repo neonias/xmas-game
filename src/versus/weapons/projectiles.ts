@@ -1,5 +1,5 @@
 import { MathUtils, type Object3D } from 'three';
-import type { Entity, RaceSound, RaceWorld } from '../entities';
+import type { Danger, Entity, RaceSound, RaceWorld } from '../entities';
 import type { Racer } from '../racer';
 
 function disposeMesh(mesh: Object3D) {
@@ -159,6 +159,12 @@ export class Trap implements Entity {
       }
     }
     return true;
+  }
+
+  danger(racer: Racer): Danger | null {
+    const { owner, at, lane, halfWidth, halfLength } = this.options;
+    if (racer === owner || this.caught.has(racer)) return null;
+    return { at, lane, halfAlong: halfLength + 0.6, halfAcross: halfWidth };
   }
 
   dispose() {

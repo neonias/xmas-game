@@ -8,10 +8,11 @@ import { abilities } from './abilities';
 import { elzaFor, preloadElza } from './abilities/elza-model';
 import { prepareForklift } from './abilities/forklift';
 import { Announcer, type Announcement } from './announcer';
+import { BotDriver, type BotSenses } from './bot';
 import { WeaponBoxes } from './boxes';
 import { EggField } from './eggs';
 import type { DeviceId, Devices } from './devices';
-import type { Entity, RaceSound, RaceWorld, ScreenEffect } from './entities';
+import type { Danger, Entity, RaceSound, RaceWorld, ScreenEffect } from './entities';
 import { formatTime, playerColors, VersusHud } from './hud';
 import { KartPhysics } from './kart';
 import { Loadout } from './loadout';
@@ -33,13 +34,19 @@ export type RaceOutcome = 'rematch' | 'lobby' | 'exit';
 
 type Menu = { title: string; text?: string; items: { label: string; action: () => void }[]; focus: number };
 
-/** One race from the countdown to the results, implementing what weapons and abilities may use. */
-export class VersusRace implements RaceWorld {
+/**
+ * One race from the countdown to the results, implementing what weapons and abilities may use.
+ * Two players race on a split screen; against the computer the one player has the whole screen.
+ */
+export class VersusRace implements RaceWorld, BotSenses {
   racers: Racer[] = [];
+  /** The racers someone watches: everyone but the computer. */
+  viewers: Racer[] = [];
+  private readonly bots = new Map<Racer, BotDriver>();
   clock = 0;
   private scene!: VersusScene;
   private hud!: VersusHud;
-  private boxes!: WeaponBoxes;
+  private boxes_!: WeaponBoxes;
   private eggField: EggField | null = null;
   private announcer!: Announcer;
   private entities: Entity[] = [];
@@ -69,6 +76,11 @@ export class VersusRace implements RaceWorld {
 
   get effects() {
     return this.scene.effects;
+  }
+
+  /** A race against the computer. */
+  get solo() {
+    return this.setup.some((player) => player.device === 'bot');
   }
 
   static async create(
@@ -117,16 +129,21 @@ export class VersusRace implements RaceWorld {
       if (driver.ability === 'forklift') prepareForklift(rig, cartoon);
       return racer;
     });
+    this.viewers = this.racers.filter((racer) => !racer.isBot);
+    if (this.solo) {
+      for (const racer of this.racers) racer.label = racer.isBot ? drivers[racer.driverId].name : 'Ty';
+      for (const racer of this.racers) if (racer.isBot) this.bots.set(racer, new BotDriver(racer, this, this));
+    }
     const theme = this.world.currentTheme;
     this.scene = new VersusScene(this.world, this.track, theme, this.racers);
     for (const racer of this.racers) racer.kart.icy = theme === 'winter';
-    this.boxes = new WeaponBoxes(this);
-    this.scene.effects.add(this.boxes.group);
+    this.boxes_ = new WeaponBoxes(this);
+    this.scene.effects.add(this.boxes_.group);
     if (this.track.eggs?.length) {
       this.eggField = new EggField(this);
       this.scene.effects.add(this.eggField.group);
     }
-    this.hud = new VersusHud(this.root, this.racers, !!this.eggField);
+    this.hud = new VersusHud(this.root, this.viewers, this.racers, !!this.eggField);
     for (const [i, audio] of this.audios.entries()) {
       audio.unlock();
       if (this.racers[i]?.profile.ability === 'ice-queen') audio.loadElzaMusic();
@@ -143,6 +160,28 @@ export class VersusRace implements RaceWorld {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1));
     const canvas = renderer.domElement;
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+  }
+
+  // What the computer driver sees (BotSenses).
+  dangers(racer: Racer): Danger[] {
+    const fromEntities = this.entities.flatMap((entity) => entity.danger?.(racer) ?? []);
+    return [...fromEntities, ...this.scene.obstacles.dangers()];
+  }
+
+  get gates() {
+    return this.scene.obstacles.gates;
+  }
+
+  get gateTime() {
+    return this.scene.obstacles.time;
+  }
+
+  boxes() {
+    return this.boxes_.available();
+  }
+
+  eggs() {
+    return this.eggField?.remaining() ?? [];
   }
 
   spawn(entity: Entity) {
@@ -261,6 +300,7 @@ export class VersusRace implements RaceWorld {
       return;
     }
     for (const racer of this.racers) {
+      if (racer.isBot) continue;
       const presses = devices.presses(racer.device);
       if (presses.pause) {
         this.pause();
@@ -299,6 +339,8 @@ export class VersusRace implements RaceWorld {
       if (this.time > 0.8) this.hud.setCountdown(null);
     }
 
+    for (const [racer, bot] of this.bots) bot.update(dt, this.state === 'racing' && !racer.kart.finished);
+
     this.remainder += dt;
     while (this.remainder >= STEP) {
       this.remainder -= STEP;
@@ -314,7 +356,7 @@ export class VersusRace implements RaceWorld {
       return alive;
     });
     this.entities = [...survivors, ...this.entities];
-    this.boxes.update(dt);
+    this.boxes_.update(dt);
     this.eggField?.update();
     this.scene.obstacles.update(dt, Math.max(0, this.time), this.racers, this, (racer) => {
       if (!racer.kart.bump()) return;
@@ -335,7 +377,7 @@ export class VersusRace implements RaceWorld {
   private step(dt: number, devices: Devices) {
     const running = this.state === 'racing';
     for (const racer of this.racers) {
-      const input = devices.input(racer.device);
+      const input = this.bots.get(racer)?.input ?? devices.input(racer.device);
       const events = racer.kart.step(dt, input, running);
       for (const event of events) {
         if (event === 'crash') {
@@ -423,7 +465,8 @@ export class VersusRace implements RaceWorld {
       racer.updateCamera(dt, racer.snapCamera);
       racer.snapCamera = false;
       const audio = this.audios[i];
-      if (audio) {
+      // The computer's engine stays quiet; its throws and hits still sound.
+      if (audio && !racer.isBot) {
         // The engine follows the vehicle under the rider: Zdenka's forklift has its own.
         audio.setVehicleSound(racer.rig.vehicle.sound);
         const driving = dt > 0 && this.state !== 'results';
@@ -432,15 +475,14 @@ export class VersusRace implements RaceWorld {
         this.boosting[i] = racer.kart.boosting;
       }
     }
-    this.scene.render(this.world.renderer, this.racers, this.clock);
-    const messages = this.racers.map((racer) => {
+    this.scene.render(this.world.renderer, this.viewers, this.racers, this.clock);
+    this.hud.update(dt, Math.max(0, this.time), (racer) => {
       if (racer.kart.finished) return racer.place === 1 ? 'Víťaz! 🏆' : 'V cieli!';
       if (this.firstFinish !== null && this.state === 'racing') {
         return `Do konca ${Math.max(0, Math.ceil(GRACE - (this.time - this.firstFinish)))} s`;
       }
       return null;
     });
-    this.hud.update(dt, this.racers, Math.max(0, this.time), messages);
   }
 
   private pause(reason?: string) {
@@ -463,12 +505,15 @@ export class VersusRace implements RaceWorld {
     this.state = 'results';
     for (const racer of this.racers) racer.loadout.cancel();
     this.rank();
-    const best = recordTime(this.track.id);
+    const solo = this.solo;
+    const best = recordTime(this.track.id, solo);
     const winner = this.racers.find((racer) => racer.place === 1);
-    const winning = winner ? this.score(winner) : null;
+    // Two players: the winner's time is the track record. Against the computer: the player's own time.
+    const recorded = solo ? this.viewers[0] : winner;
+    const time = recorded ? this.score(recorded) : null;
     let improved = false;
-    if (winning !== null && (best === null || winning < best)) {
-      saveRecord(this.track.id, winning);
+    if (time !== null && (best === null || time < best)) {
+      saveRecord(this.track.id, time, solo);
       improved = true;
     }
     const eggs = !!this.eggField;
@@ -481,11 +526,13 @@ export class VersusRace implements RaceWorld {
         return `<tr style="--player:${playerColors[racer.index]}"><td>${racer.place}.</td><td><b>${racer.name}</b><br><small>${versusName(racer)}</small></td><td>${time}</td>${eggCells}<td>${racer.hitsGiven}</td><td>${racer.hitsTaken}</td><td>${racer.crashes}</td></tr>`;
       })
       .join('');
-    const record = recordTime(this.track.id);
+    const record = recordTime(this.track.id, solo);
+    const title = !winner ? 'Koniec pretekov' : solo && !winner.isBot ? 'Vyhrávaš! 🏆' : `Vyhráva ${winner.name}!`;
+    const recordName = solo ? 'Tvoj rekord trate' : 'Rekord trate';
     this.openMenu({
-      title: winner ? `Vyhráva ${winner.name}!` : 'Koniec pretekov',
+      title,
       text: `<table class="vs-results"><thead><tr><th></th><th>Hráč</th><th>Čas</th>${eggs ? '<th>Vajíčka</th><th>Výsledok</th>' : ''}<th>Zásahy</th><th>Zásahy do neho</th><th>Nárazy</th></tr></thead><tbody>${rows}</tbody></table>
-        <p class="vs-record">${improved ? '🏅 Nový rekord trate: ' : 'Rekord trate: '}${record !== null ? formatTime(record) : '—'}</p>`,
+        <p class="vs-record">${improved ? `🏅 Nový ${recordName.toLowerCase()}: ` : `${recordName}: `}${record !== null ? formatTime(record) : '—'}</p>`,
       focus: 0,
       items: [
         { label: 'Odveta', action: () => this.finish('rematch') },
@@ -580,20 +627,21 @@ function versusName(racer: Racer) {
   return `${drivers[racer.driverId].name} · ${vehicles[racer.vehicleId].name}`;
 }
 
-const recordKey = (track: string) => `xmas-scooter.versus-record.${track}`;
+/** Records against the computer are kept apart from the two-player ones. */
+const recordKey = (track: string, solo = false) => `xmas-scooter.${solo ? 'solo' : 'versus'}-record.${track}`;
 
-export function recordTime(track: string): number | null {
+export function recordTime(track: string, solo = false): number | null {
   try {
-    const value = Number.parseFloat(localStorage.getItem(recordKey(track)) ?? '');
+    const value = Number.parseFloat(localStorage.getItem(recordKey(track, solo)) ?? '');
     return Number.isFinite(value) ? value : null;
   } catch {
     return null;
   }
 }
 
-function saveRecord(track: string, time: number) {
+function saveRecord(track: string, time: number, solo: boolean) {
   try {
-    localStorage.setItem(recordKey(track), String(time));
+    localStorage.setItem(recordKey(track, solo), String(time));
   } catch {
     // The record still shows for this race.
   }

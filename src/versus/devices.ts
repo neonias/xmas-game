@@ -1,7 +1,7 @@
 import { readGamepads, type PadState } from '../gamepad';
 
-/** 'keyboard' or `pad:<index>`. Only one player can use the keyboard. */
-export type DeviceId = 'keyboard' | `pad:${number}`;
+/** 'keyboard' or `pad:<index>`; 'bot' is the computer opponent, which has no device. Only one player can use the keyboard. */
+export type DeviceId = 'keyboard' | `pad:${number}` | 'bot';
 
 export type RacerInput = {
   throttle: boolean;

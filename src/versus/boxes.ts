@@ -25,6 +25,11 @@ export class WeaponBoxes {
     }
   }
 
+  /** Boxes on the road now, for the computer driver. */
+  available() {
+    return this.boxes.filter((box) => box.wait === 0).map(({ at, lane }) => ({ at, lane }));
+  }
+
   update(dt: number) {
     const clock = this.world.clock;
     for (const [i, box] of this.boxes.entries()) {

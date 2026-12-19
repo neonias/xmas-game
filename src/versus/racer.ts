@@ -41,8 +41,15 @@ export class Racer {
     rig.afterPose = (dt) => this.poseThrow(dt);
   }
 
+  /** Set for a race against the computer: 'Ty' for the player, the driver's name for the computer. */
+  label?: string;
+
   get name() {
-    return `Hráč ${this.index + 1}`;
+    return this.label ?? `Hráč ${this.index + 1}`;
+  }
+
+  get isBot() {
+    return this.device === 'bot';
   }
 
   get profile() {

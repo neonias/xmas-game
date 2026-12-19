@@ -8,7 +8,7 @@ import { ExhaustPreview } from './exhaust-preview';
 import { readGamepad } from './gamepad';
 import { drivers, loadDriverPreference, saveDriverPreference, type DriverId } from './driver-options';
 import { GameOptions } from './game-options';
-import { VersusMode } from './versus/versus';
+import { VersusMode, type VersusKind } from './versus/versus';
 import { secretGate } from './secret-gate';
 import { loadThemePreference, saveThemePreference, type Theme } from './theme';
 import { loadVehiclePreference, saveVehiclePreference, vehicles, type VehicleId } from './vehicle-specs';
@@ -416,8 +416,8 @@ function changeReward(upgrade: Upgrade) {
   if (screen === 'equipped') showEquipped(upgrade);
 }
 
-/** The two-player race. The story pauses where it is and carries on after the race mode closes. */
-function openVersus() {
+/** The race for two, or against the computer. The story pauses where it is and carries on after the race mode closes. */
+function openVersus(kind: VersusKind = 'duel') {
   if (!world) return;
   versus ??= new VersusMode(world, audio, game, closedVersus);
   if (gameOptions.dialog.open) gameOptions.dialog.close();
@@ -425,7 +425,7 @@ function openVersus() {
   clearInput();
   audio.stopEngines();
   game.toggleAttribute('data-versus', true);
-  versus.open();
+  versus.open(kind);
   syncSpeakerAudio();
   syncFightAudio();
 }
@@ -1740,7 +1740,8 @@ canvas.addEventListener('click', (event) => {
   if (screen === 'gift' && world.isGiftAt(event.clientX, event.clientY)) openGift();
 });
 pauseButton.addEventListener('click', pause);
-element('game-options-versus').addEventListener('click', openVersus);
+element('game-options-versus').addEventListener('click', () => openVersus('duel'));
+element('game-options-solo').addEventListener('click', () => openVersus('solo'));
 element('fight-jump').addEventListener('click', fightJump);
 element('fight-swing').addEventListener('click', fightSwing);
 interactButton.addEventListener('click', interact);
