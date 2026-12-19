@@ -498,7 +498,8 @@
 .vs-bubble {
   position: absolute;
   z-index: 3;
-  max-width: 70%;
+  width: max-content;
+  max-width: 60%;
   padding: 8px 12px;
   border-radius: 14px;
   border: 2px solid var(--speaker);
@@ -523,4 +524,15 @@
   border-right: 2px solid var(--speaker);
   border-bottom: 2px solid var(--speaker);
   transform: translateX(-50%) rotate(45deg);
+}
+.vs-feathers {
+  background:
+    radial-gradient(ellipse 9% 4% at 22% 30%, #fffdf6 60%, transparent 62%),
+    radial-gradient(ellipse 7% 3% at 64% 22%, #f2efe6 60%, transparent 62%),
+    radial-gradient(ellipse 10% 4% at 48% 55%, #fffdf6 60%, transparent 62%),
+    radial-gradient(ellipse 8% 3% at 78% 64%, #f2efe6 60%, transparent 62%),
+    radial-gradient(ellipse 9% 4% at 30% 76%, #fffdf6 60%, transparent 62%),
+    radial-gradient(ellipse 6% 3% at 12% 52%, #f2efe6 60%, transparent 62%),
+    radial-gradient(ellipse 7% 3% at 88% 38%, #fffdf6 60%, transparent 62%),
+    #ffffff33;
 }

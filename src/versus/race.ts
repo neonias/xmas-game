@@ -1,3 +1,4 @@
+import type { Object3D } from 'three';
 import type { ScooterAudio } from '../audio';
 import { drivers, type DriverId } from '../driver-options';
 import { vehicles, type VehicleId } from '../vehicle-specs';
@@ -159,6 +160,14 @@ export class VersusRace implements RaceWorld {
           [98, 0.18, 0.2, 0.35],
         ]);
         break;
+      case 'honk':
+        audio.jingle([
+          [392, 0, 0.12, 0.09],
+          [349, 0.1, 0.13, 0.12],
+          [392, 0.26, 0.12, 0.09],
+          [330, 0.36, 0.13, 0.16],
+        ]);
+        break;
       case 'denied':
         audio.jingle([[208, 0, 0.07, 0.13]]);
         break;
@@ -171,6 +180,10 @@ export class VersusRace implements RaceWorld {
 
   say(racer: Racer, text: string, seconds: number) {
     this.hud.say(racer, text, seconds);
+  }
+
+  sayAt(anchor: Object3D, text: string, seconds: number, height = 1.6) {
+    this.hud.sayAt(anchor, text, seconds, height);
   }
 
   private beep(final: boolean) {
@@ -237,7 +250,7 @@ export class VersusRace implements RaceWorld {
       return alive;
     });
     this.boxes.update(dt);
-    this.scene.obstacles.update(dt, Math.max(0, this.time), this.racers, (racer) => {
+    this.scene.obstacles.update(dt, Math.max(0, this.time), this.racers, this, (racer) => {
       if (!racer.kart.bump()) return;
       racer.crashes++;
       racer.rig.shake = 0.5;

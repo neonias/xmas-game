@@ -25,6 +25,8 @@ export type Track = {
 const boxLanes = [-2.2, 0, 2.2];
 const narrowLanes = [-1.6, 0, 1.6];
 const { turn, view2, view3, view4 } = circuitMarks;
+/** Materská škola Dolné Otrokovce, on the map at about (292, 262) m. */
+const nurserySchool = circuitRoute.distanceOf(292.3, 262.5, view2, view3);
 
 export const tracks: Track[] = [
   {
@@ -62,7 +64,7 @@ export const tracks: Track[] = [
       { kind: 'tree', at: 250, lane: 2.75, width: 1.55 },
       { kind: 'pothole', at: 318, lane: 1.7, width: 0.63 },
       { kind: 'pothole', at: turn + 55, lane: -1.2, width: 0.7 },
-      { kind: 'pothole', at: view2 + 85, lane: 1.1, width: 0.65 },
+      { kind: 'pothole', at: view2 + 28, lane: 1.1, width: 0.65 },
       { kind: 'tree', at: view2 + 150, lane: -2.0, width: 1.1 },
       { kind: 'tree', at: view3 + 95, lane: 1.9, width: 1.1 },
       { kind: 'pothole', at: view3 + 150, lane: -0.9, width: 0.65 },
@@ -78,8 +80,14 @@ export const tracks: Track[] = [
     obstacles: [
       // The neighbour crawls along the straight by the stream (between Pohľad 1 and 2).
       { kind: 'tractor', from: turn + 25, to: view2 - 22, speed: 4.5 },
+      // Geese graze on the road by the nursery school.
+      { kind: 'geese', at: nurserySchool },
       // A cow crosses just before the junction at Pohľad 3.
       { kind: 'cow', at: view3 - 32 },
+      // A yard dog on the left after Pohľad 3 chases racers for a bit.
+      { kind: 'dog', at: view3 + 62, side: 1 },
+      // On the way down to the church an old lady on her bench throws a slipper at speeders.
+      { kind: 'granny', at: view4 + 95, side: -1 },
     ],
   },
 ];

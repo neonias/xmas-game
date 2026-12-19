@@ -338,3 +338,4 @@ Neoverené:
 - Domy, stromy a ulice za okrajom pôvodnej mapy dopĺňa `tools/trace-circuit-map.mjs` z `pictures/okruh-2-mapa-*` do `src/circuit-map.ts`.
 - Prekážky (`src/versus/obstacles.ts`, `src/versus/cow.ts`): krava pred križovatkou pri pohľade 3 chodí cez cestu a späť; sused na traktore ide pomaly pravým pruhom na rovinke medzi pohľadom 1 a 2. Náraz spomalí ako výmol.
 - Výmoly, stromy a krabice sú len na úsekoch, kde sa ide raz.
+- Dedinské postavičky (`src/versus/obstacles.ts`, modely v `src/versus/village-folk.ts`): pes z dvora za pohľadom 3 vybehne, chvíľu beží so štekotom vedľa jazdca a vráti sa k búde (neškodí); babka na lavičke na ceste ku kostolu zakričí „Pomaly, ty šaľený!“ na každého, kto ide nad 60 km/h, a hodí po ňom papuču (zásah spomalí); husi na ceste pri škôlke pri náraze odletia, jazdec spomalí a cez jeho obrazovku preletí perie.

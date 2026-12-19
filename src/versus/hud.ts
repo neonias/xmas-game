@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Vector3, type Object3D } from 'three';
 import { drivers } from '../driver-options';
 import { vehicles } from '../vehicle-specs';
 import type { ScreenEffect } from './entities';
@@ -22,8 +22,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, pa
 
 class PlayerHud {
   readonly root: HTMLElement;
-  /** Speech bubbles in this half, one per speaking racer. */
-  readonly bubbles = new Map<Racer, HTMLElement>();
+  /** Speech bubbles in this half, one per speaker. */
+  readonly bubbles = new Map<Object3D, HTMLElement>();
   private readonly place: HTMLElement;
   private readonly time: HTMLElement;
   private readonly speed: HTMLElement;
@@ -38,7 +38,7 @@ class PlayerHud {
   constructor(parent: HTMLElement, racer: Racer) {
     this.root = el('div', `vs-half vs-player-${racer.index}`, parent);
     this.root.style.setProperty('--player', playerColors[racer.index]);
-    for (const effect of ['dust', 'rainbow', 'flash', 'hit'] as const) {
+    for (const effect of ['dust', 'rainbow', 'flash', 'hit', 'feathers'] as const) {
       this.effects.set(effect, { node: el('div', `vs-effect vs-${effect}`, this.root), time: 0, length: 1 });
     }
     const top = el('div', 'vs-top', this.root);
@@ -117,7 +117,7 @@ export class VersusHud {
   private readonly players: PlayerHud[];
   private readonly dots: HTMLElement[];
   private readonly countdown: HTMLElement;
-  private readonly speech = new Map<Racer, { text: string; time: number }>();
+  private readonly speech = new Map<Object3D, { text: string; time: number; height: number; color: string }>();
 
   constructor(parent: HTMLElement, racers: readonly Racer[]) {
     this.root = el('div', 'vs-hud', parent);
@@ -144,7 +144,12 @@ export class VersusHud {
 
   /** A speech bubble over `racer`'s head in both halves of the screen. */
   say(racer: Racer, text: string, seconds: number) {
-    this.speech.set(racer, { text, time: seconds });
+    this.speech.set(racer.rig.group, { text, time: seconds, height: 2.05, color: playerColors[racer.index] });
+  }
+
+  /** A speech bubble over a villager or anything else in the scene. */
+  sayAt(anchor: Object3D, text: string, seconds: number, height: number) {
+    this.speech.set(anchor, { text, time: seconds, height, color: '#8a6a3a' });
   }
 
   private placeBubbles(dt: number, racers: readonly Racer[]) {
@@ -164,12 +169,12 @@ export class VersusHud {
         let bubble = half.bubbles.get(speaker);
         if (!bubble) {
           bubble = el('div', 'vs-bubble', half.root);
-          bubble.style.setProperty('--speaker', playerColors[speaker.index]);
+          bubble.style.setProperty('--speaker', line.color);
           half.bubbles.set(speaker, bubble);
         }
         bubble.textContent = line.text;
-        speaker.rig.group.updateMatrixWorld(true);
-        const head = speaker.rig.group.localToWorld(new Vector3(0, 2.05, 0)).project(viewer.camera);
+        speaker.updateMatrixWorld(true);
+        const head = speaker.localToWorld(new Vector3(0, line.height, 0)).project(viewer.camera);
         const visible = head.z < 1 && Math.abs(head.x) < 1.2 && Math.abs(head.y) < 1.2;
         bubble.hidden = !visible;
         if (!visible) continue;

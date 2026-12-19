@@ -1,27 +1,40 @@
-import { AnimationClip, AnimationMixer, Euler, Group, Mesh, Quaternion, type Object3D } from 'three';
+import { AnimationClip, AnimationMixer, Euler, Group, MathUtils, Mesh, Quaternion, Vector3, type Object3D } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { sidecar } from '../art';
 import type { VehicleRig } from '../vehicles';
 import type { World } from '../world';
 import { Cow } from './cow';
+import type { RaceWorld } from './entities';
 import type { Racer } from './racer';
 import { trackSign, type Track } from './tracks';
+import { benchGranny, goose, kennel, slipper } from './village-folk';
 
-/** Things that move on a track and get in the way: they cost speed like a crash. */
+/**
+ * Things by and on the road that come alive during a race. A cow and the neighbour's tractor get in the
+ * way like a crash; a yard dog chases racers for fun; an old lady on her bench throws a slipper at anyone
+ * speeding past; geese by the nursery school scatter in a cloud of feathers.
+ */
 export type ObstacleSpec =
   | { kind: 'cow'; at: number }
-  | { kind: 'tractor'; from: number; to: number; speed: number };
+  | { kind: 'tractor'; from: number; to: number; speed: number }
+  /** `side` 1 is the left of the road for the racers, −1 the right. */
+  | { kind: 'dog'; at: number; side: 1 | -1 }
+  | { kind: 'granny'; at: number; side: 1 | -1 }
+  | { kind: 'geese'; at: number };
 
-type Moving = {
-  object: Group;
-  /** Where it is now: along the route, across it, and its half length and half width on the road. */
-  at: number;
-  lane: number;
-  halfAlong: number;
-  halfAcross: number;
-  update(dt: number, time: number): void;
+type Context = {
+  world: RaceWorld;
+  racers: readonly Racer[];
+  bump: (racer: Racer) => void;
 };
 
+interface Feature {
+  object: Group;
+  update(dt: number, time: number, context: Context): void;
+}
+
 const euler = (x: number, y: number, z: number) => new Quaternion().setFromEuler(new Euler(x, y, z));
+const yAxis = new Vector3(0, 1, 0);
 
 /** The neighbour sitting on his tractor: his idle clip with the legs bent onto the seat and hands on the wheel. */
 class SeatedNeighbor extends Group {
@@ -58,29 +71,71 @@ class SeatedNeighbor extends Group {
   }
 }
 
-/**
- * The track's moving obstacles. A cow wanders back and forth across the road; the neighbour's tractor
- * crawls along one lane, and players have to get round it.
- */
+/** Something on the road that racers run into: they are slowed and put just behind it. */
+class Blocker implements Feature {
+  at = 0;
+  lane = 0;
+  private readonly touching = new Set<Racer>();
+
+  constructor(
+    readonly object: Group,
+    private readonly sign: number,
+    private readonly halfAlong: number,
+    private readonly halfAcross: number,
+    private readonly move: (dt: number, time: number, self: Blocker) => void,
+  ) {}
+
+  update(dt: number, time: number, { racers, bump }: Context) {
+    this.move(dt, time, this);
+    for (const racer of racers) {
+      const kart = racer.kart;
+      const along = Math.abs(kart.at - this.at) < this.halfAlong + 0.9;
+      const across = Math.abs(kart.lane - this.lane) < this.halfAcross + racer.halfWidth;
+      const hit = along && across && kart.height < 1.2;
+      if (hit && !this.touching.has(racer)) {
+        this.touching.add(racer);
+        if ((kart.at - this.at) * this.sign > -this.halfAlong - 0.9) kart.at = this.at - this.sign * (this.halfAlong + 1.0);
+        bump(racer);
+      } else if (!hit && Math.abs(kart.at - this.at) > this.halfAlong + 3) {
+        this.touching.delete(racer);
+      }
+    }
+  }
+}
+
+/** Ahead of the racer (positive) or behind, along the track. */
+const ahead = (racer: Racer, at: number) => (at - racer.kart.at) * racer.kart.sign;
+
 export class Obstacles {
   readonly group = new Group();
-  private readonly moving: Moving[] = [];
+  private readonly features: Feature[] = [];
   private readonly sign: number;
-  /** Racers who already bumped into an obstacle, so one touch counts once. */
-  private readonly touching = new Map<Moving, Set<Racer>>();
 
   constructor(world: World, private readonly track: Track, cartoon: boolean, toon: (object: Object3D) => void) {
     this.sign = trackSign(track);
     for (const spec of track.obstacles ?? []) {
-      const item = spec.kind === 'cow' ? this.cow(spec.at) : this.tractor(world, spec.from, spec.to, spec.speed);
-      if (cartoon) toon(item.object);
-      this.group.add(item.object);
-      this.moving.push(item);
-      this.touching.set(item, new Set());
+      const feature =
+        spec.kind === 'cow'
+          ? this.cow(spec.at)
+          : spec.kind === 'tractor'
+            ? this.tractor(world, spec.from, spec.to, spec.speed)
+            : spec.kind === 'dog'
+              ? this.dog(spec.at, spec.side)
+              : spec.kind === 'granny'
+                ? this.granny(spec.at, spec.side)
+                : this.geese(spec.at);
+      if (cartoon) toon(feature.object);
+      this.group.add(feature.object);
+      this.features.push(feature);
     }
   }
 
-  private cow(at: number): Moving {
+  update(dt: number, time: number, racers: readonly Racer[], world: RaceWorld, bump: (racer: Racer) => void) {
+    const context = { world, racers, bump };
+    for (const feature of this.features) feature.update(dt, time, context);
+  }
+
+  private cow(at: number): Feature {
     const cow = new Cow();
     const route = this.track.route;
     const reach = route.halfWidth(at) + 1.6;
@@ -89,44 +144,24 @@ export class Obstacles {
       graze = 2.5;
     const crossing = (2 * reach) / walk;
     const cycle = 2 * (crossing + graze);
-    const item: Moving = {
-      object: cow,
-      at,
-      lane: -reach,
-      halfAlong: 0.5,
-      halfAcross: 1.1,
-      update: (_dt, time) => {
-        const t = (time + crossing * 0.35) % cycle;
-        let lane: number, heading: number, pace: number;
-        if (t < crossing) {
-          lane = -reach + walk * t;
-          heading = 1;
-          pace = 1;
-        } else if (t < crossing + graze) {
-          lane = reach;
-          heading = 1;
-          pace = 0;
-        } else if (t < 2 * crossing + graze) {
-          lane = reach - walk * (t - crossing - graze);
-          heading = -1;
-          pace = 1;
-        } else {
-          lane = -reach;
-          heading = -1;
-          pace = 0;
-        }
-        item.lane = lane;
-        const point = route.coord(at, lane);
-        cow.position.copy(point.position);
-        // Walking towards +lane means facing the road's side vector.
-        cow.rotation.y = point.yaw + (heading > 0 ? -Math.PI / 2 : Math.PI / 2);
-        cow.animate(time, pace);
-      },
-    };
-    return item;
+    return new Blocker(cow, this.sign, 0.5, 1.1, (_dt, time, self) => {
+      const t = (time + crossing * 0.35) % cycle;
+      let lane: number, heading: number, pace: number;
+      if (t < crossing) [lane, heading, pace] = [-reach + walk * t, 1, 1];
+      else if (t < crossing + graze) [lane, heading, pace] = [reach, 1, 0];
+      else if (t < 2 * crossing + graze) [lane, heading, pace] = [reach - walk * (t - crossing - graze), -1, 1];
+      else [lane, heading, pace] = [-reach, -1, 0];
+      self.at = at;
+      self.lane = lane;
+      const point = route.coord(at, lane);
+      cow.position.copy(point.position);
+      // Walking towards +lane means facing the road's side vector.
+      cow.rotation.y = point.yaw + (heading > 0 ? -Math.PI / 2 : Math.PI / 2);
+      cow.animate(time, pace);
+    });
   }
 
-  private tractor(world: World, from: number, to: number, speed: number): Moving {
+  private tractor(world: World, from: number, to: number, speed: number): Feature {
     const rig: VehicleRig = world.createVehicle('tractor');
     const holder = new Group();
     const body = new Group();
@@ -138,45 +173,220 @@ export class Obstacles {
     const route = this.track.route;
     // In the right-hand lane for the racers' direction of travel.
     const lane = -this.sign * 1.45;
-    const item: Moving = {
-      object: holder,
-      at: from,
-      lane,
-      halfAlong: 1.9,
-      halfAcross: 0.95,
-      update: (dt, time) => {
-        item.at = from + this.sign * ((Math.max(0, time) * speed) % Math.abs(to - from));
-        const point = route.coord(item.at, lane, 0.041);
-        holder.position.copy(point.position);
-        holder.rotation.y = point.yaw + (this.sign < 0 ? Math.PI : 0);
-        body.position.y = rig.animate(time, speed, 0);
-        for (const wheel of rig.wheels) wheel.rotation.x += (speed * dt) / rig.wheelRadius;
-        neighbor.pose(dt, time);
+    return new Blocker(holder, this.sign, 1.9, 0.95, (dt, time, self) => {
+      self.at = from + this.sign * ((Math.max(0, time) * speed) % Math.abs(to - from));
+      self.lane = lane;
+      const point = route.coord(self.at, lane, 0.041);
+      holder.position.copy(point.position);
+      holder.rotation.y = point.yaw + (this.sign < 0 ? Math.PI : 0);
+      body.position.y = rig.animate(time, speed, 0);
+      for (const wheel of rig.wheels) wheel.rotation.x += (speed * dt) / rig.wheelRadius;
+      neighbor.pose(dt, time);
+    });
+  }
+
+  /** A dog dashes out of its yard, runs barking beside a passing racer, and trots home again. */
+  private dog(at: number, side: 1 | -1): Feature {
+    const route = this.track.route;
+    const group = new Group();
+    const { dog, dogPose } = sidecar(new Vector3(), new Vector3());
+    dog.removeFromParent();
+    dog.position.set(0, 0, 0);
+    dog.scale.setScalar(2.1);
+    dog.traverse((node) => {
+      if (node instanceof Mesh) node.castShadow = true;
+    });
+    group.add(dog);
+    const yardLane = side * this.sign * (route.halfWidth(at) + 6);
+    const yard = route.coord(at, yardLane).position;
+    const house = kennel();
+    house.position.copy(route.coord(at - this.sign * 2.5, side * this.sign * (route.halfWidth(at) + 7.5)).position);
+    house.rotation.y = route.coord(at).yaw + (side * this.sign > 0 ? -Math.PI / 2 : Math.PI / 2);
+    const kennelGroup = new Group();
+    kennelGroup.add(house);
+    group.add(kennelGroup);
+    dog.position.copy(yard);
+    let chasing: Racer | null = null;
+    let chaseTime = 0;
+    let barkClock = 0;
+    let rest = 0;
+    const chased = new Set<Racer>();
+    const goal = new Vector3();
+    return {
+      object: group,
+      update: (dt, time, { racers, world }) => {
+        if (!chasing && rest <= 0) {
+          chasing = racers.find((racer) => !chased.has(racer) && ahead(racer, at) < 26 && ahead(racer, at) > 4) ?? null;
+          if (chasing) {
+            chased.add(chasing);
+            chaseTime = 0;
+            barkClock = 0;
+          }
+        }
+        for (const racer of chased) if (ahead(racer, at) < -60 || ahead(racer, at) > 80) chased.delete(racer);
+        rest = Math.max(0, rest - dt);
+        let maxSpeed = 7;
+        if (chasing) {
+          chaseTime += dt;
+          // Beside the racer, on the side of the yard.
+          const kart = chasing.kart;
+          const lane = kart.lane + Math.sign(yardLane) * (chasing.halfWidth + 1.2);
+          goal.copy(route.coord(kart.at + kart.sign * 0.6, lane).position);
+          maxSpeed = 30;
+          barkClock -= dt;
+          if (barkClock <= 0) {
+            barkClock = 1.1;
+            world.sound('bark', chasing);
+          }
+          if (chaseTime > 4.5 || ahead(chasing, at) < -70) {
+            chasing = null;
+            rest = 2;
+          }
+        } else {
+          goal.copy(yard);
+        }
+        const step = goal.clone().sub(dog.position);
+        step.y = 0;
+        const distance = step.length();
+        const move = Math.min(distance, maxSpeed * dt);
+        if (distance > 0.05) {
+          dog.position.addScaledVector(step.normalize(), move);
+          const yaw = Math.atan2(step.x, step.z);
+          dog.quaternion.slerp(new Quaternion().setFromAxisAngle(yAxis, yaw), 1 - Math.exp(-dt * 10));
+        }
+        dog.position.y = route.terrainHeight(dog.position.z) + (chasing ? Math.abs(Math.sin(time * 14)) * 0.08 : 0);
+        const running = move / Math.max(dt, 1e-4) > 1 ? 1 : 0;
+        dogPose(time, 1, chasing ? Math.max(0, Math.sin(time * 9)) : 0, running);
       },
     };
-    return item;
   }
 
-  /** Moves everything; racers that run into something are slowed and put behind it. */
-  update(dt: number, time: number, racers: readonly Racer[], bump: (racer: Racer) => void) {
-    for (const item of this.moving) {
-      item.update(dt, time);
-      const touching = this.touching.get(item)!;
-      for (const racer of racers) {
-        const kart = racer.kart;
-        const along = Math.abs(kart.at - item.at) < item.halfAlong + 0.9;
-        const across = Math.abs(kart.lane - item.lane) < item.halfAcross + racer.halfWidth;
-        const hit = along && across && kart.height < 1.2;
-        if (hit && !touching.has(racer)) {
-          touching.add(racer);
-          // Stop just short of it, so nobody drives through.
-          if ((kart.at - item.at) * this.sign > -item.halfAlong - 0.9) kart.at = item.at - this.sign * (item.halfAlong + 1.0);
-          bump(racer);
-        } else if (!hit && Math.abs(kart.at - item.at) > item.halfAlong + 3) {
-          touching.delete(racer);
+  /** An old lady on a bench by the road: anyone racing past too fast gets told off and a slipper thrown at them. */
+  private granny(at: number, side: 1 | -1): Feature {
+    const route = this.track.route;
+    const bench = benchGranny();
+    const lane = side * this.sign * (route.halfWidth(at) + 1.7);
+    const point = route.coord(at, lane);
+    bench.group.position.copy(point.position);
+    // She faces the road.
+    bench.group.rotation.y = point.yaw + (side * this.sign > 0 ? -Math.PI / 2 : Math.PI / 2);
+    const group = new Group();
+    group.add(bench.group);
+    const speaker = new Group();
+    speaker.position.set(0.25, 1.25, 0);
+    bench.group.add(speaker);
+    const scolded = new Set<Racer>();
+    const flights: { target: Racer; mesh: Group; from: Vector3; time: number }[] = [];
+    let raise = 0;
+    return {
+      object: group,
+      update: (dt, _time, { racers, world }) => {
+        raise = Math.max(0, raise - dt * 2.5);
+        for (const racer of racers) {
+          const distance = ahead(racer, at);
+          if (distance < -50 || distance > 70) scolded.delete(racer);
+          // Over 60 km/h as they come by: a shout and a slipper.
+          if (!scolded.has(racer) && distance < 12 && distance > 2 && racer.kart.speed > 16.5) {
+            scolded.add(racer);
+            raise = 1;
+            world.sayAt(speaker, 'Pomaly, ty šaľený!', 2.4, 0.45);
+            world.sound('throw', racer);
+            const mesh = slipper();
+            const from = bench.group.localToWorld(bench.hand.clone());
+            mesh.position.copy(from);
+            group.add(mesh);
+            flights.push({ target: racer, mesh, from, time: 0 });
+          }
         }
-      }
-    }
+        bench.raise(raise);
+        for (let i = flights.length - 1; i >= 0; i--) {
+          const flight = flights[i];
+          flight.time += dt;
+          const t = Math.min(1, flight.time / 0.55);
+          const target = flight.target.rig.group.localToWorld(new Vector3(0, 1.3, 0));
+          flight.mesh.position.lerpVectors(flight.from, target, t);
+          flight.mesh.position.y += Math.sin(Math.PI * t) * 1.4;
+          flight.mesh.rotation.x += dt * 16;
+          if (t >= 1) {
+            if (flight.target.hit(0.9)) world.sound('hit', flight.target);
+            flight.mesh.removeFromParent();
+            flights.splice(i, 1);
+          }
+        }
+      },
+    };
+  }
+
+  /** Geese grazing on the road by the nursery school; driving into them sends them flapping off in a cloud of feathers. */
+  private geese(at: number): Feature {
+    const route = this.track.route;
+    const group = new Group();
+    const flock = Array.from({ length: 6 }, (_, i) => {
+      const bird = goose();
+      group.add(bird.group);
+      return {
+        ...bird,
+        at: at + (i - 2.5) * 1.6 + Math.sin(i * 7.3) * 0.8,
+        lane: Math.sin(i * 3.1) * 2.2,
+        phase: i * 1.37,
+        fly: new Vector3(),
+      };
+    });
+    let scatter = -1;
+    let cooldown = 0;
+    const lift = new Vector3();
+    return {
+      object: group,
+      update: (dt, time, { racers, world }) => {
+        cooldown = Math.max(0, cooldown - dt);
+        if (scatter < 0 && cooldown === 0) {
+          for (const racer of racers) {
+            const kart = racer.kart;
+            const hit = flock.some(
+              (bird) => Math.abs(kart.at - bird.at) < 1.3 && Math.abs(kart.lane - bird.lane) < racer.halfWidth + 0.5 && kart.height < 1,
+            );
+            if (hit) {
+              scatter = 0;
+              kart.speed *= 0.8;
+              racer.rig.shake = 0.3;
+              world.screen(racer, 'feathers', 1.4);
+              world.sound('honk', racer);
+              for (const bird of flock) {
+                const away = Math.sign(bird.lane - kart.lane) || 1;
+                bird.fly.set(away * (2 + Math.random() * 2), 3 + Math.random() * 2, (Math.random() - 0.5) * 3);
+              }
+              break;
+            }
+          }
+        }
+        for (const bird of flock) {
+          const wander = Math.sin(time * 0.3 + bird.phase) * 0.8;
+          const home = route.coord(bird.at, bird.lane + wander);
+          if (scatter >= 0) {
+            // Up and away for two seconds, then glide back down to the grass.
+            const t = scatter;
+            const out = Math.min(t, 1.8);
+            const back = MathUtils.smoothstep(t, 2.4, 5);
+            lift.copy(bird.fly).multiplyScalar(out * (1 - back));
+            lift.y = Math.max(0, bird.fly.y * out - 1.6 * out * out) * (1 - back);
+            bird.group.position.copy(home.position).add(lift);
+            bird.flap(time + bird.phase, 1 - back * 0.8);
+            bird.body.rotation.x = 0;
+          } else {
+            bird.group.position.copy(home.position);
+            bird.flap(time, 0);
+            bird.peck(time, bird.phase);
+          }
+          bird.group.rotation.y = home.yaw + bird.phase * 2;
+        }
+        if (scatter >= 0) {
+          scatter += dt;
+          if (scatter > 5) {
+            scatter = -1;
+            cooldown = 4;
+          }
+        }
+      },
+    };
   }
 }
-

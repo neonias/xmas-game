@@ -1,4 +1,4 @@
-import type { Group } from 'three';
+import type { Group, Object3D } from 'three';
 import type { Racer } from './racer';
 import type { Track } from './tracks';
 
@@ -20,10 +20,11 @@ export type RaceSound =
   | 'teleport'
   | 'bark'
   | 'denied'
-  | 'muscle';
+  | 'muscle'
+  | 'honk';
 
 /** Effects drawn over one player's half of the screen. */
-export type ScreenEffect = 'dust' | 'rainbow' | 'flash' | 'hit';
+export type ScreenEffect = 'dust' | 'rainbow' | 'flash' | 'hit' | 'feathers';
 
 /** What weapons and abilities may use of the running race. */
 export interface RaceWorld {
@@ -37,6 +38,8 @@ export interface RaceWorld {
   screen(racer: Racer, effect: ScreenEffect, seconds: number): void;
   /** A speech bubble over the racer, seen by both players. */
   say(racer: Racer, text: string, seconds: number): void;
+  /** A speech bubble over any object (a villager by the road), `height` metres above it. */
+  sayAt(anchor: Object3D, text: string, seconds: number, height?: number): void;
 }
 
 export const rivalsOf = (world: RaceWorld, racer: Racer) => world.racers.filter((other) => other !== racer);
