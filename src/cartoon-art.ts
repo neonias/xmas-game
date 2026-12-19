@@ -24,6 +24,8 @@ bands.minFilter = bands.magFilter = NearestFilter;
 bands.needsUpdate = true;
 
 const toonVersions = new WeakMap<Material, Material>();
+/** Each toon copy's original, to switch back. Kept here, not in userData, which clone() turns into JSON. */
+const standardVersions = new WeakMap<Material, Material>();
 /** A toon copy of a standard material with flatter, brighter colours. */
 function toonOf(material: Material): Material {
   if (!(material instanceof MeshStandardMaterial)) return material;
@@ -49,22 +51,21 @@ function toonOf(material: Material): Material {
       gradientMap: bands,
     });
     toonVersions.set(material, toon);
+    standardVersions.set(toon, material);
   }
   return toon;
 }
 
 /** Switches every standard material under `root` to toon shading, or back. */
 export function setToon(root: Object3D, on: boolean) {
+  const swap = (material: Material) => {
+    const standard = standardVersions.get(material) ?? material;
+    return on ? toonOf(standard) : standard;
+  };
   root.traverse((node) => {
     if (!(node instanceof Mesh)) return;
-    const original = (node.userData.standardMaterial ?? node.material) as Material | Material[];
-    if (on) {
-      node.userData.standardMaterial = original;
-      node.material = Array.isArray(original) ? original.map(toonOf) : toonOf(original);
-    } else if (node.userData.standardMaterial) {
-      node.material = original;
-      delete node.userData.standardMaterial;
-    }
+    const material = node.material as Material | Material[];
+    node.material = Array.isArray(material) ? material.map(swap) : swap(material);
   });
 }
 
