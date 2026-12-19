@@ -684,7 +684,6 @@ function welcome() {
         handler: () => (resume ? restore() : begin()),
       },
       ...(resume ? [{ label: 'Nová hra', handler: restart }] : []),
-      { label: 'Preteky pre dvoch', handler: openVersus },
     ],
     { hint: 'Cestou pozbieraj 10 mincí a dovez pizzu domov, kým je horúca.', records: 'all' },
   );

@@ -302,7 +302,7 @@ Prvá hrateľná verzia so základnými zbraňami (pevne nastavené zariadenia a
 
 ## Stav implementácie (2026-12-19)
 
-Hotové sú všetky fázy 1–9 v rozsahu verzie 1. Vstup do režimu je na úvodnej obrazovke a v menu nastavení (`` ` `` / View) cez položku „Preteky pre dvoch“.
+Hotové sú všetky fázy 1–9 v rozsahu verzie 1. Vstup do režimu je len v menu nastavení (`` ` `` / View) cez položku „Preteky pre dvoch“.
 
 | Súbor | Čo robí |
 |---|---|
