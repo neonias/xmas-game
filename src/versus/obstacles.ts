@@ -22,8 +22,11 @@ export type ObstacleSpec =
   | { kind: 'dog'; at: number; side: 1 | -1 }
   | { kind: 'granny'; at: number; side: 1 | -1 }
   | { kind: 'geese'; at: number }
-  /** The mayor drives his tractor ahead of the leading racer from `from` to `to`, weaving and losing bales of straw. */
-  | { kind: 'hay'; from: number; to: number };
+  /**
+   * A tractor parked on the verge (`side`) at `from` sets off when player `waitsFor` passes `startAt`, and
+   * drives to `to`, weaving and losing bales of straw.
+   */
+  | { kind: 'hay'; from: number; to: number; startAt: number; waitsFor: 0 | 1; side: 1 | -1 };
 
 type Context = {
   world: RaceWorld;
@@ -130,7 +133,7 @@ export class Obstacles {
               : spec.kind === 'granny'
                 ? this.granny(spec.at, spec.side)
                 : spec.kind === 'hay'
-                  ? this.hay(world, spec.from, spec.to)
+                  ? this.hay(world, spec)
                   : this.geese(spec.at);
       if (cartoon) toon(feature.object);
       this.group.add(feature.object);
@@ -181,7 +184,8 @@ export class Obstacles {
       cow.position.copy(point.position);
       // Facing the way she walks, otherwise towards the middle of the road.
       const towards = moving ? Math.sign(step) : -Math.sign(verge);
-      cow.rotation.y = point.yaw + (towards > 0 ? -Math.PI / 2 : Math.PI / 2);
+      // The road's side vector (+lane) points at yaw + π/2.
+      cow.rotation.y = point.yaw + (towards > 0 ? Math.PI / 2 : -Math.PI / 2);
       cow.animate(time, moving ? 1 : 0);
     });
   }
@@ -346,7 +350,11 @@ export class Obstacles {
    * The mayor on his tractor, a little ahead of the leading racer, weaving from side to side; a bale of
    * straw falls off the trailer at each swing, alternately left and right, and rolls back down the hill.
    */
-  private hay(world: World, from: number, to: number): Feature {
+  /** When the last hay tractor set off, so two never pull out at the same moment. */
+  private hayStart = -Infinity;
+
+  private hay(world: World, spec: Extract<ObstacleSpec, { kind: 'hay' }>): Feature {
+    const { from, to, startAt, waitsFor, side } = spec;
     const route = this.track.route;
     const sign = this.sign;
     const rig: VehicleRig = world.createVehicle('tractor');
@@ -370,8 +378,11 @@ export class Obstacles {
     group.add(holder);
     const balesGroup = new Group();
     group.add(balesGroup);
-    const speed = 20.5;
-    const weave = 1.35;
+    const speed = 7.5;
+    const weave = 1.1;
+    // Each tractor weaves about its own side of the road, so two of them do not run into each other.
+    const bias = side * sign * 0.7;
+    const parked = side * sign * (route.halfWidth(from) + 2.4);
     let state: 'waiting' | 'driving' | 'leaving' | 'gone' = 'waiting';
     let drive = 0;
     let leave = 0;
@@ -379,27 +390,38 @@ export class Obstacles {
     let dropSide = 1;
     const bales: { mesh: Group; at: number; lane: number; height: number; fall: number; roll: number; drift: number; age: number; hit: Set<Racer> }[] = [];
     const tractor = new Blocker(holder, sign, 1.9, 0.95, (dt, time, self) => {
-      const racers = self.racers;
-      const leader = racers.reduce<Racer | null>((best, racer) => (!best || racer.kart.progress > best.kart.progress ? racer : best), null);
-      if (state === 'waiting' && leader && ahead(leader, from) < 45) state = 'driving';
+      const racer = self.racers[waitsFor];
+      if (state === 'waiting' && racer && (racer.kart.at - startAt) * sign >= 0 && time - this.hayStart > 2.5) {
+        state = 'driving';
+        this.hayStart = time;
+      }
       if (state === 'driving') {
         drive += dt;
         self.at = from + sign * speed * drive;
         if ((self.at - to) * sign >= 0) state = 'leaving';
       } else if (state === 'leaving') {
-        // Off the road to the right, into the field, and stop there.
+        // Off the road into the field beside it, and stop there.
         leave = Math.min(1, leave + dt / 2.2);
         self.at = to + sign * 12 * Math.sin((leave * Math.PI) / 2);
         if (leave >= 1) state = 'gone';
       } else if (state === 'waiting') {
         self.at = from;
       }
-      const sway = state === 'driving' ? Math.sin(drive * 1.9) * weave : 0;
-      const verge = -sign * (route.halfWidth(self.at) + 4);
-      self.lane = state === 'leaving' || state === 'gone' ? MathUtils.lerp(0, verge, MathUtils.smoothstep(leave, 0, 1)) : sway;
+      // Pull out from the verge over the first two seconds, then weave.
+      const pull = MathUtils.smoothstep(drive, 0, 2);
+      const sway = MathUtils.lerp(parked, bias + Math.sin(drive * 1.9) * weave, pull);
+      // Off to its own side of the road, into the field.
+      const verge = side * sign * (route.halfWidth(self.at) + 4);
+      self.lane =
+        state === 'leaving' || state === 'gone'
+          ? MathUtils.lerp(bias, verge, MathUtils.smoothstep(leave, 0, 1))
+          : state === 'waiting'
+            ? parked
+            : sway;
       const point = route.coord(self.at, self.lane, 0.041);
       holder.position.copy(point.position);
-      const heading = state === 'driving' ? Math.cos(drive * 1.9) * weave * 1.9 / speed : state === 'leaving' ? -0.5 : 0;
+      const heading =
+        state === 'driving' ? (Math.cos(drive * 1.9) * weave * 1.9 * pull) / speed : state === 'leaving' ? -0.5 * sign : 0;
       holder.rotation.y = point.yaw + (sign < 0 ? Math.PI : 0) + heading * sign;
       const moving = state === 'driving' || (state === 'leaving' && leave < 1);
       body.position.y = rig.animate(time, moving ? speed : 0, 0);
@@ -407,7 +429,7 @@ export class Obstacles {
       mayor.pose(dt, time);
       // A bale at each swing, off the side the trailer swings out to.
       if (state === 'driving') {
-        nextDrop -= dt;
+        if (pull > 0.9) nextDrop -= dt;
         if (nextDrop <= 0) {
           nextDrop = Math.PI / 1.9;
           const mesh = hayBale();

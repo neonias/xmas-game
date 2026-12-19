@@ -80,8 +80,10 @@ export const tracks: Track[] = [
     obstacles: [
       // The neighbour crawls along the straight by the stream (between Pohľad 1 and 2).
       { kind: 'tractor', from: turn + 25, to: view2 - 22, speed: 4.5 },
-      // Up the hill towards Pohľad 3 the mayor drives his tractor ahead, losing bales of straw.
-      { kind: 'hay', from: view2 + 40, to: view3 - 70 },
+      // Up the hill towards Pohľad 3 the mayor drives a tractor ahead of each player, losing bales of straw.
+      // Each waits by Pohľad 2 and sets off as its player passes Pohľad 1.
+      { kind: 'hay', from: view2 + 35, to: view3 - 62, startAt: turn, waitsFor: 0, side: 1 },
+      { kind: 'hay', from: view2 + 35, to: view3 - 62, startAt: turn, waitsFor: 1, side: -1 },
       // Geese graze on the road by the nursery school.
       { kind: 'geese', at: nurserySchool },
       // Before the junction at Pohľad 3 two cows graze on the verges, and each steps into the road for its own player.
