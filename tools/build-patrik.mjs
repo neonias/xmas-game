@@ -4,8 +4,8 @@
 // replacement for the scooter driver (assets/driver-2.glb): the same skeleton, the same Idle, Walk and Ride
 // clips, and the same `Face and hair (photo)` material for everything the helmet hides. It started as a copy
 // of tools/build-driver-2.mjs; the head is sculpted procedurally with a face texture projected from the photo.
-// The robe's skirt is skinned to the legs at the front and to the hips at the back, so it drapes over the
-// knees in the Ride pose and swings with the Walk.
+// The robe hangs straight from the chest to the ankles; below the hips it is skinned to the legs at the front
+// and mostly to the hips at the back, so it drapes over the knees in the Ride pose and swings with the Walk.
 // With --cartoon it writes assets/patrik-cartoon.glb instead: the same rig and clips, but a yellow cartoon
 // head (big eyes, muzzle, moustache, sausage nose, flat dark hair), yellow skin and three-fingered hands.
 import { readFile, writeFile } from 'node:fs/promises';
@@ -1211,36 +1211,36 @@ function makeCape() {
     );
   }
 }
-const SKIRT_TOP = 0.98,
+// The robe itself hangs straight from the chest (under the cape) to the ankles: no waist, barely flared.
+const SKIRT_TOP = 1.3,
   SKIRT_HEM = 0.1;
 function skirtPoint(angle, r) {
   const y = lerp(SKIRT_TOP, SKIRT_HEM, r);
-  const flare = r ** 0.85;
-  const width = lerp(0.182, 0.29, flare),
-    front = lerp(0.118, 0.2, flare),
-    back = lerp(0.118, 0.19, flare);
-  const c = superCos(angle, 2.3);
-  return new Vector3(superSin(angle, 2.3) * width, y, (c >= 0 ? c * front : c * back) - 0.008);
+  const width = lerp(0.205, 0.245, r),
+    front = lerp(0.132, 0.17, r),
+    back = lerp(0.128, 0.165, r);
+  const c = superCos(angle, 2.6);
+  return new Vector3(superSin(angle, 2.6) * width, y, (c >= 0 ? c * front : c * back) - 0.012);
 }
-/** The skirt follows the legs at the front and hangs from the hips at the back. */
+/** Above the hips the robe moves with the body; below, it follows the legs at the front and hangs at the back. */
 function skirtWeights(p, angle) {
-  const depth = smoothstep(SKIRT_TOP - p.y, 0, 0.22);
+  const depth = smoothstep(1.0 - p.y, 0, 0.22);
   const follow = depth * lerp(0.7, 1, smoothstep(Math.cos(angle), -0.4, 0.5));
   const left = smoothstep(p.x, -0.05, 0.05);
   const knee = smoothstep(0.56 - p.y, 0, 0.1);
   const leg = (side) => ({ [`${side}UpperLeg`]: 1 - knee, [`${side}LowerLeg`]: knee });
   const legs = mixWeights(leg('Right'), leg('Left'), left);
-  return mixWeights({ Hips: 1 }, legs, follow);
+  return mixWeights(torsoWeights(p), legs, follow);
 }
 function makeSkirt() {
   const columns = 96;
   surface(shirtMaterial, 46, columns, (r, c) => {
     const angle = (c - 0.5) * TAU;
     const p = skirtPoint(angle, r);
-    const fold = 0.5 + 0.5 * Math.sin(angle * 16 + (valueNoise(p.y * 4, angle * 2) - 0.5) * 2);
+    const fold = 0.5 + 0.5 * Math.sin(angle * 9 + (valueNoise(p.y * 3, angle * 2) - 0.5) * 1.5);
     // The robe closes down the front: a dark seam line.
     const seam = Math.abs(c - 0.5) < 0.6 / columns;
-    const color = seam ? shirtShade.clone().multiplyScalar(0.6) : shirtTone.clone().lerp(shirtShade, 0.1 + fold * 0.5 * r);
+    const color = seam ? shirtShade.clone().multiplyScalar(0.55) : shirtTone.clone().lerp(shirtShade, 0.1 + fold * 0.22);
     return { p: p.toArray(), c: color, w: skirtWeights(p, angle) };
   });
 }
