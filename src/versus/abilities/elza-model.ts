@@ -8,7 +8,7 @@ import { loadModel } from '../../packed-asset';
  * Which model Mato turns into: 'elza' is the ice queen herself (assets/elza.glb), 'mato-elza' is Mato
  * in her dress and braid (assets/mato-elza.glb). Both have the drivers' skeleton and clips.
  */
-export const ELZA_MODEL: 'elza' | 'mato-elza' = 'elza';
+export const ELZA_MODEL: 'elza' | 'mato-elza' = 'mato-elza';
 
 // A glob, not plain imports: a model that is not there yet falls back to Mato instead of breaking the build.
 const files = import.meta.glob<string>('../../../assets/{elza,elza-cartoon,mato-elza,mato-elza-cartoon,mato,mato-cartoon}.glb', {

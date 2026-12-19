@@ -2,15 +2,17 @@ import { AnimationMixer, Mesh, type AnimationAction, type Object3D } from 'three
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import elaUrl from '../assets/ela.glb?url';
-import elaCartoonUrl from '../assets/ela-cartoon.glb?url';
-import pennyUrl from '../assets/penny.glb?url';
-import pennyCartoonUrl from '../assets/penny-cartoon.glb?url';
+import elaUrl from '../assets/ela-alternative.glb?url';
+import elaCartoonUrl from '../assets/ela-alternative-cartoon.glb?url';
+import pennyUrl from '../assets/penny-alternative.glb?url';
+import pennyCartoonUrl from '../assets/penny-alternative-cartoon.glb?url';
+import rayaUrl from '../assets/raya-alternative.glb?url';
+import rayaCartoonUrl from '../assets/raya-alternative-cartoon.glb?url';
 import { setToon } from './cartoon-art';
 import type { DriverId } from './driver-options';
 import { loadModel } from './packed-asset';
 
-/** Raya is the black-and-white sidecar dog drawn in art.ts; Ela and Penny are models built by tools/build-*.mjs. */
+/** Every dog is a loaded model; Raya's drawing in art.ts stays only as a stand-in until hers loads (or if it fails). */
 export type DogId = 'raya' | 'ela' | 'penny';
 
 /** Mato always brings Ela and Luky always brings Penny; everyone else rides with Raya. */
@@ -20,20 +22,19 @@ export function dogFor(driver: DriverId): DogId {
   return 'raya';
 }
 
-type ModelDogId = Exclude<DogId, 'raya'>;
-const urls: Record<ModelDogId, { url: string; cartoon: string }> = {
+const urls: Record<DogId, { url: string; cartoon: string }> = {
   ela: { url: elaUrl, cartoon: elaCartoonUrl },
   penny: { url: pennyUrl, cartoon: pennyCartoonUrl },
+  raya: { url: rayaUrl, cartoon: rayaCartoonUrl },
 };
 
 let loader: GLTFLoader | undefined;
 const assets = new Map<string, Promise<GLTF>>();
 const loaded = new Map<string, GLTF>();
-const key = (id: ModelDogId, cartoon: boolean) => (cartoon ? urls[id].cartoon : urls[id].url);
+const key = (id: DogId, cartoon: boolean) => (cartoon ? urls[id].cartoon : urls[id].url);
 
-/** Loads a dog model once; later calls share it. Raya needs nothing. */
+/** Loads a dog model once; later calls share it. */
 export function preloadDog(id: DogId, cartoon: boolean): Promise<void> {
-  if (id === 'raya') return Promise.resolve();
   const url = key(id, cartoon);
   let pending = assets.get(url);
   if (!pending) {
@@ -100,12 +101,11 @@ export class ModelDog {
 
 /** A new copy of the dog, if its model has been loaded already. */
 export function createDog(id: DogId, cartoon: boolean): ModelDog | null {
-  if (id === 'raya') return null;
   const gltf = loaded.get(key(id, cartoon));
   return gltf ? new ModelDog(gltf, cartoon) : null;
 }
 
-/** Loads the dog if needed and gives a new copy of it; Raya gives null. */
+/** Loads the dog if needed and gives a new copy of it. */
 export async function loadDog(id: DogId, cartoon: boolean): Promise<ModelDog | null> {
   await preloadDog(id, cartoon);
   return createDog(id, cartoon);
