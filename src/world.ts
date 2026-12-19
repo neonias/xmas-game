@@ -1557,6 +1557,12 @@ export class World {
     return { ...asset, scene: clone(asset.scene) as Group };
   }
 
+  /** A copy of the mayor for the race mode, in the current theme's look. */
+  createMayor(): GLTF {
+    const asset = this.theme === 'cartoon' && this.cartoonPeople ? this.cartoonPeople.mayor : this.mayorAsset;
+    return { ...asset, scene: clone(asset.scene) as Group };
+  }
+
   private borrowed: { realm: SceneScenery; foreground: boolean } | null = null;
 
   /** Lends a route's scenery, without its people, to the race scene. Give it back with `returnScenery`. */

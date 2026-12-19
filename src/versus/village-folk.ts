@@ -120,3 +120,26 @@ export function kennel() {
   castShadows(group);
   return group;
 }
+
+/** A round bale of straw, lying with its axis along X; radius 0.45 m. */
+export function hayBale() {
+  const group = new Group();
+  const straw = 0xd9b45a,
+    dark = 0xb08a3a;
+  const roll = drum(group, straw, 0, 0, 0, 0.45, 1.05);
+  roll.rotation.z = Math.PI / 2;
+  // Spiral rings on both ends and two twine bands round the middle.
+  for (const side of [-1, 1]) {
+    for (const r of [0.12, 0.24, 0.36]) {
+      const ring = drum(group, dark, side * 0.527, 0, 0, r, 0.008);
+      ring.rotation.z = Math.PI / 2;
+      ring.scale.set(r, 0.008, r);
+    }
+  }
+  for (const x of [-0.25, 0.25]) {
+    const band = drum(group, 0x8f6b2e, x, 0, 0, 0.455, 0.03);
+    band.rotation.z = Math.PI / 2;
+  }
+  castShadows(group);
+  return group;
+}

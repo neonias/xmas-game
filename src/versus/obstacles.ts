@@ -7,7 +7,7 @@ import { Cow } from './cow';
 import type { RaceWorld } from './entities';
 import type { Racer } from './racer';
 import { trackSign, type Track } from './tracks';
-import { benchGranny, goose, kennel, slipper } from './village-folk';
+import { benchGranny, goose, hayBale, kennel, slipper } from './village-folk';
 
 /**
  * Things by and on the road that come alive during a race. A cow and the neighbour's tractor get in the
@@ -21,7 +21,9 @@ export type ObstacleSpec =
   /** `side` 1 is the left of the road for the racers, −1 the right. */
   | { kind: 'dog'; at: number; side: 1 | -1 }
   | { kind: 'granny'; at: number; side: 1 | -1 }
-  | { kind: 'geese'; at: number };
+  | { kind: 'geese'; at: number }
+  /** The mayor drives his tractor ahead of the leading racer from `from` to `to`, weaving and losing bales of straw. */
+  | { kind: 'hay'; from: number; to: number };
 
 type Context = {
   world: RaceWorld;
@@ -37,8 +39,8 @@ interface Feature {
 const euler = (x: number, y: number, z: number) => new Quaternion().setFromEuler(new Euler(x, y, z));
 const yAxis = new Vector3(0, 1, 0);
 
-/** The neighbour sitting on his tractor: his idle clip with the legs bent onto the seat and hands on the wheel. */
-class SeatedNeighbor extends Group {
+/** A villager (the neighbour, the mayor) sitting on a tractor: the idle clip with legs bent onto the seat and hands on the wheel. */
+class SeatedVillager extends Group {
   private readonly mixer: AnimationMixer;
   private readonly bones: Record<string, Object3D>;
 
@@ -127,7 +129,9 @@ export class Obstacles {
               ? this.dog(spec.at, spec.side)
               : spec.kind === 'granny'
                 ? this.granny(spec.at, spec.side)
-                : this.geese(spec.at);
+                : spec.kind === 'hay'
+                  ? this.hay(world, spec.from, spec.to)
+                  : this.geese(spec.at);
       if (cartoon) toon(feature.object);
       this.group.add(feature.object);
       this.features.push(feature);
@@ -188,7 +192,7 @@ export class Obstacles {
     const body = new Group();
     holder.add(body);
     body.add(rig.root);
-    const neighbor = new SeatedNeighbor(world.createNeighbor());
+    const neighbor = new SeatedVillager(world.createNeighbor());
     neighbor.position.copy(rig.seat);
     body.add(neighbor);
     const route = this.track.route;
@@ -332,6 +336,135 @@ export class Obstacles {
             if (flight.target.hit(0.9)) world.sound('hit', flight.target);
             flight.mesh.removeFromParent();
             flights.splice(i, 1);
+          }
+        }
+      },
+    };
+  }
+
+  /**
+   * The mayor on his tractor, a little ahead of the leading racer, weaving from side to side; a bale of
+   * straw falls off the trailer at each swing, alternately left and right, and rolls back down the hill.
+   */
+  private hay(world: World, from: number, to: number): Feature {
+    const route = this.track.route;
+    const sign = this.sign;
+    const rig: VehicleRig = world.createVehicle('tractor');
+    const holder = new Group();
+    const body = new Group();
+    holder.add(body);
+    body.add(rig.root);
+    const mayor = new SeatedVillager(world.createMayor());
+    mayor.position.copy(rig.seat);
+    body.add(mayor);
+    // Straw stacked on the trailer.
+    if (rig.carrier) {
+      rig.carrier.visible = true;
+      for (const [x, y] of [[0, 0.95], [0, 1.75]]) {
+        const bale = hayBale();
+        bale.position.set(x, y, -2.35);
+        rig.carrier.add(bale);
+      }
+    }
+    const group = new Group();
+    group.add(holder);
+    const balesGroup = new Group();
+    group.add(balesGroup);
+    const speed = 20.5;
+    const weave = 1.35;
+    let state: 'waiting' | 'driving' | 'leaving' | 'gone' = 'waiting';
+    let drive = 0;
+    let leave = 0;
+    let nextDrop = 0.6;
+    let dropSide = 1;
+    const bales: { mesh: Group; at: number; lane: number; height: number; fall: number; roll: number; drift: number; age: number; hit: Set<Racer> }[] = [];
+    const tractor = new Blocker(holder, sign, 1.9, 0.95, (dt, time, self) => {
+      const racers = self.racers;
+      const leader = racers.reduce<Racer | null>((best, racer) => (!best || racer.kart.progress > best.kart.progress ? racer : best), null);
+      if (state === 'waiting' && leader && ahead(leader, from) < 45) state = 'driving';
+      if (state === 'driving') {
+        drive += dt;
+        self.at = from + sign * speed * drive;
+        if ((self.at - to) * sign >= 0) state = 'leaving';
+      } else if (state === 'leaving') {
+        // Off the road to the right, into the field, and stop there.
+        leave = Math.min(1, leave + dt / 2.2);
+        self.at = to + sign * 12 * Math.sin((leave * Math.PI) / 2);
+        if (leave >= 1) state = 'gone';
+      } else if (state === 'waiting') {
+        self.at = from;
+      }
+      const sway = state === 'driving' ? Math.sin(drive * 1.9) * weave : 0;
+      const verge = -sign * (route.halfWidth(self.at) + 4);
+      self.lane = state === 'leaving' || state === 'gone' ? MathUtils.lerp(0, verge, MathUtils.smoothstep(leave, 0, 1)) : sway;
+      const point = route.coord(self.at, self.lane, 0.041);
+      holder.position.copy(point.position);
+      const heading = state === 'driving' ? Math.cos(drive * 1.9) * weave * 1.9 / speed : state === 'leaving' ? -0.5 : 0;
+      holder.rotation.y = point.yaw + (sign < 0 ? Math.PI : 0) + heading * sign;
+      const moving = state === 'driving' || (state === 'leaving' && leave < 1);
+      body.position.y = rig.animate(time, moving ? speed : 0, 0);
+      for (const wheel of rig.wheels) wheel.rotation.x += ((moving ? speed : 0) * dt) / rig.wheelRadius;
+      mayor.pose(dt, time);
+      // A bale at each swing, off the side the trailer swings out to.
+      if (state === 'driving') {
+        nextDrop -= dt;
+        if (nextDrop <= 0) {
+          nextDrop = Math.PI / 1.9;
+          const mesh = hayBale();
+          balesGroup.add(mesh);
+          bales.push({
+            mesh,
+            at: self.at - sign * 3.2,
+            lane: self.lane + dropSide * 0.9,
+            height: 1.1,
+            fall: 0,
+            roll: 0,
+            drift: dropSide * 0.5,
+            age: 0,
+            hit: new Set(),
+          });
+          dropSide = -dropSide;
+        }
+      }
+    });
+    return {
+      object: group,
+      update: (dt, time, context) => {
+        tractor.update(dt, time, context);
+        for (let i = bales.length - 1; i >= 0; i--) {
+          const bale = bales[i];
+          bale.age += dt;
+          // Drop to the road, bounce once, then roll back down towards the racers.
+          bale.fall -= 14 * dt;
+          bale.height += bale.fall * dt;
+          if (bale.height <= 0) {
+            bale.height = 0;
+            bale.fall = bale.fall < -3 ? -bale.fall * 0.3 : 0;
+          }
+          const rolling = Math.min(1, bale.age / 0.6) * 6.5;
+          bale.at -= sign * rolling * dt;
+          bale.lane += bale.drift * dt;
+          bale.roll += (rolling * dt) / 0.45;
+          const point = route.coord(bale.at, bale.lane, bale.height + 0.45);
+          bale.mesh.position.copy(point.position);
+          bale.mesh.rotation.set(0, point.yaw, 0);
+          bale.mesh.rotateX(-bale.roll * sign);
+          for (const racer of context.racers) {
+            const kart = racer.kart;
+            if (bale.hit.has(racer) || kart.height > 1.1) continue;
+            if (Math.abs(kart.at - bale.at) < 1.3 && Math.abs(kart.lane - bale.lane) < racer.halfWidth + 0.55) {
+              bale.hit.add(racer);
+              context.bump(racer);
+              bale.age = Math.max(bale.age, 13.4);
+            }
+          }
+          // Off the road or rolled far enough: fade away.
+          const offRoad = Math.abs(bale.lane) > route.halfWidth(bale.at) + 3;
+          const fade = 1 - MathUtils.smoothstep(bale.age, 13.4, 14);
+          bale.mesh.scale.setScalar(Math.max(0.001, fade));
+          if (bale.age >= 14 || offRoad) {
+            bale.mesh.removeFromParent();
+            bales.splice(i, 1);
           }
         }
       },
