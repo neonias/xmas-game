@@ -1,0 +1,301 @@
+# Plán: Preteky pre dvoch (samostatný pretekársky režim)
+
+Stav: **návrh schválený, implementácia ešte nezačala.** Všetky rozhodnutia sú zapracované (pozri „Rozhodnuté“).
+
+## Cieľ
+
+Čisto pretekárska hra pre dvoch hráčov na jednom počítači, **bez príbehu**. Nemá misie, dialógy, odmeny, opravy ani zosadanie z vozidla. Režim je od príbehu oddelený zámerne, aby mohol rásť samostatne: pribúdať budú nové trate (levely), zbrane a schopnosti jazdcov.
+
+### Verzia 1
+- Vstup z úvodnej obrazovky a z menu ako „Preteky pre dvoch“. Režim nezávisí od postupu v príbehu, neukladá checkpoint a nemení príbehové záznamy.
+- Zariadenia: klávesnica + ovládač alebo ovládač + ovládač. **Na klávesnici môže hrať najviac jeden hráč.**
+- Lobby: hore sú zariadenia, vľavo Hráč 1 a vpravo Hráč 2. Každý si vyberie stranu, postavu a vozidlo (predvolené je vozidlo postavy). Potom sa spoločne vyberie trať.
+- **Dve trate:** „Ku babke“ (dom → babka) a „Od babky“ (babka → dom), obe na trase z 2. levelu príbehu.
+- **Zbrane:** základné zbrane sa dobíjajú časom. Silnejšie zbrane sú v krabiciach na trati. Kaluž-nástraha závisí od vozidla. Ikona aktívnej zbrane je v paneli každého hráča.
+- **Profily jazdcov:** každá postava má predvolené vozidlo a **vlastnú aktívnu schopnosť** s animáciou (Zdenka hádže riad, Janko privolá psa, Mirka tlačí vysávač, Janka teleportuje). Základnú zbraň, snehovú guľu, majú všetky postavy.
+- Split screen **vedľa seba**: Hráč 1 vľavo, Hráč 2 vpravo. Každý má vlastný HUD.
+- Všetky vozidlá majú na začiatku **rovnakú rýchlosť a ovládateľnosť**. Štruktúra však už rozdielne vlastnosti podporuje.
+- **Bez psa a sajdkáry.**
+- Výsledky s možnosťami Odveta, Zmeniť výber a Koniec.
+
+### Neskôr, mimo verzie 1
+Ďalšie trate, ďalšie zbrane a schopnosti, pasívne vlastnosti postáv, rozdielne vlastnosti vozidiel, kolá na okruhu, AI súperi, viac ako 2 hráči.
+
+## Princíp oddelenia od príbehu
+
+Versus režim **neupravuje** príbehovú fyziku (`Ride`) ani príbehový render (`World.render()`). Z existujúceho kódu len **importuje stavebné bloky**:
+
+| Prevzaté | Odkiaľ | Úprava v pôvodnom súbore |
+|---|---|---|
+| Trasa, výška terénu, priekopy, ľad | `eggRoute`, `Route`, `iceAt` v [src/route.ts](src/route.ts) | žiadna |
+| Prostredie (domy, stromy, cesta) podľa témy | `scenery()` v [src/world.ts](src/world.ts) | `export`, prípadne vyčlenenie do `src/scenery.ts` |
+| Obloha, svetlá, hmla, sneženie | `sky()`, `nightSky()`, `cartoonSky()`, `Snowfall`, nastavenia z `applyAtmosphere()` | vyčlenenie nastavení témy do zdieľanej funkcie |
+| Vozidlá | `scooterRig()`, `buildVehicle()`, `vehicles`, `vehicleIds` | pridanie `cloneVehicle(id)` (druhá kópia) |
+| Postavy | `makeDriver()`, `drivers` | žiadna (už klonuje cez `SkeletonUtils`) |
+| Nitro stopa a plameň | `NitroTrail`, `makeExhaustFlame()` | `export` |
+| Vstup z ovládača | [src/gamepad.ts](src/gamepad.ts) | pridanie `readGamepads()` (všetky ovládače) a tlačidiel X/Y |
+| Zvuk motora | [src/audio.ts](src/audio.ts) | podpora viacerých motorov naraz |
+
+Fyzika jazdy sa **skopíruje** z jazdnej časti `Ride.step()` do vlastnej triedy `KartPhysics`, aby ladenie pretekov nemenilo príbeh.
+
+## Architektúra
+
+```
+src/versus/
+  main-versus.ts       // vstup/výstup z režimu, hlavná slučka, stavový automat
+  devices.ts           // zariadenia: 'keyboard' (max. 1 hráč) | gamepad (pad.index) → RacerInput
+  lobby.ts             // overlay: zariadenie → strana → postava → vozidlo → trať → pripravený
+  tracks.ts            // trate (levely) – dáta
+  profiles.ts          // profily jazdcov a vozidiel – dáta
+  abilities/
+    ability.ts         // AbilityDef, AbilityContext, spoločné typy
+    dish-throw.ts      // Zdenka – hádzanie riadu
+    dog-tow.ts         // Janko – pes na lane
+    muscle-push.ts     // Mirka – tlačenie vysávača
+    teleport.ts        // Janka – dvojica teleportov
+  weapons/
+    weapon.ts          // WeaponDef, WeaponContext, spoločné typy
+    snowball.ts        // základná strela
+    slick.ts           // kaluž: olej / prach / dúha podľa vozidla
+    box-weapons.ts     // silnejšie zbrane z krabíc
+    projectiles.ts     // správa aktívnych striel a nástrah, zásahy
+  loadout.ts           // Loadout: sloty zbraní hráča, prepínanie, dobíjanie, bonus z krabice
+  weapon-boxes.ts      // krabice na trati, zber, obnova
+  kart-physics.ts      // jazda: at, lane, speed, steer, nitro, skoky, ľad, náraz, efekty zásahov
+  racer.ts             // Racer = profil + KartPhysics + Loadout + schopnosť + rig + kamera
+  rider-rig.ts         // umiestnenie vozidla a vodiča na trať, náklon, kolesá, nitro efekt
+  versus-scene.ts      // scéna trate, svetlá, obloha; render pre dva viewporty
+  versus-hud.ts        // dva HUD panely
+  versus.css
+```
+
+### Trate (levely) ako dáta: `tracks.ts`
+
+```ts
+type Track = {
+  id: 'to-grandma' | 'from-grandma' | string;
+  name: string;                     // „Ku babke“, „Od babky“
+  route: Route;                     // eggRoute
+  start: number; finish: number;    // úsek trasy (at); smer vyplýva z poradia
+  hazards: Hazard[];                // výmoly, stromy
+  weaponBoxes: { at: number; lanes: number[] }[];  // rady krabíc
+  scenery: 'eggs' | 'pizza';
+  theme?: Theme;                    // vynútená téma, inak podľa nastavenia
+  // neskôr: laps, boostPads, shortcuts …
+};
+```
+
+Nový level znamená novú trasu (`Route`) a záznam v zozname. Lobby zobrazí všetky trate zo zoznamu.
+
+### Profily jazdcov a vozidiel: `profiles.ts`
+
+Hráč si postavu a vozidlo vyberá **nezávisle**. Jeho sloty sa skladajú zo štyroch zdrojov:
+
+```
+Loadout = zbrane postavy + schopnosť postavy + nástraha vozidla + (dočasná) zbraň z krabice
+          (profil jazdca)  (profil jazdca)     (profil vozidla)   (weapon-boxes)
+```
+
+```ts
+type VehicleStats = { topSpeed: number; accel: number; grip: number; nitroPower: number; hitResistance: number };
+const BASE_STATS: VehicleStats = { … };   // v1: všetky vozidlá rovnaké
+
+type VersusVehicle = {
+  id: VehicleId;
+  stats: VehicleStats;              // v1 = BASE_STATS
+  slick: SlickKind;                 // aká kaluž padá z tohto vozidla
+};
+
+type VersusDriver = {
+  id: DriverId;
+  defaultVehicle: VehicleId;        // predvolený výber v lobby
+  weapons: WeaponId[];              // vlastné zbrane postavy (v1: ['snowball'])
+  ability: AbilityId;               // schopnosť postavy
+};
+
+export const versusDrivers: Record<DriverId, VersusDriver> = {
+  janko:  { id: 'janko',  defaultVehicle: 'scooter', weapons: ['snowball'], ability: 'dog-tow' },
+  zdenka: { id: 'zdenka', defaultVehicle: 'tractor', weapons: ['snowball'], ability: 'dish-throw' },
+  janka:  { id: 'janka',  defaultVehicle: 'unicorn', weapons: ['snowball'], ability: 'teleport' },
+  mirka:  { id: 'mirka',  defaultVehicle: 'vacuum',  weapons: ['snowball'], ability: 'muscle-push' },
+};
+
+export const versusVehicles: Record<VehicleId, VersusVehicle> = {
+  scooter: { id: 'scooter', stats: BASE_STATS, slick: 'oil' },
+  tractor: { id: 'tractor', stats: BASE_STATS, slick: 'oil' },
+  vacuum:  { id: 'vacuum',  stats: BASE_STATS, slick: 'dust' },
+  unicorn: { id: 'unicorn', stats: BASE_STATS, slick: 'rainbow' },
+};
+```
+
+- Vozidlá, ktoré profil nemajú (Fabia, metla), sa v lobby nezobrazia.
+- Schopnosti a zbrane jazdca sa môžu meniť bez zásahu do kódu pretekov. Stačí upraviť dáta, prípadne pridať nový `WeaponDef` alebo `AbilityDef`.
+
+### Schopnosti: `abilities/`
+
+Schopnosť je **aktívna**, má dlhé dobíjanie a vlastnú animáciu. V `Loadout` je to špeciálny slot. Hráč ho vyberá tým istým W/Y a spúšťa tým istým E/X, takže nepribudne ďalšie tlačidlo.
+
+```ts
+type AbilityDef = {
+  id: AbilityId; name: string; icon: string; description: string;
+  cooldown: number;                    // s, v1 9–12 s, každá zvlášť; plynie až po skončení efektu
+  duration: number;                    // s, 0 = okamžitá
+  canUse?(ctx: AbilityContext): boolean;   // napr. nie vo vzduchu, nie tesne pred cieľom
+  start(ctx: AbilityContext): AbilityRun;  // spustí efekt a animáciu
+};
+type AbilityRun = { update(dt: number): boolean /* true = beží ďalej */; cancel(): void };
+type AbilityContext = WeaponContext & { rig: RiderRig; physics: KartPhysics };
+```
+
+`KartPhysics` dostane všeobecné „efekty“, ktoré schopnosti a zbrane iba skladajú:
+`addSpeedBoost(multiplier, seconds)`, `applyHit(seconds)`, `applySlick(strength)`, `warpTo(at, lane)`, `setImmune(seconds)`.
+Rig dostane „pózy“, ktoré schopnosti prepínajú: `riding`, `throwing`, `towed`, `pushing`, `warping`.
+
+**Schopnosti postáv:**
+
+| Postava | Vozidlo | Schopnosť | Herný efekt (návrh) | Vizuál a animácia |
+|---|---|---|---|---|
+| **Zdenka** | Traktor | **Hádže riad** | Vrhne 3 taniere oblúkom dopredu. Ide o útok: zásah súpera rozbije tanier, spomalí ho na 1,5 s a rozkýve. Taniere padajúce na cestu ešte 3 s fungujú ako črepy, ktoré súpera pri prejdení mierne spomalia. Dobíjanie približne 9 s. | Hod rukou (`aimArm`), taniere (biely disk s modrým okrajom) letia po parabole, po dopade sa rozbijú na črepy. |
+| **Janko** | Skúter | **Pes na lane** | Zapíska, z boku trate pribehne pes, Janko mu hodí lano a pes ho **5 s ťahá** (rýchlosť približne ×1,35, vozidlo ide stabilne v pruhu). Dobíjanie približne 11 s. | Pes z príbehu (`passenger.dog`, samostatná kópia) dobehne zboku, lano (ohnutá krivka `TubeGeometry` medzi rukou a obojkom), pes cvála pred vozidlom a na konci odbehne nabok. |
+| **Mirka** | Vysávač | **Svalová sila** | Na 5 s zoskočí a tlačí vysávač pred sebou (rýchlosť približne ×1,35, odolnosť voči kalužiam). Dobíjanie približne 11 s. | Postava sa zväčší v ramenách a rukách (škálovanie kostí ramien a predlaktí), zoskočí, beží s klipom chôdze zrýchleným na beh, ruky sú na rúčke vysávača. Na konci späť naskočí a svaly splasnú. |
+| **Janka** | Jednorožec | **Teleport** | Pred ňou sa naraz objavia 2 portály. Bližší je približne 6 m pred ňou, vzdialenejší približne 35 m ďalej. Prejde bližším a vyjde zo vzdialenejšieho so zachovanou rýchlosťou. Vzdialenejší portál sa automaticky umiestni na bezpečné miesto (nie v priekope, výmole ani strome a nie za cieľom). Dobíjanie približne 12 s. | Dva dúhové prstence (torus a iskry), pri prechode záblesk a krátke rozmazanie obrazu. |
+
+Hodnoty sú v dátach (`ability.ts` a jednotlivé súbory), aby sa dali ladiť hraním. Rýchlostné schopnosti (Janko, Mirka) majú rovnakú silu, líšia sa vizuálom a vedľajším efektom (Mirka odolá kalužiam). Teleport je výhoda na vzdialenosť, riad je útok.
+
+V lobby sa pri výbere postavy zobrazí ikona schopnosti a jedna veta, napríklad „Zdenka: hádže riad po súperovi“.
+
+### Zbrane: `weapons/`
+
+```ts
+type WeaponTier = 'basic' | 'box';
+type WeaponDef = {
+  id: WeaponId; name: string; icon: string; tier: WeaponTier;
+  cooldown?: number;               // basic: dobíjanie v sekundách
+  charges?: number;                // box: počet použití
+  fire(ctx: WeaponContext): void;  // vytvorí strelu/nástrahu/efekt
+};
+type WeaponContext = { owner: Racer; rivals: Racer[]; spawn: Projectiles; scene: VersusScene; audio: Audio };
+```
+
+**Základné zbrane (tier `basic`, dobíjanie časom):**
+1. **Snehová guľa.** Strela dopredu, rýchlosť `speed + 25 m/s`. Zásah spomalí súpera na 1,2 s, rozkýve ho a krátko zatrasie jeho kamerou. Guľa zmizne po 80 m alebo pri náraze do stromu. Dobíjanie trvá približne 6 s.
+2. **Kaluž (nástraha dozadu), podoba podľa vozidla:**
+
+   | Vozidlo | Nástraha | Vzhľad |
+   |---|---|---|
+   | Skúter, traktor | **Olejová škvrna** | tmavá lesklá škvrna s dúhovým odleskom |
+   | Vysávač | **Kopa prachu** | sivý kopček a obláčik prachu pri prejdení |
+   | Jednorožec | **Dúhová mláka** | farebná lesklá mláka s iskrami |
+
+   Vo verzii 1 majú všetky kaluže **rovnaký efekt**: šmyk podobný príbehovému ľadu (`slide`). Kopa prachu navyše na chvíľu zakalí obraz súpera. Štruktúra (`SlickKind` → vlastný `onHit`) dovoľuje neskôr odlíšiť aj efekty. Kaluž zmizne po 20 s alebo po prvom prejdení a dobíja sa približne 10 s.
+
+**Krabice so zbraňami (tier `box`, silnejšie, jednorazové):**
+- Na trati je 3–4 rady krabíc. Prejazd krabicou dá náhodnú silnejšiu zbraň do **bonusového slotu**. Krabica sa po 8 s obnoví.
+- Kým je bonusový slot plný, hráč ďalšiu krabicu nezoberie. Krabica prejde bez efektu, ako v kart hrách.
+- Zbrane v krabiciach (verzia 1):
+  - **Navádzaná guľa:** väčšia snehová guľa, ktorá sa sama stáča k súperovi pred hráčom. Zásah spomalí na 2 s. Ak je súper za hráčom, letí rovno ako bežná guľa.
+  - **Mega nitro:** 3 s plného nitra bez spotreby a počas neho odolnosť voči zásahom a kalužiam.
+
+**Loadout (`loadout.ts`):** obsahuje sloty `[...zbrane postavy, schopnosť, nástraha vozidla, bonus?]`. Drží index aktívneho slotu a stav dobíjania každého slotu. `next()` (W/Y) preskočí prázdny bonusový slot. Keď hráč zoberie krabicu, aktívny slot sa automaticky prepne na bonus. `fire()` (E/X) použije zbraň alebo schopnosť, ak je nabitá a `canUse` to dovolí. Počas behu schopnosti (5 s) sa dajú ostatné zbrane ďalej používať, okrem Mirky, ktorá vtedy tlačí vysávač oboma rukami.
+
+**HUD:** slot aktívnej položky s veľkou ikonou a kruhovým ukazovateľom dobíjania. Vedľa sú menšie stlmené ikony ostatných slotov. Schopnosť má farebný rámik postavy a po nabití sa rozžiari. Bonusový slot má zlatý rámik a počet použití. Neplatná akcia spôsobí krátke bliknutie. Počas behu schopnosti ukazuje pás pod ikonou zostávajúci čas.
+
+## Ovládanie
+
+| Akcia | Klávesnica (max. 1 hráč) | Xbox ovládač |
+|---|---|---|
+| Plyn / brzda | ↑ / ↓ | ľavá páčka / D-pad, LT brzda |
+| Zatáčanie | ← / → | ľavá páčka / D-pad |
+| Nitro | Medzerník / Shift | RT |
+| Prepnúť zbraň / schopnosť | **W** | **Y** |
+| Aktivovať zbraň / schopnosť | **E** | **X** |
+| Pauza | Esc | Menu |
+
+V príbehu je W plyn. Vo versus režime je plyn len na šípke ↑, aby W mohlo prepínať zbrane.
+
+## Fázy
+
+### Fáza 1: vstupy podľa zariadenia (asi 0,5 dňa)
+- `readGamepads()` a tlačidlá X/Y v `gamepad.ts`. Príbeh ďalej používa `readGamepad()` bez zmeny.
+- `devices.ts`: `RacerInput { throttle, brake, steer, nitro, weaponNext, weaponFire, pause }` pre každé zariadenie. Klávesnicu môže mať priradenú najviac jeden hráč.
+- Odpojenie ovládača: pauza a hláška „Pripoj ovládač“.
+
+### Fáza 2: lobby a vstup do režimu (asi 1–1,5 dňa)
+- Položka „Preteky pre dvoch“ na úvodnej obrazovke a v menu. Ak nie sú aspoň 2 zariadenia, z toho 1 ovládač, je neaktívna.
+- Kroky každého hráča: strana → postava (s ikonou schopnosti a popisom) → vozidlo (predvolené z profilu, s náhľadom nástrahy) → pripravený.
+- Výber trate (karty „Ku babke“ a „Od babky“) robí **Hráč 1**.
+- „Koniec“ vráti hru do príbehu presne tam, kde bola.
+
+### Fáza 3: scéna, fyzika a dvaja jazdci (asi 2 dni)
+- Exporty a vyčlenenia zo `world.ts` (len presuny) a krátka kontrola príbehu.
+- `tracks.ts` (obe trate) a `profiles.ts` (vozidlá s `BASE_STATS`).
+- `versus-scene.ts`: prostredie bez príbehových postáv a mincí.
+- `kart-physics.ts`: jazdná časť `Ride.step()`, parametre z `VehicleStats`. Náraz iba spomalí a rozkýve. Pridá sa rozhranie pre efekty (`applyHit`, `applySlick`, `applyBoost`), ktoré budú volať zbrane.
+- `rider-rig.ts` bez sajdkáry. Štart vedľa seba v pruhoch −1,2 a +1,2.
+
+### Fáza 4: split screen a HUD (asi 1–1,5 dňa)
+- Vertikálne delenie, dve kamery, `setViewport`/`setScissor`. Pred vykreslením každej polovice sa presunie slnko a tiene, obloha a sneženie.
+- `versus-hud.ts`: rýchlosť, nitro, poradie, čas, ukazovateľ postupu, slot zbrane a ikona schopnosti.
+- Odpočítavanie 3-2-1-ŠTART.
+
+### Fáza 5: základné zbrane a profily (asi 2 dni)
+- `weapon.ts`, `loadout.ts` a `projectiles.ts`, efekty v `KartPhysics`.
+- Snehová guľa a tri podoby kaluže (olej, prach, dúha): 3D objekty, efekt zásahu a zvuky.
+- `profiles.ts`: štyri postavy s predvoleným vozidlom.
+- HUD zbraní (ikony, dobíjanie, bliknutie).
+- Ladenie: dobíjanie, sila spomalenia a tolerancia zásahu. Hráč vo vzduchu pri skoku cez priekopu nemôže dostať šmyk z kaluže.
+
+### Fáza 6: schopnosti postáv (asi 4 dni)
+- `ability.ts`, slot schopnosti v `Loadout` a HUD, pózy v `RiderRig`.
+- **Zdenka, riad (asi 0,5 dňa):** hod, parabola, rozbitie a črepy. Využije kód projektilov z Fázy 5.
+- **Janka, teleport (asi 0,5–1 deň):** umiestnenie portálov na bezpečné miesto, prechod, efekty.
+- **Janko, pes na lane (asi 1–1,5 dňa):** samostatná kópia psa, dobehnutie zboku, lano, cval pred vozidlom a odchod.
+- **Mirka, svalová sila (asi 1–1,5 dňa):** zoskočenie, beh s vysávačom, škálovanie svalov, naskočenie späť. Najviac práce s animáciou postavy.
+- Ladenie síl a dobíjania hraním.
+
+### Fáza 7: krabice so zbraňami (asi 1–1,5 dňa)
+- `weapon-boxes.ts`: rady krabíc podľa trate, zber, obnova a náhodná zbraň.
+- Navádzaná guľa a Mega nitro, bonusový slot v `Loadout` a HUD.
+
+### Fáza 8: priebeh pretekov a výsledky (asi 1 deň)
+- Stavy: `lobby → loading → countdown → racing → finished(p) → results`.
+- Výsledky: poradie, časy, zásahy dané a prijaté, nárazy. Ponúknu Odvetu, Zmeniť výber a Koniec.
+- Rekord pre každú trať v `localStorage`.
+
+### Fáza 9: zvuk, výkon a doladenie (asi 1–1,5 dňa)
+- Dva motory s panorámou (Hráč 1 vľavo, Hráč 2 vpravo).
+- Meranie FPS na notebooku. Pri nízkom výkone: `pixelRatio` 1, menšia tieňová mapa a menej sneženia.
+- Overenie všetkých tém, `npm run build` a handoff log v `IMPLEMENTATION_PLAN.md`.
+
+## Rozhodnuté
+
+- Schopnosť je ďalší slot v rade zbraní: W/Y ju vyberie, E/X spustí.
+- Schopnosť patrí postave a funguje s každým vozidlom. Mirka tlačí aj skúter a pes ťahá aj jednorožca. Animácie sa preto prispôsobia rozmerom vozidla (`VehicleSpec`: sedadlo, riadidlá, šírka).
+- Hodnoty schopností podľa tabuľky, dobíjanie skrátené na polovicu (9–12 s). Dobíjanie začína plynúť až po skončení efektu. Pri 5 s efekte je teda schopnosť znova k dispozícii približne každých 16 s.
+
+Žiadne otvorené otázky. Ďalší krok: začať Fázou 1.
+
+## Riziká
+
+- **Výkon:** dva rendery s tieňmi na integrovanej grafike. Treba to zmerať v praxi.
+- **Kopírovaná fyzika:** oprava v príbehovej jazde sa neprenesie automaticky. Je to vedomá cena za nezávislosť.
+- **Vyváženie:** zbrane a schopnosti treba ladiť hraním. Hodnoty budú v dátových súboroch, aby sa ľahko menili.
+- **Ovládače v prehliadači:** ovládač sa objaví až po stlačení tlačidla, indexy sa po odpojení môžu zmeniť a mapovanie tlačidiel sa líši podľa prehliadača a OS (napríklad View ešte čaká na overenie).
+- **Pamäť:** dve kópie postáv a vozidiel (GLB), unicorn a kreslené modely treba overiť.
+
+## Odhad
+
+| Fáza | Dni |
+|---|---|
+| 1 Vstupy | 0,5 |
+| 2 Lobby (aj výber trate) | 1–1,5 |
+| 3 Scéna, fyzika, dvaja jazdci | 2 |
+| 4 Split screen a HUD | 1–1,5 |
+| 5 Základné zbrane a profily | 2 |
+| 6 Schopnosti postáv | 4 |
+| 7 Krabice so zbraňami | 1–1,5 |
+| 8 Priebeh pretekov a výsledky | 1 |
+| 9 Zvuk, výkon, doladenie | 1–1,5 |
+| **Spolu** | **asi 13,5–15,5 dňa** |
+
+Prvá hrateľná verzia so základnými zbraňami (pevne nastavené zariadenia a trať, bez lobby, schopností, krabíc a výsledkov) je reálna po fázach 1, 3, 4 a 5, teda asi za 5,5–6 dní. Schopnosti sa potom dajú pridávať po jednej.
