@@ -237,6 +237,12 @@ export class VersusRace implements RaceWorld {
       return alive;
     });
     this.boxes.update(dt);
+    this.scene.obstacles.update(dt, Math.max(0, this.time), this.racers, (racer) => {
+      if (!racer.kart.bump()) return;
+      racer.crashes++;
+      racer.rig.shake = 0.5;
+      this.audios[racer.index]?.crash(false);
+    });
     this.scene.updateHazards(this.racers, this.clock);
     this.rank();
 

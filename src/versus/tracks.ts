@@ -1,9 +1,10 @@
-import { EGG_FINISH, legPlan, type Hazard, type Leg, type Route } from '../route';
+import { circuitMarks, circuitRoute, EGG_FINISH, legPlan, type Hazard, type Route } from '../route';
+import type { ObstacleSpec } from './obstacles';
 
-export type TrackId = 'to-grandma' | 'from-grandma';
+export type TrackId = 'to-grandma' | 'from-grandma' | 'village-loop';
 
 /**
- * A race track: a stretch of one of the story's routes with its own hazards and weapon boxes.
+ * A race track: a stretch of a route with its own hazards, weapon boxes and obstacles.
  * New levels are new entries here; nothing else in the race depends on a particular track.
  */
 export type Track = {
@@ -11,16 +12,19 @@ export type Track = {
   name: string;
   description: string;
   route: Route;
-  /** The story leg whose scenery, hazards and direction the track borrows. */
-  leg: Leg;
+  /** Which of the world's sceneries the track runs through. */
+  scenery: 'eggs' | 'circuit';
   start: number;
   finish: number;
   hazards: Hazard[];
   /** Rows of weapon boxes across the road, by distance along the route. */
   weaponBoxes: { at: number; lanes: number[] }[];
+  obstacles?: ObstacleSpec[];
 };
 
 const boxLanes = [-2.2, 0, 2.2];
+const narrowLanes = [-1.6, 0, 1.6];
+const { turn, view2, view3, view4 } = circuitMarks;
 
 export const tracks: Track[] = [
   {
@@ -28,7 +32,7 @@ export const tracks: Track[] = [
     name: 'Ku babke',
     description: 'Z domu cez potok až k babkinej bráne.',
     route: legPlan.eggs.route,
-    leg: 'eggs',
+    scenery: 'eggs',
     start: legPlan.eggs.start,
     finish: EGG_FINISH,
     hazards: legPlan.eggs.hazards,
@@ -39,11 +43,44 @@ export const tracks: Track[] = [
     name: 'Od babky',
     description: 'Od babky dolu k potoku a späť domov.',
     route: legPlan['eggs-return'].route,
-    leg: 'eggs-return',
+    scenery: 'eggs',
     start: EGG_FINISH,
     finish: legPlan['eggs-return'].finish,
     hazards: legPlan['eggs-return'].hazards,
     weaponBoxes: [655, 555, 395, 300, 165].map((at) => ({ at, lanes: boxLanes })),
+  },
+  {
+    // The way home runs over the first stretch again, so hazards and boxes stay off it (before ~200 m).
+    id: 'village-loop',
+    name: 'Kolečko okolo dediny',
+    description: 'Z domu dolu k potoku, okolo dediny a späť domov. Pozor na kravu a suseda na traktore!',
+    route: circuitRoute,
+    scenery: 'circuit',
+    start: 18,
+    finish: circuitMarks.home,
+    hazards: [
+      { kind: 'tree', at: 250, lane: 2.75, width: 1.55 },
+      { kind: 'pothole', at: 318, lane: 1.7, width: 0.63 },
+      { kind: 'pothole', at: turn + 55, lane: -1.2, width: 0.7 },
+      { kind: 'pothole', at: view2 + 85, lane: 1.1, width: 0.65 },
+      { kind: 'tree', at: view2 + 150, lane: -2.0, width: 1.1 },
+      { kind: 'tree', at: view3 + 95, lane: 1.9, width: 1.1 },
+      { kind: 'pothole', at: view3 + 150, lane: -0.9, width: 0.65 },
+      { kind: 'pothole', at: view4 + 70, lane: 0.8, width: 0.65 },
+    ],
+    weaponBoxes: [
+      { at: 300, lanes: boxLanes },
+      { at: turn + 105, lanes: narrowLanes },
+      { at: view2 + 55, lanes: narrowLanes },
+      { at: view3 + 55, lanes: narrowLanes },
+      { at: view4 + 45, lanes: narrowLanes },
+    ],
+    obstacles: [
+      // The neighbour crawls along the straight by the stream (between Pohľad 1 and 2).
+      { kind: 'tractor', from: turn + 25, to: view2 - 22, speed: 4.5 },
+      // A cow crosses just before the junction at Pohľad 3.
+      { kind: 'cow', at: view3 - 32 },
+    ],
   },
 ];
 

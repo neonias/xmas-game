@@ -24,6 +24,8 @@ type Point = [x: number, z: number];
 export class Route {
   readonly curve: CatmullRomCurve3;
   readonly length: number;
+  /** How far the road surface is drawn. A circuit that comes back along its own start stops short. */
+  paintedLength: number;
   constructor(
     points: Point[],
     readonly lanes: readonly [number, number][],
@@ -35,6 +37,21 @@ export class Route {
     this.curve.arcLengthDivisions = 1600;
     this.curve.updateArcLengths();
     this.length = this.curve.getLength();
+    this.paintedLength = this.length;
+  }
+  /** Distance along the route of the point nearest to (x, z), sampled every half metre. */
+  distanceOf(x: number, z: number, from = 0, to = this.length) {
+    let best = Infinity,
+      at = from;
+    for (let s = from; s <= to; s += 0.5) {
+      const p = this.curve.getPointAt(MathUtils.clamp(s / this.length, 0, 1));
+      const d = (p.x - x) ** 2 + (p.z - z) ** 2;
+      if (d < best) {
+        best = d;
+        at = s;
+      }
+    }
+    return at;
   }
   coord(at: number, lane = 0, elevation = 0) {
     const t = MathUtils.clamp(at / this.length, 0, 1);
@@ -108,6 +125,9 @@ export const EGG_FINISH = 719;
 export const hippoSpot = { at: 410, lane: -5.2 };
 /** The mayor hides in a bush by the road and jumps out to hand riders a leaflet. */
 export const mayorSpot = { at: 100, bushLane: -7.3, roadLane: -2.6 };
+/** The hill north of the stream and the climb up to grandmother's house: height by z. */
+export const villageTerrain = (z: number) =>
+  7 * (1 - MathUtils.smoothstep(z, 88, 185)) + 12 * MathUtils.smoothstep(z, 338, 478);
 export const eggRoute = new Route(
   eggRoutePoints,
   [
@@ -132,7 +152,7 @@ export const eggRoute = new Route(
   ],
   // The stream crosses the road once, at the old bridge by the 1325 junction.
   [{ at: 362, gap: 6.8 }],
-  (z) => 7 * (1 - MathUtils.smoothstep(z, 88, 185)) + 12 * MathUtils.smoothstep(z, 338, 478),
+  villageTerrain,
 );
 
 export const pizzaCoins: Coin[] = [
@@ -267,3 +287,93 @@ export function iceAt(route: Route, at: number, lane: number) {
     (patch) => Math.abs(at - patch.at) < patch.length / 2 && Math.abs(lane - patch.lane) < patch.halfWidth,
   );
 }
+
+// "Kolečko okolo dediny": from home down the egg route to the stream, then round the village on the
+// streets traced in src/egg-map.ts (okruh-2-mapa-topview-annotated.png): east along the 1325 by the stream
+// (Pohľad 1), north past the paint works and the nursery school (Pohľad 2), north-west at the junction
+// (Pohľad 3), south-west down to the church (Pohľad 4), and home again along the first stretch.
+const circuitStart = eggRoutePoints.slice(0, 12);
+const circuitHome = eggRoutePoints.slice(0, 5).reverse();
+const circuitPoints: [number, number][] = [
+  ...circuitStart,
+  // Over the stream, then left onto the 1325 with the stream on the left.
+  [66.5, 256.5],
+  [77.5, 262.9],
+  [105.2, 271.8],
+  [160.5, 299.4],
+  [215.9, 328.2],
+  // Pohľad 2: the corner at the paint works; north past the nursery school.
+  [266.5, 354.5],
+  [285.0, 289.5],
+  [301.7, 239.7],
+  [315.5, 189.9],
+  // Pohľad 3: the junction where the road from the fields comes in; north-west towards the church.
+  [332.1, 134.5],
+  [287.8, 84.7],
+  [249.1, 51.5],
+  [218.6, 26.6],
+  // Pohľad 4: down the street to the church and the bus stop bend.
+  [188.2, 2.8],
+  [167.2, 18.3],
+  [146.7, 34.9],
+  [130.1, 57.0],
+  [117.3, 76.4],
+  [108.5, 86.5],
+  [98.5, 80.5],
+  ...circuitHome,
+];
+/** Distances along the circuit of its points: Catmull-Rom passes point i at t = i / (n − 1). */
+function pointDistances(points: [number, number][]) {
+  const curve = new CatmullRomCurve3(points.map(([x, z]) => new Vector3(x, 0, z)));
+  const per = 40;
+  const lengths = curve.getLengths((points.length - 1) * per);
+  return points.map((_, i) => lengths[i * per]);
+}
+const circuitAt = pointDistances(circuitPoints);
+const atPoint = (x: number, z: number) => circuitAt[circuitPoints.findIndex(([px, pz]) => px === x && pz === z)];
+/** Key places on the circuit, as distances along it. */
+export const circuitMarks = {
+  turn: atPoint(66.5, 256.5),
+  view2: atPoint(266.5, 354.5),
+  view3: atPoint(332.1, 134.5),
+  view4: atPoint(188.2, 2.8),
+  bend: atPoint(98.5, 80.5),
+  home: circuitAt[circuitAt.length - 2],
+};
+export const circuitRoute = new Route(
+  circuitPoints,
+  [
+    [0, 4.7],
+    [352, 4.7],
+    [circuitMarks.turn - 6, 3.65],
+    [circuitMarks.turn + 12, 3.4],
+    [circuitMarks.view2 - 10, 3.4],
+    [circuitMarks.view2 + 12, 3.1],
+    [circuitMarks.bend - 14, 3.1],
+    [circuitMarks.bend + 6, 4.7],
+  ],
+  [
+    { kind: 'home', at: 18, side: -1 },
+    { kind: 'hall', at: 52, side: 1 },
+    { kind: 'church', at: 188, side: 1, place: [132.8, 26.6, -0.39] },
+    // No bus stop shelter: the way back from the church comes in right where it stands.
+    { kind: 'pavilion', at: 240, side: 1 },
+  ],
+  [],
+  villageTerrain,
+);
+// The stream crosses where it does on the egg route; the bridge stands over it.
+{
+  const stream = eggRoute.coord(362).position;
+  const at = circuitRoute.distanceOf(stream.x, stream.z, 300, 420);
+  circuitRoute.moats.push({ at, gap: 6.8 });
+  circuitRoute.landmarks.push({ kind: 'bridge', at, side: 1 });
+}
+// The way home runs over the first stretch again: its road is drawn once.
+circuitRoute.paintedLength = circuitMarks.bend + 8;
+icePatches.set(circuitRoute, [
+  { at: circuitMarks.turn + 70, lane: 1.0, length: 6, halfWidth: 1.1, push: -1 },
+  { at: circuitMarks.view2 + 45, lane: -0.8, length: 6, halfWidth: 1.0, push: 1 },
+  { at: circuitMarks.view3 + 50, lane: 0.6, length: 5.5, halfWidth: 1.0, push: -1 },
+  { at: circuitMarks.view4 + 30, lane: -0.5, length: 5.5, halfWidth: 1.0, push: 1 },
+]);

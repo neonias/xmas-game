@@ -81,7 +81,8 @@ import {
 } from './art';
 import { bulb, twinkle } from './lights';
 import { cartoonSky, donutShop, drawCartoonPoster, setToon } from './cartoon-art';
-import { eggHouses, eggSideRoads, eggTrees } from './egg-map';
+import { eggHouses, eggRoutePoints, eggSideRoads, eggTrees } from './egg-map';
+import { circuitHouses, circuitSideRoads, circuitTrees } from './circuit-map';
 import { insideFootprint, routeDistance, sideStreets, tracedVillage, type Footprint } from './village';
 import type { Theme } from './theme';
 import {
@@ -105,6 +106,7 @@ import { MoatStage } from './moat-art';
 import { MOAT_FIGHT_SETBACK, type MoatEncounter } from './moat';
 import { racerHeight, racerLane } from './egg-race';
 import {
+  circuitRoute,
   direction,
   eggRoute,
   fuelStation,
@@ -112,6 +114,7 @@ import {
   hippoSpot,
   mayorSpot,
   icePatches,
+  type Hazard,
   type Leg,
   legPlan,
   neighborStop,
@@ -616,8 +619,10 @@ function buildScenery(
     map: grain(winter ? 0xe4eaf0 : cartoon ? 0x6cc24a : 0x798c52, winter ? 16 : cartoon ? 12 : 45, 105),
     roughness: 1,
   });
-  const groundGeometry = new PlaneGeometry(670, 840, 1, 420);
-  groundGeometry.rotateX(-Math.PI / 2).translate(13, -0.275, 331);
+  // The circuit reaches further east and north than the egg route.
+  const loop = route === circuitRoute;
+  const groundGeometry = loop ? new PlaneGeometry(900, 940, 1, 470) : new PlaneGeometry(670, 840, 1, 420);
+  groundGeometry.rotateX(-Math.PI / 2).translate(loop ? 80 : 13, -0.275, loop ? 290 : 331);
   const positions = groundGeometry.getAttribute('position');
   for (let i = 0; i < positions.count; i++) {
     positions.setY(i, positions.getY(i) + route.terrainHeight(positions.getZ(i)));
@@ -634,12 +639,18 @@ function buildScenery(
     surfaceStrip(route, group, edge, bank, shoulder, (s) => route.halfWidth(s) + 0.72, -0.035, turnout);
     edge = moat.at + moat.gap / 2;
   }
-  surfaceStrip(route, group, edge, route.length, asphalt, (s) => route.halfWidth(s), 0.027);
-  surfaceStrip(route, group, edge, route.length, shoulder, (s) => route.halfWidth(s) + 0.72, -0.035);
+  surfaceStrip(route, group, edge, route.paintedLength, asphalt, (s) => route.halfWidth(s), 0.027);
+  surfaceStrip(route, group, edge, route.paintedLength, shoulder, (s) => route.halfWidth(s) + 0.72, -0.035);
   const fuelCan = turnout ? addFuelStation(source, actors, route) : undefined;
   const neighbor = neighborModel ? addNeighbor(source, actors, route, neighborModel) : undefined;
-  // The egg route is traced from the real map: its houses, side streets and trees.
-  const real = route === eggRoute;
+  // The egg route and the race circuit are traced from the real map: their houses, side streets and trees.
+  const real = route === eggRoute || loop;
+  const villageHouses = loop ? [...eggHouses, ...circuitHouses] : eggHouses;
+  const villageTrees = loop ? [...eggTrees, ...circuitTrees] : eggTrees;
+  // On the circuit the egg route south of the stream is a side street like the others.
+  const villageStreets: [number, ...[number, number][]][] = loop
+    ? [...eggSideRoads, ...circuitSideRoads, [3.4, ...eggRoutePoints.slice(11)]]
+    : eggSideRoads;
   const reserved: { x: number; z: number; r: number }[] = [];
   const reserve = (at: number, lane: number, r: number) => {
     const { position } = route.coord(at, lane);
@@ -661,7 +672,7 @@ function buildScenery(
   }
   const random = rng(route === pizzaRoute ? 583 : 1277);
   const dashGeometry = new BoxGeometry(0.125, 0.01, 2.4);
-  for (let s = 5; s < route.length - 3; s += 7.8) {
+  for (let s = 5; s < route.paintedLength - 3; s += 7.8) {
     if (
       route.moats.some((m) => Math.abs(s - m.at) < m.gap / 2 + RAMP_LENGTH + 1) ||
       (real && s > route.moats[0].at)
@@ -790,7 +801,7 @@ function buildScenery(
   const nearStreet = (() => {
     const points: [number, number, number][] = [];
     if (real) {
-      for (const [halfWidth, ...line] of eggSideRoads) {
+      for (const [halfWidth, ...line] of villageStreets) {
         for (let i = 1; i < line.length; i++) {
           const [ax, az] = line[i - 1],
             [bx, bz] = line[i];
@@ -805,16 +816,16 @@ function buildScenery(
   if (real) {
     const village = tracedVillage(
       route,
-      eggHouses,
+      villageHouses,
       (x, z, radius) => reserved.some((zone) => Math.hypot(zone.x - x, zone.z - z) < zone.r + radius * 0.7),
       winter,
       cartoon,
     );
     footprints = village.footprints;
     source.add(village.group);
-    group.add(sideStreets(route, eggSideRoads, winter ? shoulder : asphalt));
+    group.add(sideStreets(route, villageStreets, winter ? shoulder : asphalt));
     // A hedge before grandmother's gate (home-to-grandmother-9.png).
-    for (let j = 0; j < 12; j++) {
+    for (let j = 0; j < (loop ? 0 : 12); j++) {
       const at = 652 + j * 2.6;
       const loc = route.coord(at, route.halfWidth(at) + 1.5);
       oval(source, winter ? 0xeef3f7 : 0x5f7d45, loc.position.x, loc.position.y + 0.55, loc.position.z, 1.0, 0.85, 1.5);
@@ -822,7 +833,7 @@ function buildScenery(
     }
     // The old willow across from the notice board (home-to-grandmother-10.png).
     const roadside = new Group();
-    orient(roadside, route, 700, -route.halfWidth(700) - 2.5);
+    orient(roadside, eggRoute, 700, -eggRoute.halfWidth(700) - 2.5);
     rod(roadside, 0x75624c, [0, 0, 0], [0.15, 7.6, 0.38], 0.45, true);
     for (const dir of [-1, 1]) {
       rod(roadside, 0x75624c, [0, 2.5, 0], [dir * 1.05, 5.25, 0.25], 0.21, true);
@@ -830,7 +841,7 @@ function buildScenery(
       rod(roadside, 0x776551, [dir * 1.05, 5.25, 0.25], [dir * 0.78, 7.9, 1.27], 0.11, true);
       rod(roadside, 0x786952, [dir * 0.78, 7.0, 0.95], [dir * 1.4, 8.35, 1.8], 0.068, true);
     }
-    source.add(roadside);
+    if (!loop) source.add(roadside);
     // Tall pines on the right after the bend (home-to-grandmother-4.png).
     for (const [at, lane, height] of [
       [226, 6.6, 11.5],
@@ -843,7 +854,7 @@ function buildScenery(
     }
   }
 
-  for (let at = 63; at < route.length - 13; at += 33) {
+  for (let at = 63; at < route.paintedLength - 13; at += 33) {
     if (
       route.landmarks.some((p) => Math.abs(p.at - at) < 14) ||
       route.moats.some((p) => Math.abs(p.at - at) < 15)
@@ -869,7 +880,7 @@ function buildScenery(
   );
   if (real) {
     // Trees where the satellite shows canopy, thinned further from the road.
-    for (const [i, [x, z, shade]] of eggTrees.entries()) {
+    for (const [i, [x, z, shade]] of villageTrees.entries()) {
       const near = toRoad(x, z);
       const hash = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
       if (near.distance > 120 && hash > 0.45) continue;
@@ -940,7 +951,7 @@ function buildScenery(
   for (const sign of [-1, 1]) {
     for (let i = 0; i < 20; i++) {
       // The traced village spans about 600 m, so the egg route's hills stand beyond it.
-      const x = real ? 25 + sign * (390 + random() * 120) : sign * (sign < 0 ? 120 : 174) + sign * random() * 100;
+      const x = real ? 25 + sign * ((loop && sign > 0 ? 500 : 390) + random() * 120) : sign * (sign < 0 ? 120 : 174) + sign * random() * 100;
       const z = real ? -220 + i * 48 : -30 + i * 39;
       oval(
         source,
@@ -979,7 +990,7 @@ function buildScenery(
     const festive = rng(route === pizzaRoute ? 4211 : 7703);
     const hazards = Object.values(legPlan).filter((plan) => plan.route === route).flatMap((plan) => plan.hazards);
     let count = 0;
-    for (let at = 38; at < route.length - 20; at += 41 + festive() * 14) {
+    for (let at = 38; at < route.paintedLength - 20; at += 41 + festive() * 14) {
       const side = count % 2 ? 1 : -1;
       if (
         route.landmarks.some((p) => Math.abs(p.at - at) < 15) ||
@@ -1013,11 +1024,15 @@ function buildScenery(
 }
 
 export function eventScenery(leg: Leg, theme: Theme) {
+  return hazardScenery(legPlan[leg].route, legPlan[leg].hazards, theme, leg === 'outbound');
+}
+
+/** Potholes and falling trees along a route, and the pizza route's coins. */
+export function hazardScenery(route: Route, hazards: Hazard[], theme: Theme, withCoins = false) {
   const stage = new Group();
-  const route = legPlan[leg].route;
   const holes: Group[] = [];
   const trees: { log: Group; at: number; side: number }[] = [];
-  for (const hazard of legPlan[leg].hazards) {
+  for (const hazard of hazards) {
     if (hazard.kind === 'tree') {
       const base = new Group(),
         log = withWinterArt(theme === 'winter', () => tree(5.25, 0.98, 2));
@@ -1054,7 +1069,7 @@ export function eventScenery(leg: Leg, theme: Theme) {
     }
   }
   const coins = new Map<string, Group>();
-  if (leg === 'outbound') {
+  if (withCoins) {
     const gold = new MeshStandardMaterial({
       color: 0xffbc41,
       emissive: 0x6b3511,
@@ -1109,7 +1124,7 @@ export type Shot =
   | 'neighbor';
 
 type LoadDriverAsset = (id: DriverId, cartoon?: boolean) => Promise<GLTF>;
-type RealmKind = 'pizza' | 'eggs';
+export type RealmKind = 'pizza' | 'eggs' | 'circuit';
 const realmKind = (leg: Leg): RealmKind => (legPlan[leg].route === eggRoute ? 'eggs' : 'pizza');
 const SUN_OFFSET = new Vector3(-15, 23, 11);
 const MOON_OFFSET = MOON_DIRECTION.clone().multiplyScalar(32);
@@ -1429,10 +1444,10 @@ export class World {
     if (!realm) {
       const cartoon = theme === 'cartoon' && this.cartoonPeople;
       let neighbor: Neighbor | undefined;
-      if (kind === 'eggs') neighbor = new Neighbor(this.useAsset(cartoon ? cartoon.neighbor : this.neighborAsset));
+      if (kind !== 'pizza') neighbor = new Neighbor(this.useAsset(cartoon ? cartoon.neighbor : this.neighborAsset));
       const sister = new Sister(cartoon ? cartoon.sister : this.sisterAsset);
       const mayor = kind === 'eggs' ? this.useAsset(cartoon ? cartoon.mayor : this.mayorAsset) : undefined;
-      realm = scenery(kind === 'eggs' ? eggRoute : pizzaRoute, sister, theme, neighbor, mayor);
+      realm = scenery(kind === 'eggs' ? eggRoute : kind === 'circuit' ? circuitRoute : pizzaRoute, sister, theme, neighbor, mayor);
       realms[kind] = realm;
       this.placeResident(realm, theme);
       if (theme === 'cartoon') setToon(realm.actors, true);
@@ -1536,11 +1551,17 @@ export class World {
     return rig;
   }
 
+  /** A copy of the neighbour for the race mode, in the current theme's look. */
+  createNeighbor(): GLTF {
+    const asset = this.theme === 'cartoon' && this.cartoonPeople ? this.cartoonPeople.neighbor : this.neighborAsset;
+    return { ...asset, scene: clone(asset.scene) as Group };
+  }
+
   private borrowed: { realm: SceneScenery; foreground: boolean } | null = null;
 
-  /** Lends the egg route's scenery, without its people, to the race scene. Give it back with `returnScenery`. */
-  borrowScenery() {
-    const realm = this.realm(this.theme, 'eggs');
+  /** Lends a route's scenery, without its people, to the race scene. Give it back with `returnScenery`. */
+  borrowScenery(kind: Exclude<RealmKind, 'pizza'> = 'eggs') {
+    const realm = this.realm(this.theme, kind);
     this.borrowed = { realm, foreground: realm.moatForeground.visible };
     realm.actors.visible = false;
     realm.moatForeground.visible = true;

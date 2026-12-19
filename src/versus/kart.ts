@@ -93,6 +93,17 @@ export class KartPhysics {
     return true;
   }
 
+  /** Ran into a moving obstacle (a cow, a tractor): like a crash, unless immune. */
+  bump() {
+    if (this.immune > 0) return false;
+    this.speed = Math.min(this.speed, 4);
+    this.slide = 0;
+    this.boosting = false;
+    this.recovery = 0.7;
+    this.stunned = Math.max(this.stunned, 0.6);
+    return true;
+  }
+
   setImmune(seconds: number) {
     this.immune = Math.max(this.immune, seconds);
   }

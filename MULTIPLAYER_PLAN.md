@@ -331,3 +331,10 @@ Neoverené:
 - Skutočné Xbox ovládače, hlavne dva naraz.
 - Zásah snehovou guľou a taniermi v praxi (v teste súpera netrafili, logika zásahu nebola zachytená).
 - Vyváženie rýchlostí, dobíjania a zbraní.
+
+### Trať „Kolečko okolo dediny“ (2026-12-19)
+
+- Okruh `circuitRoute` v `src/route.ts` (1,36 km): z domu po trase k babke cez potok (skok), na pohľade 1 doľava popri potoku, na pohľade 2 pri výrobnej hale na sever popri škôlke, na pohľade 3 na severozápad, na pohľade 4 ku kostolu a späť domov. Ulice sú tie, ktoré už boli vytrasované v `src/egg-map.ts`; úsek domov – zákruta sa ide tam aj späť a jeho cesta sa kreslí raz (`paintedLength`).
+- Domy, stromy a ulice za okrajom pôvodnej mapy dopĺňa `tools/trace-circuit-map.mjs` z `pictures/okruh-2-mapa-*` do `src/circuit-map.ts`.
+- Prekážky (`src/versus/obstacles.ts`, `src/versus/cow.ts`): krava pred križovatkou pri pohľade 3 chodí cez cestu a späť; sused na traktore ide pomaly pravým pruhom na rovinke medzi pohľadom 1 a 2. Náraz spomalí ako výmol.
+- Výmoly, stromy a krabice sú len na úsekoch, kde sa ide raz.

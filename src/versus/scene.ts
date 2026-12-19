@@ -19,7 +19,8 @@ import { twinkle } from '../lights';
 import { TREE_FALL_DISTANCE } from '../route';
 import type { Theme } from '../theme';
 import { nightSky, Snowfall } from '../winter-art';
-import { eventScenery, sky, themeAtmosphere, type World } from '../world';
+import { hazardScenery, sky, themeAtmosphere, type World } from '../world';
+import { Obstacles } from './obstacles';
 import type { Racer } from './racer';
 import type { Track } from './tracks';
 
@@ -55,6 +56,7 @@ export class VersusScene {
   private readonly ambient = new HemisphereLight(0xc0d9e8, 0xa19976, 2.05);
   private readonly fill = new AmbientLight(0xfff0d7, 0.24);
   private readonly hazards;
+  readonly obstacles: Obstacles;
   private readonly treeBend: number[];
   private readonly look;
   readonly winter: boolean;
@@ -95,11 +97,17 @@ export class VersusScene {
       this.sunlight.target,
       this.effects,
     );
-    this.scene.add(world.borrowScenery());
-    this.hazards = eventScenery(track.leg, theme);
+    this.scene.add(world.borrowScenery(track.scenery));
+    this.hazards = hazardScenery(track.route, track.hazards, theme);
     this.scene.add(this.hazards.stage);
     this.treeBend = this.hazards.trees.map(() => 0);
-    for (const at of [track.start, track.finish]) this.addLine(at, at === track.finish);
+    this.obstacles = new Obstacles(world, track, theme === 'cartoon', (object) => setToon(object, true));
+    this.scene.add(this.obstacles.group);
+    // A circuit starts and finishes in the same place: one line under the finish banner.
+    const start = track.route.coord(track.start).position,
+      finish = track.route.coord(track.finish).position;
+    if (start.distanceTo(finish) > 4) this.addLine(track.start, false);
+    this.addLine(track.finish, true);
     for (const racer of racers) {
       if (theme === 'cartoon') setToon(racer.rig.group, true);
       racer.rig.headlight.visible = this.winter;

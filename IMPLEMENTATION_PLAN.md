@@ -157,3 +157,7 @@ Use a versioned `localStorage` save for progress on the same browser and site. S
 ### Patrik (2026-12-19)
 - `tools/build-patrik.mjs` (a copy of `build-driver-2.mjs`) builds `assets/patrik.glb` from `pictures/patrik.png` and `--cartoon` → `assets/patrik-cartoon.glb`: photo face with moustache, short dark hair, ankle-length black robe with a shoulder cape, purple velvet shawl collar, cape and sleeve bands, white shirt in the V, dark trousers and black shoes (the skirt is skinned to the legs at the front so it drapes over the knees when riding); same skeleton and Idle/Walk/Ride clips as the other drivers.
 - Fifth driver in `src/driver-options.ts` (`male: true` like Janko, so he skips the handbrake line and the dog says „pil“). In the race mode his ability is `gavel-throw` (`src/versus/abilities/gavel-throw.ts`) with a speech bubble.
+
+### Kolečko okolo dediny (race track, 2026-12-19)
+- `circuitRoute` in `src/route.ts`, built from the egg route and its traced side streets; the scenery realm `circuit` in `src/world.ts` (traced village from both maps, bigger ground). Extra houses, trees and streets east and north of the egg map come from `node tools/trace-circuit-map.mjs` (reads `pictures/okruh-2-mapa-topview-*.png`, writes `src/circuit-map.ts`).
+- Race-only obstacles: a cow crossing before the Pohľad 3 junction and the neighbour on a tractor on the Pohľad 1–2 straight (`src/versus/obstacles.ts`).
