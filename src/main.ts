@@ -20,6 +20,7 @@ import { preloadElza } from './versus/abilities/elza-model';
 import {
   RIDE_LIMITS,
   loadCheckpoint,
+  FUEL_PRICE,
   PRICE,
   REQUIRED_EGGS,
   STARTING_EGGS,
@@ -114,6 +115,7 @@ type Screen =
   | 'riding'
   | 'hubert'
   | 'short'
+  | 'no-fuel-money'
   | 'cold'
   | 'pizza-home'
   | 'eggs-timeout'
@@ -138,7 +140,7 @@ type Screen =
   | 'moat-paused'
   | 'moat-lost'
   | 'paused';
-type Quote = { speaker: 'home' | 'grandmother' | 'driver' | 'racer' | 'dog' | 'mayor'; text: string };
+type Quote = { speaker: 'home' | 'grandmother' | 'driver' | 'racer' | 'dog' | 'mayor' | 'busdriver'; text: string };
 const quotes: Partial<Record<Screen, Quote>> = {
   welcome: { speaker: 'home', text: 'Dala by som si pizzu!' },
   'pizza-home': { speaker: 'home', text: 'Dik. Môže byť.' },
@@ -1234,13 +1236,13 @@ function arrived() {
     commit({ phase: 'gift', upgrade: checkpoint.upgrade });
     gift();
   } else if (ride.leg === 'outbound') {
-    if (ride.collected.size < PRICE) {
+    if (ride.coins < PRICE) {
       overlay(
         'short',
         'hubert',
         'Horné Otrokovce · Hostinec Hubert',
         'Chýbajú ti mince',
-        `Pizza stojí ${PRICE} mincí. Zatiaľ máš ${ride.collected.size}/${PRICE}. Pri ďalšej jazde sleduj mince na ceste.`,
+        `Pizza stojí ${PRICE} mincí. Zatiaľ máš ${ride.coins}/${PRICE}. Pri ďalšej jazde sleduj mince na ceste.`,
         [{ label: 'Skúsiť znova od domu', handler: () => rideFrom('outbound') }],
       );
       return;
@@ -1320,7 +1322,7 @@ function toggleMount() {
   notice.hidden = true;
   if (result === 'dismounted' && ride.damage)
     message('Pri skútri vyber správne náradie a použi ho.');
-  else if (result === 'dismounted' && ride.lowFuel) message('Pri stojane vezmi kanister a vráť sa k skútru.');
+  else if (result === 'dismounted' && ride.lowFuel) message(`Pri autobuse kúp voľný kanister za ${FUEL_PRICE} mince a vráť sa k skútru.`);
   refreshHud();
 }
 function openInventory(hint = '') {
@@ -1368,7 +1370,21 @@ function useTool() {
 }
 function useFuel() {
   const action = ride.useFuelAction();
-  if (action === 'take') message('Máš kanister. Vráť sa k skútru a doplň palivo.');
+  if (action === 'broke') {
+    overlay(
+      'no-fuel-money',
+      'ride',
+      'Pri autobuse',
+      'Nemáš na benzín',
+      `Šofér chce za kanister ${FUEL_PRICE} mince, ale ty ${ride.coins ? 'máš len jednu' : 'nemáš ani jednu'}. Bez paliva ďalej nezájdeš, musíš začať odznova. Cestou zbieraj mince.`,
+      [{ label: 'Skúsiť znova od domu', handler: () => rideFrom('outbound') }],
+    );
+    return;
+  }
+  if (action === 'take') {
+    const paid = drivers[world.driverId].male ? 'Zaplatil' : 'Zaplatila';
+    message(`${paid} si ${FUEL_PRICE} mince. Vráť sa k skútru a doplň palivo.`);
+  }
   if (action === 'fill') message('Natankované! Nasadni a pokračuj do Huberta.');
   refreshHud();
 }
@@ -1454,8 +1470,8 @@ function tick() {
       startMoat();
       return;
     }
-    if (event === 'fuel-low') message('Dochádza palivo. Odboč doprava k čerpacej stanici.', true);
-    if (event === 'fuel-empty') message('Palivo sa minulo. Zosadni a choď k stojanu.', true);
+    if (event === 'fuel-low') message('Dochádza palivo. Vpravo pri ceste stojí autobus, zastav pri ňom.', true);
+    if (event === 'fuel-empty') message('Palivo sa minulo. Zosadni a choď k autobusu.', true);
     if (event === 'hit') {
       clearInput();
       audio.crash(ride.damage === 'glass');
@@ -1505,7 +1521,7 @@ function tick() {
     }
     if (event === 'coin') {
       audio.coin();
-      if (ride.collected.size === PRICE) message('Máš 10 mincí! U Huberta môžeš zaplatiť za pizzu.');
+      if (ride.coins === PRICE) message('Máš 10 mincí! U Huberta môžeš zaplatiť za pizzu.');
     }
   }
 }
@@ -1573,8 +1589,8 @@ function refreshHud() {
   if (ride.leg === 'outbound') {
     fuelLevel.value = ride.fuel;
     fuel.dataset.low = String(ride.lowFuel);
-    metricValue.textContent = `${ride.collected.size} / ${PRICE}`;
-    metric.setAttribute('aria-label', `Nazbierané mince: ${ride.collected.size} z ${PRICE}`);
+    metricValue.textContent = `${ride.coins} / ${PRICE}`;
+    metric.setAttribute('aria-label', `Mince: ${ride.coins} z ${PRICE}`);
   } else {
     if (ride.leg === 'eggs-return') {
       metricValue.textContent = `${ride.eggs} / ${STARTING_EGGS}`;
@@ -1592,7 +1608,7 @@ function refreshHud() {
       dismount: ride.speed > 0.35 ? 'Zastav a zosadni' : 'Zosadnúť',
       mount: 'Nasadnúť',
       repair: !selectedTool ? 'Vybrať náradie' : selectedTool === 'wrench' ? 'Použiť kľúč' : 'Použiť pásku',
-      take: 'Vziať kanister',
+      take: `Kúpiť benzín (${FUEL_PRICE} mince)`,
       fill: 'Doplniť palivo',
     };
     if (interactionLabel.textContent !== labels[action]) interactionLabel.textContent = labels[action];
@@ -1822,9 +1838,11 @@ function frameTail(dt: number, driving: boolean) {
               ? { speaker: 'driver', text: 'Ahoj, Gabina!' }
               : screen === 'moat'
                 ? ultQuote()
-                : screenQuote(screen, world.driverId);
+                : screen === 'riding' && ride.fuelOffer
+                  ? { speaker: 'busdriver', text: `Hej, psst, potrebuješ nejaký benzín? Lacno, dve mince!` }
+                  : screenQuote(screen, world.driverId);
   const driverTop = quote ? placeBubble(characterQuote, quote) : null;
-  if (!quote && screen === 'moat') characterQuote.hidden = true;
+  if (!quote && (screen === 'moat' || screen === 'riding')) characterQuote.hidden = true;
   const moatDog = screen === 'moat' && moatEncounter?.dog
     && moatEncounter.time >= DOG.speakFrom && moatEncounter.time < DOG.speakTo;
   const dogLine: Quote | null =

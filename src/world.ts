@@ -103,6 +103,7 @@ import { drivers, type DriverId } from './driver-options';
 import { dogFor, loadDog } from './dogs';
 import { Sister } from './sister';
 import { GrandmotherRacer } from './grandmother-racer';
+import { busDriver, parkedBus, siphon } from './bus-art';
 import { MoatStage } from './moat-art';
 import { MOAT_FIGHT_SETBACK, type MoatEncounter } from './moat';
 import { racerHeight, racerLane } from './egg-race';
@@ -431,78 +432,21 @@ function makeMayorBillboard(winter: boolean, cartoon = false) {
   return billboard;
 }
 
+/**
+ * Instead of a filling station: an old coach parked on the verge, its driver selling fuel he siphons from
+ * its tank. The spare canister by the bus is the player's to take (for two coins).
+ */
 function addFuelStation(source: Group, actors: Group, route: Route) {
-  const station = new Group();
-  orient(station, route, fuelStation.at, fuelStation.lane);
-  const blue = 0x21635e;
-  const gold = 0xefbd60;
-  const ivory = 0xf2eed9;
-  box(station, 0xbeb9a3, 0, 0.08, 0, 1.28, 0.18, 5.3);
-  box(station, ivory, 0, 0.83, 0, 0.58, 1.45, 0.93);
-  box(station, blue, 0.308, 0.64, 0, 0.088, 0.89, 0.84);
-  box(station, 0x344c49, 0.317, 1.25, 0, 0.067, 0.36, 0.74);
-  const display = signMaterial('95', { background: '#293f3c', color: '#fff3bb' });
-  const screen = new Mesh(new PlaneGeometry(0.65, 0.23), display);
-  screen.position.set(0.356, 1.26, 0);
-  screen.rotation.y = Math.PI / 2;
-  station.add(screen);
-  const hose: [number, number, number][] = [
-    [0.08, 1.18, -0.45],
-    [0.2, 0.38, -0.67],
-    [0.33, 0.39, -0.65],
-    [0.38, 0.95, -0.51],
-  ];
-  for (let i = 1; i < hose.length; i++) rod(station, 0x242b2a, hose[i - 1], hose[i], 0.026);
-  box(station, gold, 0.39, 0.98, -0.49, 0.1, 0.17, 0.08);
-  const can = fuelCanister();
-  can.position.set(0.34, 0.17, 0.62);
-  station.add(can);
+  const bus = parkedBus();
+  // Its left side, with the tank and the canisters, faces the road; the take spot is just before it.
+  orient(bus, route, fuelStation.at, fuelStation.lane - 1.45);
+  const can = siphon(bus);
+  source.add(bus);
   actors.attach(can);
-  can.traverse((part) => {
-    if (part instanceof Mesh) part.castShadow = true;
-  });
-  for (const z of [-2.15, 2.15]) box(station, ivory, -0.41, 1.48, z, 0.2, 2.9, 0.2);
-  box(station, ivory, 0.22, 2.97, 0, 4.55, 0.2, 7.3);
-  box(station, blue, 0.22, 3.17, 0, 4.66, 0.28, 7.4);
-  box(station, gold, 0.22, 3.33, 0, 4.69, 0.075, 7.43);
-  const brand = signMaterial('PALIVO', { background: '#21635e', color: '#fff7da' });
-  for (const [x, z, angle] of [
-    [2.56, 0, Math.PI / 2],
-    [0.22, -3.72, Math.PI],
-  ]) {
-    const fascia = new Mesh(new PlaneGeometry(2.2, 0.28), brand);
-    fascia.position.set(x, 3.17, z);
-    fascia.rotation.y = angle;
-    station.add(fascia);
-  }
-  box(station, 0xc3b297, -4.55, 0.74, 0.55, 2.8, 2.05, 4.65);
-  box(station, 0x3c5a51, -4.55, 1.82, 0.55, 3.07, 0.2, 4.95);
-  box(station, 0x6a9185, -3.136, 1.03, -0.44, 0.05, 0.93, 1.38);
-  box(station, 0x344c49, -3.137, 0.65, 1.48, 0.06, 1.58, 0.84);
-  source.add(station);
-  for (const at of [157, 189]) {
-    const sign = new Group();
-    orient(sign, route, at, -route.halfWidth(at) - 0.9);
-    box(sign, 0x7d8477, 0, 0.83, 0, 0.09, 2.26, 0.09);
-    box(
-      sign,
-      signMaterial('PALIVO  →', { background: '#21635e', color: '#fff7da' }),
-      0,
-      1.82,
-      -0.06,
-      1.9,
-      0.53,
-      0.08,
-    );
-    source.add(sign);
-  }
-  for (let at = fuelStation.entry + 7; at <= fuelStation.exit - 7; at += 4) {
-    const mark = new Group();
-    orient(mark, route, at, -route.halfWidth(at) - 0.1);
-    box(mark, gold, 0, 0.041, 0, 0.1, 0.02, 1.6);
-    source.add(mark);
-  }
-  return can;
+  const seller = busDriver();
+  orient(seller.group, route, fuelStation.at + 2.4, fuelStation.lane + 0.55, Math.PI / 2 - 0.5);
+  actors.add(seller.group);
+  return { can, seller };
 }
 
 function addNeighbor(source: Group, actors: Group, route: Route, neighbor: Neighbor) {
@@ -577,6 +521,8 @@ type SceneScenery = {
   moatForeground: Group;
   focus: Map<string, Vector3>;
   fuelCan?: Group;
+  /** The bus driver who sells the fuel. */
+  fuelSeller?: ReturnType<typeof busDriver>;
   neighbor?: ReturnType<typeof addNeighbor>;
   mayor?: MayorAmbush;
 };
@@ -642,7 +588,9 @@ function buildScenery(
   }
   surfaceStrip(route, group, edge, route.paintedLength, asphalt, (s) => route.halfWidth(s), 0.027);
   surfaceStrip(route, group, edge, route.paintedLength, shoulder, (s) => route.halfWidth(s) + 0.72, -0.035);
-  const fuelCan = turnout ? addFuelStation(source, actors, route) : undefined;
+  const fuelStop = turnout ? addFuelStation(source, actors, route) : undefined;
+  const fuelCan = fuelStop?.can;
+  const fuelSeller = fuelStop?.seller;
   const neighbor = neighborModel ? addNeighbor(source, actors, route, neighborModel) : undefined;
   // The egg route and the race circuit are traced from the real map: their houses, side streets and trees.
   const real = route === eggRoute || loop;
@@ -1021,7 +969,7 @@ function buildScenery(
   const moatForeground = bake(foreground);
   // The traced village spreads trees over the whole map: larger cells keep draw calls down.
   group.add(bake(source, real ? 150 : 68), moatForeground, actors);
-  return { group, actors, homeActor: sister, moatForeground, focus, fuelCan, neighbor, mayor } satisfies SceneScenery;
+  return { group, actors, homeActor: sister, moatForeground, focus, fuelCan, fuelSeller, neighbor, mayor } satisfies SceneScenery;
 }
 
 export function eventScenery(leg: Leg, theme: Theme) {
@@ -1792,7 +1740,7 @@ export class World {
     realm.actors.add(resident);
   }
 
-  quotePoint(speaker: 'home' | 'grandmother' | 'driver' | 'racer' | 'dog' | 'mayor') {
+  quotePoint(speaker: 'home' | 'grandmother' | 'driver' | 'racer' | 'dog' | 'mayor' | 'busdriver') {
     if (speaker === 'mayor') {
       const mayor = this.active.mayor?.speaker;
       if (!mayor?.visible) return null;
@@ -2029,6 +1977,8 @@ export class World {
     if (this.active.fuelCan) {
       this.active.fuelCan.visible = ride.leg !== 'outbound' || (ride.needsFuel && !ride.carryingFuel);
     }
+    // The bus driver beckons while the player could still buy his fuel.
+    this.active.fuelSeller?.wave(ride.fuelOffer ? 1 : 0, this.clock);
     const grandmotherBasket = this.active.actors.getObjectByName(this.eggs.name);
     if (grandmotherBasket) grandmotherBasket.visible = !carryingEggs;
     const sellerCargo = this.active.actors.getObjectByName('Krabica s pizzou');

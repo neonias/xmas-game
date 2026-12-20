@@ -60,6 +60,8 @@ export type RideEvent =
   | 'mayor-miss'
   | 'repaired';
 export const PRICE = 10;
+/** What the bus driver asks for a canister of fuel. */
+export const FUEL_PRICE = 2;
 export const STARTING_EGGS = 5;
 export const REQUIRED_EGGS = 3;
 type TimedLeg = Exclude<Leg, 'outbound' | 'neighbor'>;
@@ -180,6 +182,8 @@ export class Ride {
   private handbrakeHold = 0;
   private fuelFillAt: number | null = null;
   readonly collected = new Set<string>();
+  /** Coins already paid out on this ride (the fuel). */
+  spent = 0;
   private readonly impacts = new Set<number>();
   private readonly warnedTrees = new Set<number>();
   private splashes = 0;
@@ -270,9 +274,26 @@ export class Ride {
       : null;
   }
 
-  useFuelAction() {
+  /** Coins in the pocket: collected minus spent. */
+  get coins() {
+    return this.collected.size - this.spent;
+  }
+
+  /** Stopped by the bus while still out of fuel: its driver offers to sell some. */
+  get fuelOffer() {
+    if (!this.needsFuel || this.carryingFuel || this.leg !== 'outbound') return false;
+    const at = this.foot?.mode === 'walking' ? this.foot.at : this.at;
+    return Math.abs(at - fuelStation.at) < 22 && (this.foot !== null || this.speed < 2.5);
+  }
+
+  /** Takes the canister (paying for it) or fills up. 'broke': the canister costs more than the player has. */
+  useFuelAction(): FuelAction | 'broke' | null {
     const action = this.fuelAction;
-    if (action === 'take') this.carryingFuel = true;
+    if (action === 'take' && this.coins < FUEL_PRICE) return 'broke';
+    if (action === 'take') {
+      this.carryingFuel = true;
+      this.spent += FUEL_PRICE;
+    }
     if (action === 'fill') {
       this.carryingFuel = false;
       this.fuelFillAt = this.at;
