@@ -5,6 +5,7 @@ import festiveMusicUrl from '../assets/audio/xmas-song.mp3';
 import cartoonMusicUrl from '../assets/audio/simpsons-theme.mp3';
 import vacuumUrl from '../assets/audio/vacuum-cleaner.mp3';
 import elzaMusicUrl from '../assets/audio/mato-elza-effect.mp3';
+import pokemonMusicUrl from '../assets/audio/pokemon.mp3';
 import { assetUrl, audioElement, pauseAudio, playAudio } from './packed-asset';
 
 export type ThemeTrack = 'xmas' | 'cartoon';
@@ -111,7 +112,8 @@ export class ScooterAudio {
   private lastScheduledRpm = 0;
   private readonly recordings = new Map<string, AudioBuffer | Promise<void>>();
   private recording?: AudioBufferSourceNode;
-  private elzaMusicPlaying?: { source: AudioBufferSourceNode; level: GainNode };
+  /** Songs of the ultimates that are playing now, by URL. */
+  private readonly songs = new Map<string, { source: AudioBufferSourceNode; level: GainNode }>();
   muted = false;
   /** Stereo position of everything this instance plays: -1 left, 1 right. The race mode gives each player a side. */
   pan = 0;
@@ -219,8 +221,23 @@ export class ScooterAudio {
    * fades it out over `fade` seconds and stops it. Unlike `playRecording` it leaves the loudspeaker alone.
    */
   elzaMusic(playing: boolean, fade = 0.6) {
+    this.song(elzaMusicUrl, playing, fade);
+  }
+
+  /** Decodes the Pokémon song ahead, for Janka's ultimate at the moat. */
+  loadPokemonMusic() {
+    this.loadRecordings([pokemonMusicUrl]);
+  }
+
+  /** Janka calls Pikachu: starts the Pokémon song, or with `false` fades it out over `fade` seconds. */
+  pokemonMusic(playing: boolean, fade = 1.2) {
+    this.song(pokemonMusicUrl, playing, fade);
+  }
+
+  /** Starts a loaded song from the beginning, or with `false` fades it out; it leaves the loudspeaker alone. */
+  private song(url: string, playing: boolean, fade: number) {
     const context = this.context;
-    const current = this.elzaMusicPlaying;
+    const current = this.songs.get(url);
     if (current && context) {
       const now = context.currentTime;
       const gain = current.level.gain;
@@ -232,13 +249,13 @@ export class ScooterAudio {
       } catch {
         // Already stopped.
       }
-      this.elzaMusicPlaying = undefined;
+      this.songs.delete(url);
     }
     if (!playing || !context || this.muted) return;
-    const buffer = this.recordings.get(elzaMusicUrl);
+    const buffer = this.recordings.get(url);
     if (!(buffer instanceof AudioBuffer)) {
       // Not decoded yet: load it for the next time rather than start late.
-      this.loadElzaMusic();
+      this.loadRecordings([url]);
       return;
     }
     const source = context.createBufferSource();
@@ -247,10 +264,10 @@ export class ScooterAudio {
     level.gain.value = 0.9;
     source.connect(level).connect(this.out(context));
     source.onended = () => {
-      if (this.elzaMusicPlaying?.source === source) this.elzaMusicPlaying = undefined;
+      if (this.songs.get(url)?.source === source) this.songs.delete(url);
     };
     source.start();
-    this.elzaMusicPlaying = { source, level };
+    this.songs.set(url, { source, level });
   }
 
   toggle() {
@@ -258,6 +275,7 @@ export class ScooterAudio {
     if (this.muted) {
       this.stopRecording();
       this.elzaMusic(false, 0.05);
+      this.pokemonMusic(false, 0.05);
     }
     try {
       localStorage.setItem(preference, this.muted ? '1' : '0');

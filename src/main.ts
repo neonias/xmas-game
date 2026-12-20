@@ -394,6 +394,8 @@ async function changeTheme(theme: Theme) {
 
 /** Whether Elza's song is on: it replaces the fight music while Mato is Elza. */
 let elzaSong = false;
+/** Whether the Pokémon song is on: it plays while Janka's Pikachu wins the fight. */
+let pokemonSong = false;
 
 function syncFightAudio() {
   const encounter = moatEncounter;
@@ -402,6 +404,12 @@ function syncFightAudio() {
   if (elza !== elzaSong) {
     elzaSong = elza;
     audio.elzaMusic(elza, 0.8);
+  }
+  const pikachu = screen === 'moat' && !gameOptions.dialog.open && !document.hidden
+    && encounter?.finisher === 'pikachu';
+  if (pikachu !== pokemonSong) {
+    pokemonSong = pikachu;
+    audio.pokemonMusic(pikachu);
   }
   if (!encounter || encounter.dog || encounter.outcome) {
     audio.setFightMusic('idle');
@@ -1030,6 +1038,7 @@ function startMoat() {
       console.warn('Elzu sa nepodarilo načítať.', error));
     audio.loadElzaMusic();
   }
+  if (world.driverId === 'janka') audio.loadPokemonMusic();
   resumeMoat();
   audio.moatEffect('splash');
 }
@@ -1049,7 +1058,7 @@ function refreshMoatHud() {
     cue = encounter.time < 1.05 ? 'Niečo sa hýbe pod mostom…' : 'Hav! Hav!';
   } else if (encounter.outcome === 'win' && encounter.finisher) {
     const knockedOut = encounter.crocodileHealth === 0;
-    cue = knockedOut ? finisherCue[encounter.finisher] : encounter.ult.line;
+    cue = knockedOut ? finisherCue[encounter.finisher] : `Ultina: ${encounter.ult.name}!`;
     phase = 'ult';
   } else if (encounter.outcome === 'win') {
     cue = 'Krokodíl ustupuje!';
@@ -1057,7 +1066,7 @@ function refreshMoatHud() {
     cue = 'Krokodíl ťa premohol!';
   } else if (encounter.active) {
     if (encounter.ultKind && encounter.ultTime < 1.6) {
-      cue = encounter.ult.line;
+      cue = `Ultina: ${encounter.ult.name}!`;
       phase = 'ult';
     } else if (encounter.buff > 0 && encounter.readyToHit) {
       cue = 'Svaly! Udri ho!';
@@ -1150,7 +1159,17 @@ const finisherCue: Record<string, string> = {
   forklift: 'Krokodíl odchádza na paletách!',
   plant: 'Kvetinka ho hodila do rieky!',
   pikachu: 'Pika-pikáá! Krokodíl je K.O.!',
+  hammer: 'Rozsudok je právoplatný. Krokodíl je K.O.!',
+  muscle: 'Krokodíl letí do rieky! 💪',
 };
+
+/** The driver calls out the ultimate in a speech bubble. */
+function ultQuote(): Quote | undefined {
+  const encounter = moatEncounter;
+  if (screen !== 'moat' || !encounter?.ultKind || encounter.flung) return undefined;
+  const time = encounter.finisher ? encounter.resultTime : encounter.ultTime;
+  return time < 1.9 ? { speaker: 'driver', text: encounter.ult.line } : undefined;
+}
 
 function arrived() {
   if (ride.leg === 'neighbor' && checkpoint.phase === 'neighbor') {
@@ -1745,8 +1764,11 @@ function frameTail(dt: number, driving: boolean) {
             ? { speaker: 'driver', text: 'Ach, zase som zabudla dať ručnú dole.' }
             : screen === 'riding' && hippoTalk !== null && hippoTalk >= 0
               ? { speaker: 'driver', text: 'Ahoj, Gabina!' }
-              : screenQuote(screen, world.driverId);
+              : screen === 'moat'
+                ? ultQuote()
+                : screenQuote(screen, world.driverId);
   const driverTop = quote ? placeBubble(characterQuote, quote) : null;
+  if (!quote && screen === 'moat') characterQuote.hidden = true;
   const dogLine: Quote | null =
     screen === 'riding' && hippoTalk !== null && hippoTalk >= HIPPO_REPLY
       ? { speaker: 'dog', text: `To je hroch, ${drivers[world.driverId].name}.` }

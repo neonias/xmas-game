@@ -170,6 +170,10 @@ export class UltShow extends Group {
       this.release = undefined;
     }
     if (encounter.frozen > 0) this.drawIce(scene);
+    if (encounter.finisher && !this.startSet) {
+      this.start.copy(scene.crocodile.position);
+      this.startSet = true;
+    }
     switch (kind) {
       case 'rifle': return this.drawRifle(scene);
       case 'ice': return this.drawElza(scene);
@@ -177,10 +181,6 @@ export class UltShow extends Group {
       case 'muscle': return this.drawMuscles(scene);
     }
     if (!encounter.finisher) return;
-    if (!this.startSet) {
-      this.start.copy(scene.crocodile.position);
-      this.startSet = true;
-    }
     if (kind === 'forklift') this.drawForklift(scene);
     else if (kind === 'plant') this.drawPlant(scene);
     else if (kind === 'pikachu') this.drawPikachu(scene);
@@ -319,8 +319,9 @@ export class UltShow extends Group {
     this.ice.material.opacity = 0.5 * melt;
   }
 
+  /** Paťo's mallet from the sky: a knock-out, so it plays as the fight's result. */
   private drawHammer({ encounter, crocodile, driver }: UltScene) {
-    const t = encounter.ultTime;
+    const t = encounter.resultTime;
     const point = this.head(crocodile, w).add(v.set(0.1, 0, 0));
     const ground = crocodile.position.y;
     const raise = smooth(t, 0, 0.35) * (1 - smooth(t, 1.1, 1.4));
@@ -339,8 +340,8 @@ export class UltShow extends Group {
     this.hammer.position.set(point.x + 0.06, MathUtils.lerp(7, point.y + 0.62, fall) + leave * 3 + impact, point.z);
     this.hammer.rotation.set(0, 0, Math.PI / 2 - 0.5 * (1 - fall));
     this.hammer.scale.setScalar(3 * (1 - leave * 0.8));
-    // The crocodile is flattened and sees stars while it is dazed.
-    const squash = smooth(t, T.hammerHit, T.hammerHit + 0.05) * (1 - smooth(t, T.hammerHit + 1.6, T.hammerHit + 2.2));
+    // The crocodile is flattened for good and sees stars.
+    const squash = smooth(t, T.hammerHit, T.hammerHit + 0.05);
     crocodile.scale.set(1 + squash * 0.15, 1 - squash * 0.45, 1 + squash * 0.15);
     if (squash > 0.3) this.drawStars(crocodile, t);
   }
@@ -351,16 +352,24 @@ export class UltShow extends Group {
     this.stars.rotation.y = t * 5;
   }
 
-  private drawMuscles({ encounter, driver }: UltScene) {
+  private drawMuscles({ encounter, driver, crocodile }: UltScene) {
     const t = encounter.ultTime;
     const pump = smooth(t, 0, 0.6) * (t < 0.6 ? 1 : smooth(encounter.buff, 0, 0.5));
-    driver.bulk(pump * (1 + Math.sin(encounter.time * 9) * 0.05));
+    driver.bulk(1.5 * pump * (1 + Math.sin(encounter.time * 9) * 0.05));
     this.bulked = driver;
     if (t < 0.6) {
       const flex = Math.sin(Math.PI * t / 0.6);
       driver.reach('right', new Vector3(-0.32, 1.1 + flex * 0.35, 0.1), new Vector3(0, 1, 0));
       driver.reach('left', new Vector3(0.32, 1.1 + flex * 0.35, 0.1), new Vector3(0, 1, 0));
     }
+    if (encounter.finisher !== 'muscle') return;
+    // One punch and it flies off screen towards the river; only the splash is heard.
+    const r = encounter.resultTime;
+    const punch = Math.sin(Math.PI * Math.min(1, r / 0.35));
+    driver.reach('right', new Vector3(-0.15, 1.15, 0.25 + punch * 0.45), forward);
+    crocodile.position.copy(this.start).add(v.set(r * 11, r * 4.5 - r * r * 1.2, -r * 0.6));
+    crocodile.rotation.z = -r * 9;
+    crocodile.visible = r < 1.1;
   }
 
   // ---------------------------------------------------------------- Finishers

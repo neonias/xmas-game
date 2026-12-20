@@ -58,13 +58,13 @@ type Ult = {
   finisher?: boolean;
 };
 export const ults: Record<DriverId, Ult> = {
-  janko: { kind: 'rifle', name: 'Vzduchovka', line: 'Janko: „Teraz ťa mám!“', busy: 1.6 },
-  mato: { kind: 'ice', name: 'Ľadová kráľovná', line: 'Mato: „Ľadová kráľovná je tu!“ ❄️', busy: 1.5 },
-  zdenka: { kind: 'forklift', name: 'Vysokozdvižný vozík', line: 'Zdenka: „Vozíííík! Nalož ho!“', busy: 0, finisher: true },
-  mirka: { kind: 'muscle', name: 'Svalová sila', line: 'Mirka: „Teraz uvidíš!“ 💪', busy: 0.6 },
-  patrik: { kind: 'hammer', name: 'Kladivo z neba', line: 'Paťo: „V mene Slovenskej republiky, stoj!“', busy: 1.6 },
-  luky: { kind: 'plant', name: 'Semienko', line: 'Luky: „Kvetinka, chyť si ho!“ 🌱', busy: 0, finisher: true },
-  janka: { kind: 'pikachu', name: 'Pikachu', line: 'Janka: „Pikachu, pomôž mi!“ ⚡', busy: 0, finisher: true },
+  janko: { kind: 'rifle', name: 'Vzduchovka', line: 'Teraz ťa mám!', busy: 1.6 },
+  mato: { kind: 'ice', name: 'Ľadová kráľovná', line: 'Ľadová kráľovná je tu! ❄️', busy: 1.5 },
+  zdenka: { kind: 'forklift', name: 'Vysokozdvižný vozík', line: 'Vozíííík! Nalož ho!', busy: 0, finisher: true },
+  mirka: { kind: 'muscle', name: 'Svalová sila', line: 'Teraz uvidíš! 💪', busy: 0.6 },
+  patrik: { kind: 'hammer', name: 'Kladivo z neba', line: 'Zhyň, v mene Slovenskej republiky!', busy: 0, finisher: true },
+  luky: { kind: 'plant', name: 'Semienko', line: 'Kvetinka, chyť si ho! 🌱', busy: 0, finisher: true },
+  janka: { kind: 'pikachu', name: 'Pikachu', line: 'Pikachu, pomôž mi! ⚡', busy: 0, finisher: true },
 };
 
 /** When each ultimate lands, in seconds from its start. */
@@ -85,7 +85,9 @@ export const ULT_TIMING = {
   pikachuZap: 1.95,
 } as const;
 /** How long each result plays before the ride goes on. */
-const resultLength: Partial<Record<UltKind, number>> = { forklift: 4.9, plant: 4.1, pikachu: 4.3 };
+const resultLength: Partial<Record<UltKind, number>> = { forklift: 4.9, plant: 4.1, pikachu: 6.5, hammer: 3.8, muscle: 2.4 };
+/** When Mirka's punch sends the crocodile into the river: the splash, from off screen. */
+export const MUSCLE_SPLASH = 1.25;
 
 type MoatEvent = 'bark' | 'hit' | 'splash' | 'shot' | 'zap' | 'freeze' | 'thud' | 'ult';
 type Outcome = 'win' | 'loss' | 'rescue';
@@ -182,8 +184,12 @@ export class MoatEncounter {
 
   /** The instant knock-out that ended the fight, if any. */
   get finisher(): UltKind | null {
-    return this.outcome === 'win' && this.ultKind && this.ult.finisher ? this.ultKind : null;
+    if (this.outcome !== 'win' || !this.ultKind) return null;
+    return this.ult.finisher || this.flung ? this.ultKind : null;
   }
+
+  /** Mirka punched it into the river. */
+  flung = false;
 
   get ultReady() {
     return this.active && this.charge >= ULT_CHARGE && this.ultKind === null;
@@ -367,15 +373,22 @@ export class MoatEncounter {
     } else if (oldSwing < 0.25 && this.swingTime >= 0.25) {
       const strong = this.buff > 0;
       const inFlight = this.attack.parry && this.strike > 0 && this.strike < contact;
+      if (strong && (this.readyToHit || (inFlight && this.crocodileX - this.playerX <= 2.3))) {
+        // Mirka's punch sends it flying into the river.
+        this.flung = true;
+        this.knockOut(events, 'thud');
+        this.outcome = 'win';
+        this.resultTime = 0;
+        return events;
+      }
       if (inFlight && this.crocodileX - this.playerX <= 2.3) {
         // Swung into the leap: it is knocked back mid-air.
         this.interrupt(0.9);
-        if (!strong) this.charge = Math.min(ULT_CHARGE, this.charge + 1);
-        if (this.wound(1, strong ? 1.8 : 0.9, strong ? 1.1 : 0.9, events)) return events;
+        this.charge = Math.min(ULT_CHARGE, this.charge + 1);
+        if (this.wound(1, 0.9, 0.9, events)) return events;
       } else if (this.readyToHit) {
-        if (strong) this.interrupt(1.1);
-        else this.charge = Math.min(ULT_CHARGE, this.charge + 1);
-        if (this.wound(1, strong ? 1.8 : 0.45, strong ? 1.1 : 0, events)) return events;
+        this.charge = Math.min(ULT_CHARGE, this.charge + 1);
+        if (this.wound(1, 0.45, 0, events)) return events;
       }
     }
     if (!this.dazed && oldStrike < contact && this.strike >= contact && this.jumpHeight < this.attack.dodge
@@ -415,13 +428,6 @@ export class MoatEncounter {
           if (this.wound(2, 0, 0, events)) return true;
         }
         break;
-      case 'hammer':
-        if (at(0.05)) this.interrupt(T.hammerHit + 0.2);
-        if (at(T.hammerHit)) {
-          events.push('thud');
-          if (this.wound(3, 0, 2.2, events)) return true;
-        }
-        break;
       case 'muscle':
         if (at(0.05)) {
           this.interrupt(0.8);
@@ -448,6 +454,13 @@ export class MoatEncounter {
         if (at(0.001)) events.push('ult');
         if (at(T.plantGrab)) this.knockOut(events, 'hit');
         if (at(T.plantSplash)) events.push('splash');
+        break;
+      case 'hammer':
+        if (at(0.001)) events.push('ult');
+        if (at(T.hammerHit)) this.knockOut(events, 'thud');
+        break;
+      case 'muscle':
+        if (at(MUSCLE_SPLASH)) events.push('splash');
         break;
       case 'pikachu':
         if (at(0.001)) events.push('ult');

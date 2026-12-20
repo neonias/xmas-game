@@ -1806,7 +1806,9 @@ export class World {
     if (speaker === 'racer') return this.grandmotherRacer.localToWorld(new Vector3(0, 1.59, 0)).project(this.camera);
     if (speaker === 'dog') return this.passenger.dog.localToWorld(new Vector3(0, 0.62, 0.05)).project(this.camera);
     const actor = speaker === 'driver' ? this.driver : this.active.actors.getObjectByName(speaker);
-    return actor ? actor.localToWorld(new Vector3(0, 1.79, 0)).project(this.camera) : null;
+    // At the moat the fight has its own camera.
+    const camera = this.moatStage.visible ? this.moatStage.camera : this.camera;
+    return actor ? actor.localToWorld(new Vector3(0, 1.79, 0)).project(camera) : null;
   }
 
   get cruiserDistance() {
