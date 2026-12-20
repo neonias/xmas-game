@@ -1,5 +1,5 @@
 import { MathUtils, Vector3 } from 'three';
-import type { ArenaContext, ArenaGame, ArenaSound, Controls, PlayerStatus } from './arena';
+import { idleControls, type ArenaContext, type ArenaGame, type ArenaSound, type Controls, type PlayerStatus } from './arena';
 
 /** Turns of the crank (one press each, alternating ← and →) to lift an arm. */
 const PRESSES = 28;
@@ -16,6 +16,8 @@ export class CrankRace implements ArenaGame {
   private readonly turn: [number, number] = [0, 0];
   private readonly wrong: [number, number] = [0, 0];
   private time = 0;
+  /** Seconds to the computer's next turn of the crank, by index. */
+  private readonly next: [number, number] = [0.5, 0.5];
 
   constructor(private readonly context: ArenaContext) {
     if (context.early !== null) this.progress[context.early] = 2 / PRESSES;
@@ -41,6 +43,17 @@ export class CrankRace implements ArenaGame {
 
   music() {
     return 'fight' as const;
+  }
+
+  /** The computer cranks about five times a second, a little unevenly: a quick player beats it. */
+  botControls(index: 0 | 1, dt: number): Controls {
+    const c = idleControls();
+    this.next[index] -= dt;
+    if (this.next[index] <= 0) {
+      this.next[index] = 0.16 + Math.random() * 0.08;
+      c.presses[this.last[index] === 'left' ? 'right' : 'left'] = true;
+    }
+    return c;
   }
 
   update(dt: number, controls: [Controls, Controls]) {

@@ -347,7 +347,7 @@ Neoverené:
 
 ### Rampa a minihry pri nej (2026-12-20)
 
-- V polovici pretekov dvoch hráčov (nie proti počítaču) je pri každých pretekoch spustená rampa cez cestu (`src/versus/barrier.ts`): dve pruhované ramená s blikajúcimi svetlami a kľukou na každom stĺpiku. Miesto sa vyberá náhodne medzi 38 a 66 % trate, mimo potoka, prekážok, krabíc a nástrah. Kto k nej príde, zastaví.
+- V polovici pretekov (dvoch hráčov aj proti počítaču) je pri každých pretekoch spustená rampa cez cestu (`src/versus/barrier.ts`): dve pruhované ramená s blikajúcimi svetlami a kľukou na každom stĺpiku. Miesto sa vyberá náhodne medzi 38 a 66 % trate, mimo potoka, prekážok, krabíc a nástrah. Kto k nej príde, zastaví.
 - Kto príde prvý, čaká najviac 4 s („Rampa! Čakám na súpera…“). Ak súper nepríde, rampa sa zdvihne a minihra sa nehrá. Ak príde, obraz sa prepne z delenej obrazovky na jeden pohľad zboku (`src/versus/arena/arena.ts`): jazdci zosadnú a prejdú pred rampu, kamera ich sleduje a približuje sa podľa ich vzdialenosti. Čas pretekov beží obom rovnako. Kto čakal dlhšie ako 0,6 s, má v minihre malý náskok.
 - Náhodne sa hrá jedna zo štyroch minihier:
   - **Súboj mečmi** (`duel.ts`): 16 životov, ← → pohyb, ↑ skok (preskočí sek), ↓ blok (zablokovaný sek útočníka omráči), E/X sek, Q/Y ultina. Ultina sa nabije tromi zásahmi, tretinou aj každým prijatým zásahom. Ultiny nikdy nie sú K.O.: Janko vzduchovka (3 × 1 život), Mato Elza (zmrazí na 2,5 s, potom 6 s hádže ľad, hrá „Let it go“), Zdenka vozík (3 s drží súpera na vidliciach, potom 2 životy), Mirka svaly (6 s, každý úder 2 životy a odhodí na okraj), Paťo kladivo (1 život, 3 s sploštený a pomalý), Luky kvet (3 s drží súpera), Janka Pikachu (2 životy, 2 s pomalší, hrá Pokémon).
@@ -355,3 +355,4 @@ Neoverené:
   - **Kto skôr zdvihne rampu** (`crank.ts`): striedanie ← a → točí kľukou a dvíha vlastné rameno rampy; 28 otočení.
   - **Sumo na ceste** (`sumo.ts`): E/X strčí, ↓ zaprie (strčenie skoro nepohne), kto vypadne z cesty do priekopy, prehral.
 - Víťazovi aj porazenému sa rampa zdvihne naraz, ale porazený odchádza 3 s spomalený („Točí sa mi hlava… 💫“). Q na klávesnici a Y na ovládači sú nové tlačidlá len pre minihry.
+- Proti počítaču hrá minihry počítač (`botControls` v každej hre): v súboji sa priblíži a seká, asi polovicu sekov zablokuje, občas preskočí a ultinu použije chvíľu po nabití; v guľovačke hádže asi raz za sekundu, uhne asi polovici gúľ a pri prázdnych rukách ide k valu uguľovať; kľukou točí asi 5× za sekundu (rýchly hráč ho porazí); v sume strčí, polovicu strčení vydrží zapretý a od vlastného okraja sa odtlačí. Nápoveda o guliach sa ukazuje len hráčovi („Došli ti gule!“) a víťazný nápis je „Vyhrávaš!“.

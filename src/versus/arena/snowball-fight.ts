@@ -2,7 +2,7 @@ import { Group, MathUtils, Mesh, Vector3 } from 'three';
 import { oval } from '../../art';
 import { setToon } from '../../cartoon-art';
 import { snowballMesh } from '../weapons/art';
-import { ARENA_Z, facingAngle, type ArenaContext, type ArenaGame, type ArenaSound, type Controls, type PlayerStatus } from './arena';
+import { ARENA_Z, facingAngle, idleControls, type ArenaContext, type ArenaGame, type ArenaSound, type Controls, type PlayerStatus } from './arena';
 
 const TARGET = 5;
 const AMMO = 3;
@@ -42,6 +42,8 @@ export class SnowballFight implements ArenaGame {
   private readonly puffs: Puff[] = [];
   private readonly props = new Group();
   private readonly half: number;
+  /** The computer's plans, by index. */
+  private readonly brains = [0, 1].map(() => ({ think: 1, reloading: false, wander: 0, dodged: new WeakMap<Ball, boolean>() }));
 
   constructor(private readonly context: ArenaContext) {
     this.half = Math.min(context.halfWidth + 0.6, 4.2);
@@ -89,9 +91,50 @@ export class SnowballFight implements ArenaGame {
 
   cue() {
     if (this.winner !== null) return null;
-    const empty = this.players.flatMap((p, i) => (p.ammo === 0 && !p.ducking ? [this.context.racers[i].name] : []));
+    // Only people need the hint, not the computer.
+    const empty = this.players.flatMap((p, i) =>
+      p.ammo === 0 && !p.ducking && !this.context.racers[i].isBot ? [this.context.racers[i]] : []);
     if (!empty.length) return null;
-    return `${empty.join(' a ')}: došli gule! Choď ku kope gúľ pri vale a zohni sa (↓).`;
+    const solo = this.context.racers.some((racer) => racer.isBot);
+    const who = solo ? 'Došli ti gule!' : `${empty.map((racer) => racer.name).join(' a ')}: došli gule!`;
+    return `${who} Choď ku kope gúľ pri vale a zohni sa (↓).`;
+  }
+
+  /** The computer throws every second or so, ducks some incoming balls and reloads at its wall when it runs out. */
+  botControls(index: 0 | 1, dt: number): Controls {
+    const c = idleControls();
+    const p = this.players[index];
+    const brain = this.brains[index];
+    brain.think -= dt;
+    const wall = (index === 0 ? -1 : 1) * (WALL + 0.6);
+    const go = (x: number) => {
+      if (Math.abs(x - p.x) > 0.12) c.held[x > p.x ? 'right' : 'left'] = true;
+    };
+    if (p.ammo === 0) brain.reloading = true;
+    if (p.ammo >= AMMO) brain.reloading = false;
+    if (brain.reloading) {
+      if (this.atWall(p)) c.held.down = true;
+      else go(wall);
+      return c;
+    }
+    const incoming = this.balls.find((ball) => ball.target === index && ball.time > FLIGHT * 0.3 && Math.abs(ball.to.x - p.x) < 0.6);
+    if (incoming) {
+      if (!brain.dodged.has(incoming)) brain.dodged.set(incoming, Math.random() < 0.55);
+      if (brain.dodged.get(incoming)) {
+        if (this.atWall(p)) c.held.down = true;
+        else go(wall);
+        return c;
+      }
+    }
+    // Shuffle about a little so its balls are harder to aim at.
+    brain.wander -= dt;
+    if (brain.wander <= 0) brain.wander = 0.8 + Math.random();
+    else if (brain.wander < 0.35) go(wall + (index === 0 ? -1 : 1) * 0.9);
+    if (brain.think <= 0 && p.cooldown <= 0 && p.ammo > 0) {
+      c.presses.weaponFire = true;
+      brain.think = 0.8 + Math.random() * 0.9;
+    }
+    return c;
   }
 
   speech(index: 0 | 1) {

@@ -11,7 +11,7 @@ import { Pikachu } from '../../pikachu';
 import { elzaFor } from '../abilities/elza-model';
 import { gavelMesh } from '../weapons/art';
 import { flowerModel, seedMesh, type FlowerModel } from '../weapons/flower-art';
-import { ARENA_Z, facingAngle, type ArenaContext, type ArenaGame, type ArenaSound, type Controls, type PlayerStatus } from './arena';
+import { ARENA_Z, facingAngle, idleControls, type ArenaContext, type ArenaGame, type ArenaSound, type Controls, type PlayerStatus } from './arena';
 
 const LIVES = 16;
 const ULT_HITS = 3;
@@ -158,6 +158,8 @@ export class SwordDuel implements ArenaGame {
   private readonly props: [UltProps, UltProps];
   private readonly half: number;
   private time = 0;
+  /** The computer's reaction timers, by index. */
+  private readonly brains = [0, 1].map(() => ({ think: 0.6, ult: 1 + Math.random() * 2, block: null as boolean | null }));
 
   constructor(private readonly context: ArenaContext) {
     this.half = Math.min(context.halfWidth + 0.6, 4.2);
@@ -198,6 +200,46 @@ export class SwordDuel implements ArenaGame {
     if (this.fighters.some((f) => f.elza > 0)) return 'elza' as const;
     if (this.fighters.some((f) => f.ultKind === 'pikachu' && f.ultTime < 4.5)) return 'pokemon' as const;
     return 'fight' as const;
+  }
+
+  /** The computer closes in and swings, sometimes blocks or jumps a swing, and uses its ultimate after a moment. */
+  botControls(index: 0 | 1, dt: number): Controls {
+    const c = idleControls();
+    const f = this.fighters[index];
+    const o = this.fighters[1 - index];
+    const brain = this.brains[index];
+    brain.think -= dt;
+    if (f.helpless) return c;
+    const dx = o.x - f.x;
+    const distance = Math.abs(dx);
+    const toward = Math.sign(dx) || 1;
+    // A swing (or Elza's ice) is coming: block it about half the time, now and then jump it.
+    const threat = o.swingTime < CONTACT && (o.elza > 0 || distance <= REACH + 0.25) && !o.helpless;
+    if (threat) {
+      brain.block ??= Math.random() < 0.5;
+      if (brain.block) c.held.down = true;
+      else if (o.elza <= 0 && Math.random() < 0.04) c.presses.up = true;
+      return c;
+    }
+    brain.block = null;
+    if (f.ultReady) {
+      brain.ult -= dt;
+      if (brain.ult <= 0) {
+        brain.ult = 1 + Math.random() * 2;
+        c.presses.ult = true;
+        return c;
+      }
+    }
+    // As Elza it keeps its distance and throws ice; otherwise it walks up to sword's reach.
+    const want = f.elza > 0 ? 3 : 1.15;
+    if (distance > want + 0.15) c.held[toward > 0 ? 'right' : 'left'] = true;
+    else if (f.elza > 0 && distance < want - 0.6) c.held[toward > 0 ? 'left' : 'right'] = true;
+    const inReach = f.elza > 0 || distance <= REACH;
+    if (inReach && brain.think <= 0 && f.swingTime >= SWING && o.heldBy !== 'forklift') {
+      c.presses.weaponFire = true;
+      brain.think = (f.elza > 0 ? 0.6 : 0.32) + Math.random() * 0.45;
+    }
+    return c;
   }
 
   update(dt: number, controls: [Controls, Controls]) {

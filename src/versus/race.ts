@@ -163,7 +163,7 @@ export class VersusRace implements RaceWorld, BotSenses {
       this.scene.effects.add(this.eggField.group);
     }
     this.hud = new VersusHud(this.root, this.viewers, this.racers, !!this.eggField);
-    if (!this.solo && this.racers.length === 2 && Math.random() < BARRIER_CHANCE) {
+    if (this.racers.length === 2 && Math.random() < BARRIER_CHANCE) {
       const at = barrierSpot(this.track);
       if (at !== null) {
         this.barrier = new Barrier(this.track, at);

@@ -1,5 +1,5 @@
 import { MathUtils, Vector3 } from 'three';
-import { ARENA_Z, facingAngle, type ArenaContext, type ArenaGame, type ArenaSound, type Controls, type PlayerStatus } from './arena';
+import { ARENA_Z, facingAngle, idleControls, type ArenaContext, type ArenaGame, type ArenaSound, type Controls, type PlayerStatus } from './arena';
 
 const WALK = 2.4;
 const SHOVE = 5.2;
@@ -32,6 +32,8 @@ export class RoadSumo implements ArenaGame {
   private readonly players: [Wrestler, Wrestler];
   private readonly edge: number;
   private splashed = false;
+  /** The computer's reaction timers, by index. */
+  private readonly brains = [0, 1].map(() => ({ think: 0.5, brace: null as boolean | null }));
 
   constructor(private readonly context: ArenaContext) {
     this.edge = context.halfWidth + 0.25;
@@ -65,6 +67,33 @@ export class RoadSumo implements ArenaGame {
 
   music() {
     return 'fight' as const;
+  }
+
+  /** The computer walks in and shoves, braces against some shoves, and steps back from its own edge. */
+  botControls(index: 0 | 1, dt: number): Controls {
+    const c = idleControls();
+    const p = this.players[index];
+    const o = this.players[1 - index];
+    const brain = this.brains[index];
+    brain.think -= dt;
+    if (p.fall > 0 || p.stun > 0) return c;
+    const dx = o.x - p.x;
+    const toward = Math.sign(dx) || 1;
+    if (o.shove > 0 && Math.abs(dx) < 1.4) {
+      brain.brace ??= Math.random() < 0.5;
+      if (brain.brace) {
+        c.held.down = true;
+        return c;
+      }
+    } else brain.brace = null;
+    c.held[toward > 0 ? 'right' : 'left'] = true;
+    // Its back to the ditch: shove at once to get away from it.
+    const cornered = Math.abs(p.x) > this.edge - 0.9 && Math.sign(p.x) === -toward;
+    if (Math.abs(dx) < 1.05 && p.cooldown <= 0 && (brain.think <= 0 || cornered)) {
+      c.presses.weaponFire = true;
+      brain.think = 0.35 + Math.random() * 0.6;
+    }
+    return c;
   }
 
   update(dt: number, controls: [Controls, Controls]) {

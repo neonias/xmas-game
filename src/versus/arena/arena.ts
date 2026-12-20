@@ -41,6 +41,8 @@ export interface ArenaGame {
   speech(index: 0 | 1): string | null;
   /** The music this game wants now. */
   music(): 'fight' | 'elza' | 'pokemon' | null;
+  /** What the computer presses this frame when it plays `index` (the race against the computer). */
+  botControls(index: 0 | 1, dt: number): Controls;
   dispose(): void;
 }
 
@@ -113,12 +115,13 @@ export class ArenaMatch {
     for (const [i, racer] of context.racers.entries()) {
       const panel = el('div', `vs-arena-player vs-arena-p${i}`, top);
       panel.style.setProperty('--player', playerColors[i]);
-      el('strong', '', panel, `${racer.name} · ${drivers[racer.driverId].name}`);
+      // The computer's name is its driver's already.
+      el('strong', '', panel, racer.isBot ? drivers[racer.driverId].name : `${racer.name} · ${drivers[racer.driverId].name}`);
       const bar = el('div', 'vs-arena-bar', panel);
       const fill = el('i', '', bar);
       const text = el('span', 'vs-arena-value', panel);
       const charge = el('div', 'vs-arena-charge', panel);
-      el('div', 'vs-arena-keys', panel, game.keys(racer.device === 'keyboard'));
+      el('div', 'vs-arena-keys', panel, racer.isBot ? 'Počítač' : game.keys(racer.device === 'keyboard'));
       this.bars.push({ fill, text, charge, panel });
       const bubble = el('div', 'vs-bubble vs-arena-bubble', this.hud);
       bubble.style.setProperty('--speaker', playerColors[i]);
@@ -148,10 +151,11 @@ export class ArenaMatch {
   /** One frame: returns true once the match is over and the race can go on. */
   frame(dt: number, devices: Devices) {
     this.time += dt;
-    const controls = this.context.racers.map((racer) => ({
-      held: devices.held(racer.device),
-      presses: devices.presses(racer.device),
-    })) as [Controls, Controls];
+    const controls = this.context.racers.map((racer, i) =>
+      racer.isBot
+        ? this.phase === 'play' ? this.game.botControls(i as 0 | 1, dt) : idleControls()
+        : { held: devices.held(racer.device), presses: devices.presses(racer.device) },
+    ) as [Controls, Controls];
     if (this.phase === 'intro') {
       this.walkIn(dt);
       if (this.time >= INTRO) {
@@ -164,7 +168,10 @@ export class ArenaMatch {
       if (this.game.winner !== null) {
         this.phase = 'outro';
         const winner = this.context.racers[this.game.winner];
-        this.title.innerHTML = `<b>Vyhráva ${winner.name}!</b><span>${drivers[winner.driverId].name} ide prvá cez rampu</span>`;
+        // Against the computer the player is "Ty".
+        const solo = this.context.racers.some((racer) => racer.isBot);
+        const headline = solo && !winner.isBot ? 'Vyhrávaš!' : `Vyhráva ${winner.name}!`;
+        this.title.innerHTML = `<b>${headline}</b><span>${drivers[winner.driverId].name} ide prvá cez rampu</span>`;
         if (drivers[winner.driverId].male) this.title.querySelector('span')!.textContent = `${drivers[winner.driverId].name} ide prvý cez rampu`;
         this.title.style.setProperty('--player', playerColors[this.game.winner]);
         this.title.hidden = false;
@@ -172,7 +179,7 @@ export class ArenaMatch {
       }
     } else if (this.phase === 'outro') {
       this.outroTime += dt;
-      this.game.update(dt, controls.map(() => ({ held: { left: false, right: false, up: false, down: false }, presses: noPresses })) as [Controls, Controls]);
+      this.game.update(dt, [idleControls(), idleControls()]);
       this.game.draw(dt, false);
       if (this.outroTime >= OUTRO) this.phase = 'done';
     }
@@ -319,6 +326,11 @@ const noPresses: DevicePresses = {
   left: false, right: false, up: false, down: false, confirm: false, back: false,
   weaponNext: false, weaponFire: false, pause: false, ult: false,
 };
+
+/** Nothing held, nothing pressed. */
+export function idleControls(): Controls {
+  return { held: { left: false, right: false, up: false, down: false }, presses: { ...noPresses } };
+}
 
 /** The usual fighting stance's facing: towards the other, turned a little to the camera. */
 export function facingAngle(facing: number) {
