@@ -9,6 +9,7 @@ import {
   ExtrudeGeometry,
   Group,
   MathUtils,
+  Matrix4,
   Mesh,
   TorusGeometry,
   MeshStandardMaterial,
@@ -43,21 +44,30 @@ const standing: OnFoot = {
   fromAt: 0, fromLane: 0, fromFacing: 0,
 };
 
-function machete() {
+/** A cartoon sword for the moat fight; the hand holds it at the origin, the blade points along +y. */
+function sword() {
   const tool = new Group();
   const outline = new Shape();
-  outline.moveTo(-0.027, 0.075);
-  outline.lineTo(0.034, 0.078);
-  outline.quadraticCurveTo(0.086, 0.31, 0.057, 0.53);
-  outline.quadraticCurveTo(0.041, 0.59, -0.035, 0.59);
-  outline.lineTo(-0.034, 0.09);
+  outline.moveTo(-0.03, 0);
+  outline.lineTo(-0.027, 0.47);
+  outline.lineTo(0, 0.56);
+  outline.lineTo(0.027, 0.47);
+  outline.lineTo(0.03, 0);
   outline.closePath();
-  tool.add(new Mesh(
-    new ExtrudeGeometry(outline, { depth: 0.01, bevelEnabled: false }),
-    new MeshStandardMaterial({ color: 0xd1dde1, metalness: 0.46, roughness: 0.32 }),
-  ));
-  box(tool, 0x382820, 0, 0.005, 0, 0.059, 0.15, 0.047);
-  box(tool, 0x65564b, 0, 0.071, 0, 0.097, 0.022, 0.047);
+  const steel = new MeshStandardMaterial({ color: 0xdfe6ea, metalness: 0.55, roughness: 0.28 });
+  const bladeGeometry = new ExtrudeGeometry(outline, {
+    depth: 0.006, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1,
+  });
+  bladeGeometry.translate(0, 0.07, -0.003);
+  tool.add(new Mesh(bladeGeometry, steel));
+  // The fuller down the middle of both faces.
+  for (const side of [-1, 1]) box(tool, 0xa9b4ba, 0, 0.3, side * 0.0075, 0.009, 0.4, 0.002);
+  const gold = new MeshStandardMaterial({ color: 0xd8a93b, metalness: 0.6, roughness: 0.35 });
+  box(tool, gold, 0, 0.06, 0, 0.16, 0.022, 0.032);
+  for (const side of [-1, 1]) oval(tool, gold, side * 0.083, 0.06, 0, 0.016, 0.016, 0.016);
+  drum(tool, 0x5a3520, 0, 0, 0, 0.017, 0.1);
+  for (const y of [-0.03, 0, 0.03]) drum(tool, 0x3e2414, 0, y, 0, 0.0185, 0.008);
+  oval(tool, gold, 0, -0.062, 0, 0.024, 0.024, 0.024);
   return tool;
 }
 
@@ -81,7 +91,7 @@ export class Driver extends Group {
   private readonly canister = fuelCanister();
   private readonly wrench = wrench();
   private readonly tape = tapeRoll();
-  private readonly machete = machete();
+  private readonly machete = sword();
   private readonly strip = box(this, 0xc3cbd1, 0, 0, 0, 1, 1, 1);
   private readonly cake = new Mesh(
     new BoxGeometry(0.11, 0.063, 0.08),
@@ -406,7 +416,9 @@ export class Driver extends Group {
     this.grip(this.arms[1], new Vector3(0.21, 1.05 + jump * 0.15, 0.27));
     this.machete.visible = draw > 0.42;
     this.machete.position.copy(grip);
-    this.machete.quaternion.setFromUnitVectors(up, point);
+    // Blade along the swing, flat side to the driver's side so the camera sees its face, not its edge.
+    const side = new Vector3(1, 0, 0).addScaledVector(point, -point.x).normalize();
+    this.machete.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(point.clone().cross(side), point, side));
   }
 
   /** Eats a slice of bábovka, drinks hot chocolate or eats a donut, by theme. */
