@@ -306,7 +306,8 @@ export class BotDriver {
       case 'flower-seed':
         return open && ((gap > 10 && gap < 70) || (gap < -6 && gap > -45));
       case 'teleport':
-        return !this.brake && this.straight(45);
+        // The entry portal opens 18–32 m ahead and the exit 35 m past it.
+        return !this.brake && this.straight(70);
       case 'dog-tow':
       case 'muscle-push':
       case 'forklift':

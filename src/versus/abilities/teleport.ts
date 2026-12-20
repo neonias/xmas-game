@@ -5,10 +5,27 @@ import type { Racer } from '../racer';
 import { portalMesh } from '../weapons/art';
 import type { AbilityDef } from './ability';
 
-const NEAR = 7;
+/** The entry portal opens about this long ahead of Janka at her speed, so both players can see it coming… */
+const LEAD = 1.3;
+/** …but never nearer or farther than this. */
+const NEAR_MIN = 18;
+const NEAR_MAX = 32;
+/** Close to the finish, the old short distance. */
+const NEAR_FALLBACK = 7;
 const JUMP = 35;
-const TIMEOUT = 3;
+const TIMEOUT = 5;
 const FADE = 0.6;
+
+/** Where the entry portal opens: well ahead of the kart, or close in when the finish is near. */
+function entryPoint(owner: Racer, world: RaceWorld) {
+  const kart = owner.kart;
+  const near = MathUtils.clamp(kart.speed * LEAD, NEAR_MIN, NEAR_MAX);
+  for (const distance of [near, NEAR_MIN, NEAR_FALLBACK]) {
+    const entry = kart.at + kart.sign * distance;
+    if (exitPoint(owner, world, entry) !== null) return entry;
+  }
+  return null;
+}
 
 /** The farthest safe spot about `JUMP` metres past the entry portal: not in a stream, a pothole or a tree, nor past the finish. */
 function exitPoint(owner: Racer, world: RaceWorld, entry: number) {
@@ -31,16 +48,16 @@ export const teleport: AbilityDef = {
   id: 'teleport',
   name: 'Teleport',
   icon: '🌀',
-  description: 'Vyčaruje dva portály a cez bližší sa prenesie do vzdialenejšieho, asi o 35 metrov ďalej.',
+  description: 'Vyčaruje dva portály, bližší asi 20 – 30 metrov pred sebou, a cez neho sa prenesie do vzdialenejšieho, o 35 metrov ďalej.',
   cooldown: 12,
   canUse(owner, world) {
     const kart = owner.kart;
-    return !kart.airborne && exitPoint(owner, world, kart.at + kart.sign * NEAR) !== null;
+    return !kart.airborne && entryPoint(owner, world) !== null;
   },
   start(owner, world) {
     const kart = owner.kart;
     const route = world.track.route;
-    const entryAt = kart.at + kart.sign * NEAR;
+    const entryAt = entryPoint(owner, world) ?? kart.at + kart.sign * NEAR_FALLBACK;
     const exitAt = exitPoint(owner, world, entryAt) ?? entryAt;
     const lane = kart.lane;
     const portals = [entryAt, exitAt].map((at) => {
