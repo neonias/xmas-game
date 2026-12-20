@@ -260,6 +260,18 @@ export class Driver extends Group {
     return this.grip(this.arms[side === 'right' ? 0 : 1], target, fingers);
   }
 
+  /** The lower ankle's height now, in the parent's space: to keep the feet out of the ground. */
+  ankleHeight() {
+    this.updateMatrixWorld(true);
+    let lowest = Infinity;
+    for (const { foot } of this.legs) {
+      const point = foot.getWorldPosition(new Vector3());
+      this.parent?.worldToLocal(point);
+      lowest = Math.min(lowest, point.y);
+    }
+    return lowest;
+  }
+
   /** Where a hand is now, in the driver's own space. */
   handPosition(side: 'left' | 'right') {
     const arm = this.arms[side === 'right' ? 0 : 1];

@@ -37,6 +37,8 @@ export interface ArenaGame {
   status(index: 0 | 1): PlayerStatus;
   /** A line for the middle of the screen, or null. */
   cue(): string | null;
+  /** False while a player is meant to be below the road (falling into the ditch). */
+  grounded?(index: 0 | 1): boolean;
   /** Speech over a player's head, or null. */
   speech(index: 0 | 1): string | null;
   /** The music this game wants now. */
@@ -89,6 +91,8 @@ export class ArenaMatch {
   /** The camera's middle (x) and half width (y), eased. */
   private readonly view = new Vector2();
   private framed = false;
+  /** Each driver's ankle height when standing, so the feet can be kept on the road. */
+  private readonly ankles: number[] = [];
 
   constructor(
     readonly game: ArenaGame,
@@ -108,7 +112,16 @@ export class ArenaMatch {
       this.walkFrom.push(from);
       racer.rig.customPose = () => {};
       this.stage.add(driver);
+      // The vehicles would only be in the way: they wait out of sight.
+      racer.rig.group.visible = false;
+      racer.rig.trail.visible = false;
+      driver.position.set(0, 0, 0);
+      driver.rotation.set(0, 0, 0);
+      driver.fightPose(0, 0, 1, 0, 0, false, 0, 0);
+      this.ankles.push(driver.ankleHeight());
     }
+    // The stage sits on the road where they meet, even on a slope.
+    this.stage.position.y = context.barrier.groundAt(0, game.focusZ ?? ARENA_Z);
 
     this.hud = el('div', 'vs-arena', root);
     const top = el('div', 'vs-arena-top', this.hud);
@@ -183,9 +196,20 @@ export class ArenaMatch {
       this.game.draw(dt, false);
       if (this.outroTime >= OUTRO) this.phase = 'done';
     }
+    this.keepFeetUp();
     this.syncMusic();
     this.refreshHud();
     return this.phase === 'done';
+  }
+
+  /** Lifts any driver whose feet went into the road (slopes, crouching poses). */
+  private keepFeetUp() {
+    for (const [i, driver] of this.drivers.entries()) {
+      if (this.game.grounded?.(i as 0 | 1) === false) continue;
+      const ground = this.context.barrier.groundAt(driver.position.x, driver.position.z) - this.stage.position.y;
+      const sink = ground + this.ankles[i] - driver.ankleHeight();
+      if (sink > 0.005) driver.position.y += sink;
+    }
   }
 
   private walkIn(dt: number) {
@@ -310,6 +334,8 @@ export class ArenaMatch {
       driver.visible = true;
       driver.scale.setScalar(1);
       racer.rig.customPose = null;
+      racer.rig.group.visible = true;
+      racer.rig.trail.visible = true;
       racer.rig.ridePose(0);
     }
     if (this.audio) {

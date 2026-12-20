@@ -119,7 +119,7 @@ export class SnowballFight implements ArenaGame {
     }
     const incoming = this.balls.find((ball) => ball.target === index && ball.time > FLIGHT * 0.3 && Math.abs(ball.to.x - p.x) < 0.6);
     if (incoming) {
-      if (!brain.dodged.has(incoming)) brain.dodged.set(incoming, Math.random() < 0.55);
+      if (!brain.dodged.has(incoming)) brain.dodged.set(incoming, Math.random() < 0.4);
       if (brain.dodged.get(incoming)) {
         if (this.atWall(p)) c.held.down = true;
         else go(wall);
@@ -132,7 +132,7 @@ export class SnowballFight implements ArenaGame {
     else if (brain.wander < 0.35) go(wall + (index === 0 ? -1 : 1) * 0.9);
     if (brain.think <= 0 && p.cooldown <= 0 && p.ammo > 0) {
       c.presses.weaponFire = true;
-      brain.think = 0.8 + Math.random() * 0.9;
+      brain.think = 1.1 + Math.random() * 1.0;
     }
     return c;
   }

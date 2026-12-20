@@ -65,6 +65,10 @@ export class RoadSumo implements ArenaGame {
     return p.fall > 0 ? 'Áááá!' : null;
   }
 
+  grounded(index: 0 | 1) {
+    return this.players[index].fall <= 0;
+  }
+
   music() {
     return 'fight' as const;
   }
@@ -80,7 +84,7 @@ export class RoadSumo implements ArenaGame {
     const dx = o.x - p.x;
     const toward = Math.sign(dx) || 1;
     if (o.shove > 0 && Math.abs(dx) < 1.4) {
-      brain.brace ??= Math.random() < 0.5;
+      brain.brace ??= Math.random() < 0.35;
       if (brain.brace) {
         c.held.down = true;
         return c;
@@ -91,7 +95,7 @@ export class RoadSumo implements ArenaGame {
     const cornered = Math.abs(p.x) > this.edge - 0.9 && Math.sign(p.x) === -toward;
     if (Math.abs(dx) < 1.05 && p.cooldown <= 0 && (brain.think <= 0 || cornered)) {
       c.presses.weaponFire = true;
-      brain.think = 0.35 + Math.random() * 0.6;
+      brain.think = 0.55 + Math.random() * 0.7;
     }
     return c;
   }

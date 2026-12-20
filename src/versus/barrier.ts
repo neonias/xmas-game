@@ -128,6 +128,22 @@ export class Barrier {
     }
   }
 
+  /** Which way lanes run along the barrier's x: +1 if lane +1 is at x = +1. */
+  private laneSign = 0;
+
+  /** The road's height at a point in the barrier's space, relative to the barrier's foot. */
+  groundAt(x: number, z: number) {
+    const route = this.track.route;
+    const at = this.at - trackSign(this.track) * z;
+    if (!this.laneSign) {
+      const right = this.toWorld(1, 0, 0);
+      const plus = route.coord(this.at, 1).position;
+      const minus = route.coord(this.at, -1).position;
+      this.laneSign = plus.distanceTo(right) <= minus.distanceTo(right) ? 1 : -1;
+    }
+    return route.coord(at, this.laneSign * x).position.y - this.group.position.y;
+  }
+
   /** A point in the barrier's space, in world space. */
   toWorld(x: number, y: number, z: number) {
     this.group.updateMatrixWorld(true);

@@ -216,7 +216,7 @@ export class SwordDuel implements ArenaGame {
     // A swing (or Elza's ice) is coming: block it about half the time, now and then jump it.
     const threat = o.swingTime < CONTACT && (o.elza > 0 || distance <= REACH + 0.25) && !o.helpless;
     if (threat) {
-      brain.block ??= Math.random() < 0.5;
+      brain.block ??= Math.random() < 0.35;
       if (brain.block) c.held.down = true;
       else if (o.elza <= 0 && Math.random() < 0.04) c.presses.up = true;
       return c;
@@ -237,7 +237,7 @@ export class SwordDuel implements ArenaGame {
     const inReach = f.elza > 0 || distance <= REACH;
     if (inReach && brain.think <= 0 && f.swingTime >= SWING && o.heldBy !== 'forklift') {
       c.presses.weaponFire = true;
-      brain.think = (f.elza > 0 ? 0.6 : 0.32) + Math.random() * 0.45;
+      brain.think = (f.elza > 0 ? 0.8 : 0.5) + Math.random() * 0.5;
     }
     return c;
   }

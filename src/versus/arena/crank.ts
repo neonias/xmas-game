@@ -45,12 +45,12 @@ export class CrankRace implements ArenaGame {
     return 'fight' as const;
   }
 
-  /** The computer cranks about five times a second, a little unevenly: a quick player beats it. */
+  /** The computer cranks about four times a second, a little unevenly: a quick player beats it. */
   botControls(index: 0 | 1, dt: number): Controls {
     const c = idleControls();
     this.next[index] -= dt;
     if (this.next[index] <= 0) {
-      this.next[index] = 0.16 + Math.random() * 0.08;
+      this.next[index] = 0.21 + Math.random() * 0.08;
       c.presses[this.last[index] === 'left' ? 'right' : 'left'] = true;
     }
     return c;

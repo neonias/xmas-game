@@ -19,14 +19,14 @@ export interface BotSenses {
 }
 
 /** Seconds between two looks at the road: how quickly it reacts. */
-const REACTION = 0.14;
+const REACTION = 0.2;
 /** How hard each kind of trouble counts when choosing where on the road to drive. */
 const WEIGHT = { hard: 12, slick: 7, ice: 4 };
 /** Rubber band: top speed when level with the player, and how much it changes per metre of lead. */
-const PACE = 0.99;
+const PACE = 0.95;
 const PACE_PER_METRE = 0.0011;
-const PACE_MIN = 0.93;
-const PACE_MAX = 1.035;
+const PACE_MIN = 0.88;
+const PACE_MAX = 1.0;
 
 type Trouble = Danger & { weight: number };
 
@@ -274,7 +274,7 @@ export class BotDriver {
       this.weaponWait = 0.3;
       return;
     }
-    if (loadout.fire(this.racer, this.world)) this.weaponWait = 1.2 + Math.random() * 1.8;
+    if (loadout.fire(this.racer, this.world)) this.weaponWait = 2 + Math.random() * 2.5;
   }
 
   private ready(slot: Slot) {
