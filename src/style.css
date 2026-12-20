@@ -1517,6 +1517,33 @@ kbd {
   border-color: #c6dd87;
   color: #d7ec9d;
 }
+.moat-cue[data-phase='ult'] {
+  border-color: #ffd84a;
+  color: #fff0a8;
+}
+.moat-cue[data-phase='angry'] {
+  border-color: #ff6b5a;
+  color: #ff9c8c;
+}
+.fight-controls .fight-ult {
+  background: linear-gradient(90deg, #ffd84a55 var(--charge, 0%), transparent var(--charge, 0%));
+}
+.fight-controls .fight-ult:disabled {
+  opacity: 0.75;
+  cursor: default;
+}
+.fight-controls .fight-ult[data-ready] {
+  border-color: #ffd84a;
+  color: #fff0a8;
+  box-shadow: 0 0 14px #ffd84aaa;
+  animation: ult-ready 0.9s ease-in-out infinite alternate;
+}
+@keyframes ult-ready {
+  to { box-shadow: 0 0 24px #ffd84a; filter: brightness(1.15); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fight-controls .fight-ult[data-ready] { animation: none; }
+}
 .fight-controls {
   position: absolute;
   bottom: max(22px, calc(env(safe-area-inset-bottom) + 13px));

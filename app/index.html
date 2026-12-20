@@ -98,8 +98,8 @@
       <p id="notification" class="notification" role="status" hidden></p>
       <section id="moat-hud" class="moat-hud" aria-label="Stretnutie pri priekope" hidden>
         <div id="fight-health" class="fight-health" hidden>
-          <label><span id="fighter-name">Janko</span><meter id="janko-health" max="4" value="4"></meter></label>
-          <label><span>Krokodíl</span><meter id="crocodile-health" max="4" value="4"></meter></label>
+          <label><span id="fighter-name">Janko</span><meter id="janko-health" max="6" value="6"></meter></label>
+          <label><span>Krokodíl</span><meter id="crocodile-health" max="8" value="8"></meter></label>
         </div>
         <p id="fight-announcement" class="fight-announcement" role="status" hidden>Fight!</p>
         <p id="moat-cue" class="moat-cue" role="status"></p>
@@ -113,6 +113,9 @@
           </button>
           <button type="button" class="action" id="fight-swing" aria-keyshortcuts="E">
             <kbd aria-hidden="true">E</kbd> Seknúť
+          </button>
+          <button type="button" class="action fight-ult" id="fight-ult" aria-keyshortcuts="Q" disabled>
+            <kbd aria-hidden="true">Q</kbd> <span id="fight-ult-label">Ultina</span>
           </button>
         </div>
       </section>

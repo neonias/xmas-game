@@ -374,6 +374,7 @@ export function buildForklift(): VehicleRig {
 
   // --- Mast, carriage and forks -------------------------------------------------------------------------
   const mast = new Group();
+  mast.name = 'Forklift mast';
   mast.position.set(0, 0, 1.06);
   mast.rotation.x = -0.03;
   root.add(mast);
@@ -404,6 +405,7 @@ export function buildForklift(): VehicleRig {
     stripe.rotation.z = 0.6;
   }
   const carriage = new Group();
+  carriage.name = 'Forklift carriage';
   carriage.position.z = 0.24;
   mast.add(carriage);
   // Carriage plate (two bars) and the load backrest frame.

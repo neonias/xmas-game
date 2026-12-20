@@ -1297,6 +1297,7 @@ export class World {
     this.active = this.realm(theme, 'pizza');
     this.reactions = eventScenery('outbound', theme);
     this.moatStage.setFestive(theme === 'winter');
+    this.moatStage.cartoon = theme === 'cartoon';
     this.hippo.setFestive(theme === 'winter');
     this.applyAtmosphere();
     this.scene.add(this.active.group, this.reactions.stage);
@@ -1433,6 +1434,7 @@ export class World {
     this.scene.add(this.reactions.stage);
     this.placeBillboard();
     this.moatStage.setFestive(theme === 'winter');
+    this.moatStage.cartoon = theme === 'cartoon';
     this.hippo.setFestive(theme === 'winter');
     this.applyAtmosphere();
     void this.syncDog();

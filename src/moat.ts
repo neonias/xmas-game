@@ -1,62 +1,157 @@
 import { MathUtils } from 'three';
+import type { DriverId } from './driver-options';
 import { RAMP_LENGTH, type Moat } from './route';
 
 export const MOAT_INTRO = 3.35;
 const fightStart = MOAT_INTRO + 0.45;
-export const FIGHT_HEALTH = 4;
+export const PLAYER_HEALTH = 6;
+export const CROCODILE_HEALTH = 8;
 export const MOAT_FIGHT_SETBACK = RAMP_LENGTH + 6.6;
+/** Successful hits that unlock the ultimate. */
+export const ULT_CHARGE = 2;
 
-const attacks = [
-  { kind: 'leap', name: 'Skok vpred', windup: 0.9, strike: 0.54, rest: 1.32, height: 0.8, dodge: 0.44, reach: 1.66 },
-  { kind: 'bite', name: 'Uhryznutie', windup: 0.75, strike: 0.33, rest: 1.2, height: 0, dodge: 0.28, reach: 1.45 },
-  { kind: 'slide', name: 'Rozbeh a šmyk', windup: 1.03, strike: 0.62, rest: 1.43, height: 0, dodge: 0.32, reach: 1.74 },
-] as const;
+/**
+ * Each attack has its own answer. `dodge` is the jump height that clears it (Infinity: jumping does not
+ * help), `reach` how far from the crocodile's centre it still lands, `parry` whether a swing into it in
+ * flight knocks the crocodile back.
+ */
+type Attack = {
+  kind: 'leap' | 'bite' | 'slide';
+  name: string;
+  answer: string;
+  windup: number;
+  strike: number;
+  rest: number;
+  height: number;
+  dodge: number;
+  reach: number;
+  parry: boolean;
+};
+const attacks: Attack[] = [
+  { kind: 'leap', name: 'Skok vpred', answer: 'Sekni do neho!', windup: 0.9, strike: 0.54, rest: 1.32, height: 0.8, dodge: Infinity, reach: 1.66, parry: true },
+  { kind: 'bite', name: 'Uhryznutie', answer: 'Ustúp!', windup: 0.75, strike: 0.33, rest: 1.2, height: 0, dodge: Infinity, reach: 1.95, parry: false },
+  { kind: 'slide', name: 'Švih chvostom', answer: 'Skoč!', windup: 1.03, strike: 0.62, rest: 1.43, height: 0, dodge: 0.32, reach: 2.6, parry: false },
+];
+/** The angry crocodile follows a bite with a quick second one. */
+const secondBite: Attack = { ...attacks[1], name: 'Ešte raz!', windup: 0.42, rest: 1.05 };
 const contact = 0.64;
+const cueLead = 0.42;
 const initialPlayerX = -2.55;
 const arenaLeft = -4.55;
-const arenaRight = 0.97;
+const arenaRight = 2.4;
 const crocodileIdleX = 0.53;
 const bodyClearance = 1.3;
 const barkTimes = [1.32, 1.95, 2.6, 3.24];
 const swingDuration = 0.51;
 const jumpDuration = 0.9;
+/** At this health or less the crocodile is faster and bites twice. */
+const angryHealth = 3;
 
-type MoatEvent = 'bark' | 'hit' | 'splash';
+export type UltKind = 'rifle' | 'ice' | 'forklift' | 'muscle' | 'hammer' | 'plant' | 'pikachu';
+type Ult = {
+  kind: UltKind;
+  name: string;
+  line: string;
+  /** Seconds the player cannot move or swing. */
+  busy: number;
+  /** Instant knock-out: the fight ends when it starts and the finisher plays as the result. */
+  finisher?: boolean;
+};
+export const ults: Record<DriverId, Ult> = {
+  janko: { kind: 'rifle', name: 'Vzduchovka', line: 'Janko: „Teraz ťa mám!“', busy: 1.6 },
+  mato: { kind: 'ice', name: 'Ľadová kráľovná', line: 'Mato: „Ľadová kráľovná je tu!“ ❄️', busy: 1.5 },
+  zdenka: { kind: 'forklift', name: 'Vysokozdvižný vozík', line: 'Zdenka: „Vozíííík! Nalož ho!“', busy: 0, finisher: true },
+  mirka: { kind: 'muscle', name: 'Svalová sila', line: 'Mirka: „Teraz uvidíš!“ 💪', busy: 0.6 },
+  patrik: { kind: 'hammer', name: 'Kladivo z neba', line: 'Paťo: „V mene Slovenskej republiky, stoj!“', busy: 1.6 },
+  luky: { kind: 'plant', name: 'Semienko', line: 'Luky: „Kvetinka, chyť si ho!“ 🌱', busy: 0, finisher: true },
+  janka: { kind: 'pikachu', name: 'Pikachu', line: 'Janka: „Pikachu, pomôž mi!“ ⚡', busy: 0, finisher: true },
+};
+
+/** When each ultimate lands, in seconds from its start. */
+export const ULT_TIMING = {
+  rifleShots: [0.5, 0.85, 1.2],
+  iceHit: 1.1,
+  iceFreeze: 3.2,
+  hammerHit: 1.45,
+  muscleTime: 8,
+  forkliftScoop: 1.9,
+  forkliftDrop: 3.9,
+  plantGrab: 1.85,
+  plantRelease: 2.35,
+  plantSplash: 3.2,
+  pikachuZap: 1.95,
+} as const;
+/** How long each result plays before the ride goes on. */
+const resultLength: Partial<Record<UltKind, number>> = { forklift: 4.9, plant: 4.1, pikachu: 4.3 };
+
+type MoatEvent = 'bark' | 'hit' | 'splash' | 'shot' | 'zap' | 'freeze' | 'thud' | 'ult';
 type Outcome = 'win' | 'loss' | 'rescue';
 
 export class MoatEncounter {
   time = 0;
   outcome: Outcome | null = null;
   resultTime = 0;
-  playerHealth = FIGHT_HEALTH;
-  crocodileHealth = FIGHT_HEALTH;
+  playerHealth = PLAYER_HEALTH;
+  crocodileHealth = CROCODILE_HEALTH;
   playerHit = 0;
   crocodileHit = 0;
   playerX = initialPlayerX;
   playerPace = 0;
   playerStride = 0;
+  /** Hits toward the ultimate, up to ULT_CHARGE. */
+  charge = 0;
+  /** The ultimate in play, or the finisher that ended the fight. */
+  ultKind: UltKind | null = null;
+  ultTime = 0;
+  /** Seconds left of Mirka's muscles. */
+  buff = 0;
+  /** Seconds left frozen in ice. */
+  frozen = 0;
+  /** When the Santa hat was knocked off, or null. */
+  hatOffAt: number | null = null;
+  /** When the crocodile turned angry, or null. */
+  angryAt: number | null = null;
+  /** Shove away from the player, added to the attack's own position; it eases back. */
+  knock = 0;
+  /** Height kept from an interrupted leap; it falls back. */
+  lift = 0;
+  crocodilePace = 0;
+  private stun = 0;
   private swingTime = swingDuration;
   private jumpTime = jumpDuration;
-  private attackIndex = 0;
+  private current: Attack = attacks[0];
   private attackTime = 0;
   private attackTarget = initialPlayerX;
 
-  constructor(readonly moat: Moat, readonly dog: boolean) {}
+  constructor(readonly moat: Moat, readonly dog: boolean, readonly driver: DriverId = 'janko') {}
+
+  get ult() {
+    return ults[this.driver];
+  }
 
   get attack() {
-    return attacks[this.attackIndex];
+    return this.current;
+  }
+
+  get angry() {
+    return this.angryAt !== null;
+  }
+
+  private get pace() {
+    return this.angry ? 0.8 : 1;
   }
 
   get windup() {
-    return Math.min(1, this.attackTime / this.attack.windup);
+    return Math.min(1, this.attackTime / (this.attack.windup * this.pace));
   }
 
   get strike() {
-    return MathUtils.clamp((this.attackTime - this.attack.windup) / this.attack.strike, 0, 1);
+    return MathUtils.clamp((this.attackTime - this.attack.windup * this.pace) / this.attack.strike, 0, 1);
   }
 
   get recovery() {
-    return Math.max(0, (this.attackTime - this.attack.windup - this.attack.strike) / this.attack.rest);
+    return Math.max(0, (this.attackTime - this.attack.windup * this.pace - this.attack.strike)
+      / (this.attack.rest * this.pace));
   }
 
   get active() {
@@ -67,9 +162,30 @@ export class MoatEncounter {
     return this.active && this.time < fightStart + 0.85;
   }
 
-  get jumpCue() {
-    const timeUntilHit = this.attack.windup + this.attack.strike * contact - this.attackTime;
-    return timeUntilHit <= 0.42 && this.strike < 1;
+  /** The player is in the middle of the ultimate's animation. */
+  get ultBusy() {
+    return this.ultKind !== null && this.ultTime < this.ult.busy;
+  }
+
+  /** The instant knock-out that ended the fight, if any. */
+  get finisher(): UltKind | null {
+    return this.outcome === 'win' && this.ultKind && this.ult.finisher ? this.ultKind : null;
+  }
+
+  get ultReady() {
+    return this.active && this.charge >= ULT_CHARGE && this.ultKind === null;
+  }
+
+  /** The crocodile is not attacking: dazed, frozen or hit by an ultimate. */
+  get dazed() {
+    return this.stun > 0 || this.frozen > 0 || this.ultBusy;
+  }
+
+  /** The moment to answer the attack. */
+  get dangerCue() {
+    if (this.dazed) return false;
+    const timeUntilHit = this.attack.windup * this.pace + this.attack.strike * contact - this.attackTime;
+    return timeUntilHit <= cueLead && this.strike < 1;
   }
 
   get swing() {
@@ -81,11 +197,8 @@ export class MoatEncounter {
     return 4.4 * t * (1 - t);
   }
 
-  get crocodileX() {
-    if (this.dog) {
-      return MathUtils.lerp(2.4, -0.36, MathUtils.smoothstep(this.time, 0.35, 1.8)) +
-        3.05 * MathUtils.smoothstep(this.time, 2.08, 4.35);
-    }
+  /** Where the current attack puts the crocodile, without the shove. */
+  private get attackX() {
     const recoil = this.attack.kind === 'slide' ? Math.sin(Math.PI * this.windup) * 0.88 : 0;
     const advance = MathUtils.smoothstep(this.strike, 0, contact);
     const recover = MathUtils.smoothstep(this.recovery, 0.73, 1);
@@ -93,18 +206,83 @@ export class MoatEncounter {
     return MathUtils.lerp(crocodileIdleX + recoil, target, advance * (1 - recover));
   }
 
+  get crocodileX() {
+    if (this.dog) {
+      return MathUtils.lerp(2.4, -0.36, MathUtils.smoothstep(this.time, 0.35, 1.8)) +
+        3.05 * MathUtils.smoothstep(this.time, 2.08, 4.35);
+    }
+    return this.attackX + this.knock;
+  }
+
   get readyToHit() {
     return this.crocodileX - this.playerX <= 2.04;
   }
 
+  /** The fight is over and its result has played. */
+  get done() {
+    if (this.outcome === 'rescue') return true;
+    if (this.outcome !== 'win') return false;
+    return this.resultTime > ((this.finisher && resultLength[this.finisher]) || 2.26);
+  }
+
   jump() {
-    if (this.active && this.jumpTime >= jumpDuration) this.jumpTime = 0;
+    if (this.active && !this.ultBusy && this.jumpTime >= jumpDuration) this.jumpTime = 0;
   }
 
   swingBlade() {
-    if (!this.active || this.swingTime < swingDuration) return false;
+    if (!this.active || this.ultBusy || this.swingTime < swingDuration) return false;
     this.swingTime = 0;
     return true;
+  }
+
+  /** Starts the character's ultimate once it is charged. */
+  useUlt() {
+    if (!this.ultReady) return false;
+    this.charge = 0;
+    this.ultKind = this.ult.kind;
+    this.ultTime = 0;
+    this.swingTime = swingDuration;
+    if (this.ult.finisher) {
+      this.outcome = 'win';
+      this.resultTime = 0;
+    }
+    return true;
+  }
+
+  private nextAttack() {
+    this.attackTime = 0;
+    if (this.angry && this.current.kind === 'bite' && this.current !== secondBite) {
+      this.current = secondBite;
+      return;
+    }
+    const options = attacks.filter((attack) => attack.kind !== this.current.kind);
+    this.current = options[Math.floor(Math.random() * options.length)];
+  }
+
+  /** Damages the crocodile; returns true if that ended the fight. */
+  private wound(amount: number, shove: number, daze: number, events: MoatEvent[]) {
+    this.crocodileHealth = Math.max(0, this.crocodileHealth - amount);
+    this.crocodileHit = 0.33;
+    this.knock += shove;
+    this.stun = Math.max(this.stun, daze);
+    this.hatOffAt ??= this.time;
+    if (this.angryAt === null && this.crocodileHealth <= angryHealth) this.angryAt = this.time;
+    events.push('hit');
+    if (this.crocodileHealth) return false;
+    this.outcome = 'win';
+    this.resultTime = 0;
+    return true;
+  }
+
+  /** Breaks off the attack in progress, keeping the crocodile where it is now. */
+  private interrupt(daze: number) {
+    const x = this.crocodileX;
+    const height = this.crocodileHeight;
+    this.nextAttack();
+    this.attackTarget = this.playerX;
+    this.knock = x - this.attackX;
+    this.lift = height - this.baseHeight;
+    this.stun = Math.max(this.stun, daze);
   }
 
   step(dt: number, direction: number): MoatEvent[] {
@@ -120,7 +298,9 @@ export class MoatEncounter {
       this.playerHit = Math.max(0, this.playerHit - dt);
       this.crocodileHit = Math.max(0, this.crocodileHit - dt);
       this.playerPace = MathUtils.damp(this.playerPace, 0, 14, dt);
-      if (this.outcome === 'win' && was < 1.77 && this.resultTime >= 1.77) events.push('splash');
+      this.lift = MathUtils.damp(this.lift, 0, 9, dt);
+      const at = (t: number) => was < t && this.resultTime >= t;
+      if (this.outcome === 'win') this.finisherEvents(at, events);
       return events;
     }
     if (this.dog) {
@@ -133,51 +313,144 @@ export class MoatEncounter {
     }
     if (!this.active) return events;
 
+    if (this.ultKind) {
+      const was = this.ultTime;
+      this.ultTime += dt;
+      if (this.ultEvents((t) => was < t && this.ultTime >= t, events)) return events;
+    }
+    this.buff = Math.max(0, this.buff - dt);
+
     const position = this.playerX;
-    const movingSpeed = this.swingTime < swingDuration ? 1.65 : 3.05;
+    const movingSpeed = this.ultBusy ? 0 : this.swingTime < swingDuration ? 1.65 : 3.05;
     const limit = Math.min(arenaRight, this.crocodileX - bodyClearance);
-    const next = MathUtils.clamp(position + direction * movingSpeed * dt, arenaLeft, limit);
+    const next = MathUtils.clamp(position + direction * movingSpeed * dt, arenaLeft, Math.max(arenaLeft, limit));
     const playerStep = next - position;
     this.playerX = next;
-    this.playerPace = MathUtils.damp(this.playerPace, Math.min(1, Math.abs(playerStep) / (dt * movingSpeed)), 16, dt);
+    this.playerPace = MathUtils.damp(this.playerPace, Math.min(1, Math.abs(playerStep) / (dt * 3.05)), 16, dt);
     this.playerStride += playerStep * 5.2;
-    if (!this.jumpCue && this.windup < 1) this.attackTarget = next;
+    if (!this.dangerCue && this.windup < 1) this.attackTarget = next;
 
     this.jumpTime += dt;
     const oldSwing = this.swingTime;
     this.swingTime += dt;
     this.playerHit = Math.max(0, this.playerHit - dt);
     this.crocodileHit = Math.max(0, this.crocodileHit - dt);
+    const beforeX = this.crocodileX;
 
     const oldStrike = this.strike;
-    this.attackTime += dt;
-    if (oldSwing < 0.25 && this.swingTime >= 0.25 && this.readyToHit) {
-      this.crocodileHealth--;
-      this.crocodileHit = 0.33;
-      events.push('hit');
-      if (!this.crocodileHealth) {
-        this.outcome = 'win';
-        return events;
+    if (this.dazed) {
+      this.stun = Math.max(0, this.stun - dt);
+      this.frozen = Math.max(0, this.frozen - dt);
+    } else {
+      this.attackTime += dt;
+      this.knock = MathUtils.damp(this.knock, 0, 3.2, dt);
+    }
+    this.lift = MathUtils.damp(this.lift, 0, 9, dt);
+
+    if (oldSwing < 0.25 && this.swingTime >= 0.25) {
+      const strong = this.buff > 0;
+      const inFlight = this.attack.parry && this.strike > 0 && this.strike < contact;
+      if (inFlight && this.crocodileX - this.playerX <= 2.3) {
+        // Swung into the leap: it is knocked back mid-air.
+        this.interrupt(0.9);
+        if (!strong) this.charge = Math.min(ULT_CHARGE, this.charge + 1);
+        if (this.wound(1, strong ? 1.8 : 0.9, strong ? 1.1 : 0.9, events)) return events;
+      } else if (this.readyToHit) {
+        if (strong) this.interrupt(1.1);
+        else this.charge = Math.min(ULT_CHARGE, this.charge + 1);
+        if (this.wound(1, strong ? 1.8 : 0.45, strong ? 1.1 : 0, events)) return events;
       }
     }
-    if (oldStrike < contact && this.strike >= contact && this.jumpHeight < this.attack.dodge
+    if (!this.dazed && oldStrike < contact && this.strike >= contact && this.jumpHeight < this.attack.dodge
       && this.crocodileX - next <= this.attack.reach) {
       this.playerHealth--;
       this.playerHit = 0.42;
+      this.playerX = Math.max(arenaLeft, this.playerX - 0.4);
       events.push('hit');
       if (!this.playerHealth) {
         this.outcome = 'loss';
         return events;
       }
     }
-    if (this.recovery >= 1) {
-      this.attackTime = 0;
-      this.attackIndex = (this.attackIndex + 1) % attacks.length;
-    }
+    if (this.recovery >= 1) this.nextAttack();
+    this.crocodilePace = MathUtils.damp(this.crocodilePace,
+      Math.min(1, Math.abs(this.crocodileX - beforeX) / (dt * 2.5)), 10, dt);
     return events;
   }
 
-  get crocodileHeight() {
+  /** Effects of a non-finishing ultimate; returns true if it won the fight. */
+  private ultEvents(at: (t: number) => boolean, events: MoatEvent[]) {
+    const T = ULT_TIMING;
+    if (at(0.001)) events.push('ult');
+    switch (this.ultKind) {
+      case 'rifle':
+        for (const shot of T.rifleShots) {
+          if (at(shot - 0.12)) events.push('shot');
+          if (at(shot) && this.wound(1, 0.3, 0.5, events)) return true;
+        }
+        if (at(0.05)) this.interrupt(1.5);
+        break;
+      case 'ice':
+        if (at(0.05)) this.interrupt(T.iceHit + 0.5);
+        if (at(T.iceHit)) {
+          events.push('freeze');
+          this.frozen = T.iceFreeze;
+          if (this.wound(2, 0, 0, events)) return true;
+        }
+        break;
+      case 'hammer':
+        if (at(0.05)) this.interrupt(T.hammerHit + 0.2);
+        if (at(T.hammerHit)) {
+          events.push('thud');
+          if (this.wound(3, 0, 2.2, events)) return true;
+        }
+        break;
+      case 'muscle':
+        if (at(0.05)) {
+          this.interrupt(0.8);
+          this.buff = T.muscleTime;
+        }
+        break;
+    }
+    // The ultimate is spent once its animation is over and the ice has melted.
+    const length = this.ultKind === 'ice' ? T.iceHit + T.iceFreeze
+      : this.ultKind === 'muscle' ? T.muscleTime : this.ult.busy + 0.6;
+    if (this.ultTime >= length && this.buff <= 0) this.ultKind = null;
+    return false;
+  }
+
+  private finisherEvents(at: (t: number) => boolean, events: MoatEvent[]) {
+    const T = ULT_TIMING;
+    switch (this.ultKind) {
+      case 'forklift':
+        if (at(0.001)) events.push('ult');
+        if (at(T.forkliftScoop)) this.knockOut(events, 'thud');
+        if (at(T.forkliftDrop)) events.push('splash');
+        break;
+      case 'plant':
+        if (at(0.001)) events.push('ult');
+        if (at(T.plantGrab)) this.knockOut(events, 'hit');
+        if (at(T.plantSplash)) events.push('splash');
+        break;
+      case 'pikachu':
+        if (at(0.001)) events.push('ult');
+        if (at(T.pikachuZap - 0.25)) events.push('zap');
+        if (at(T.pikachuZap)) this.knockOut(events, 'hit');
+        break;
+      default:
+        if (at(1.77)) events.push('splash');
+    }
+  }
+
+  private knockOut(events: MoatEvent[], sound: MoatEvent) {
+    this.crocodileHealth = 0;
+    this.crocodileHit = 0.33;
+    this.hatOffAt ??= this.time;
+    events.push(sound);
+  }
+
+  /** The crocodile's height without the leftover of an interrupted leap. */
+  private get baseHeight() {
     if (this.dog) {
       return -0.92 * (1 - MathUtils.smoothstep(this.time, 0.44, 1.49))
         - 0.95 * MathUtils.smoothstep(this.time, 3.47, 4.55);
@@ -185,7 +458,12 @@ export class MoatEncounter {
     const rise = MathUtils.smoothstep(this.time, 0.47, 1.96);
     const leap = this.attack.height * Math.sin(Math.PI * this.strike)
       * (1 - MathUtils.smoothstep(this.resultTime, 0, 0.48));
-    return -0.92 * (1 - rise) + leap
-      - 1.06 * MathUtils.smoothstep(this.resultTime, 1.58, 2.22) * Number(this.outcome === 'win');
+    const sink = this.outcome === 'win' && !this.finisher
+      ? 1.06 * MathUtils.smoothstep(this.resultTime, 1.58, 2.22) : 0;
+    return -0.92 * (1 - rise) + leap - sink;
+  }
+
+  get crocodileHeight() {
+    return this.baseHeight + this.lift;
   }
 }

@@ -466,6 +466,40 @@ export class ScooterAudio {
     thump.stop(time + 0.2);
   }
 
+  /** Sounds of the moat fight's ultimates: an air-rifle pop, an electric zap, ice, a heavy thud and the call. */
+  ultEffect(effect: 'shot' | 'zap' | 'freeze' | 'thud' | 'ult') {
+    const context = this.context;
+    if (this.muted || context?.state !== 'running') return;
+    const time = context.currentTime;
+    const out = this.out(context);
+    const tone = (type: OscillatorType, from: number, to: number, start: number, length: number, volume: number) => {
+      const oscillator = context.createOscillator();
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(from, time + start);
+      oscillator.frequency.exponentialRampToValueAtTime(to, time + start + length);
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0.001, time + start);
+      gain.gain.exponentialRampToValueAtTime(volume, time + start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + start + length);
+      oscillator.connect(gain).connect(out);
+      oscillator.start(time + start);
+      oscillator.stop(time + start + length + 0.02);
+    };
+    if (effect === 'shot') {
+      tone('square', 1400, 180, 0, 0.07, 0.18);
+      this.moatEffect('swing');
+    } else if (effect === 'zap') {
+      for (let i = 0; i < 6; i++) tone('sawtooth', 900 + Math.random() * 900, 120, i * 0.07, 0.09, 0.12);
+    } else if (effect === 'freeze') {
+      for (const [i, note] of [1568, 2093, 2637, 3136].entries()) tone('sine', note, note * 0.98, i * 0.06, 0.5, 0.08);
+    } else if (effect === 'thud') {
+      tone('sine', 120, 32, 0, 0.45, 0.6);
+      this.moatEffect('hit');
+    } else {
+      for (const [i, note] of [523, 659, 784, 1047].entries()) tone('triangle', note, note, i * 0.08, 0.22, 0.12);
+    }
+  }
+
   crash(glass: boolean) {
     const context = this.context;
     if (this.muted || context?.state !== 'running') return;

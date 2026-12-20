@@ -4,11 +4,12 @@ import {
 import { box, oval, rod, sidecar } from './art';
 import type { Driver } from './driver';
 import { MOAT_FIGHT_SETBACK, MOAT_INTRO, MoatEncounter } from './moat';
+import { UltShow } from './moat-ult-art';
 import type { Ride } from './ride';
 import { santaHat } from './winter-art';
 
 class Crocodile extends Group {
-  private readonly head = new Group();
+  readonly head = new Group();
   private readonly jaw = new Group();
   private readonly tail = new Group();
   private readonly legs: Group[] = [];
@@ -98,6 +99,11 @@ class Crocodile extends Group {
 export class MoatStage extends Group {
   readonly camera = new OrthographicCamera(-4, 4, 3, -3, 0.1, 180);
   private readonly crocodile = new Crocodile();
+  private readonly ult = new UltShow();
+  /** The cartoon theme, for Elza's model. */
+  cartoon = false;
+  private readonly hatHome = { position: new Vector3(), rotation: new Vector3() };
+  private readonly hatFlight = { from: new Vector3(), velocity: new Vector3(), at: 0, flying: false };
   private readonly bridge = new Group();
   private readonly dogChase = new CatmullRomCurve3([
     new Vector3(-1.53, 0.02, 0.69),
@@ -121,7 +127,10 @@ export class MoatStage extends Group {
 
   constructor(private readonly rig: Group, private readonly carrier: ReturnType<typeof sidecar>) {
     super();
-    this.add(this.crocodile, this.bridge, this.spray);
+    this.add(this.crocodile, this.bridge, this.spray, this.ult);
+    const { hat } = this.crocodile;
+    this.hatHome.position.copy(hat.position);
+    this.hatHome.rotation.set(hat.rotation.x, hat.rotation.y, hat.rotation.z);
     for (let i = 0; i < 21; i++) {
       box(this.bridge, i % 3 === 0 ? 0x997355 : 0x856448, (i - 10) / 21, 0.63, 0, 0.045, 0.09, 0.87);
     }
@@ -162,6 +171,43 @@ export class MoatStage extends Group {
     dog.scale.setScalar(1);
     dogPose(0, 0);
     this.impactTime = -2;
+    this.ult.reset();
+    this.hatOn();
+  }
+
+  /** Puts the Santa hat back on the crocodile's head. */
+  private hatOn() {
+    const { hat, head } = this.crocodile;
+    this.hatFlight.flying = false;
+    if (hat.parent === head) return;
+    head.add(hat);
+    hat.position.copy(this.hatHome.position);
+    hat.rotation.set(this.hatHome.rotation.x, this.hatHome.rotation.y, this.hatHome.rotation.z);
+  }
+
+  /** The first hit knocks the hat off; it tumbles to the road and stays there. */
+  private flyHat(encounter: MoatEncounter, ground: (x: number) => number) {
+    const { hat } = this.crocodile;
+    if (encounter.hatOffAt === null) {
+      this.hatOn();
+      return;
+    }
+    const flight = this.hatFlight;
+    if (!flight.flying) {
+      flight.flying = true;
+      flight.at = encounter.hatOffAt;
+      this.crocodile.updateMatrixWorld(true);
+      flight.from.copy(this.worldToLocal(hat.getWorldPosition(new Vector3())));
+      flight.velocity.set(1.3, 2.7, 0.35);
+      this.add(hat);
+    }
+    const t = encounter.time - flight.at;
+    const floor = ground(flight.from.x + flight.velocity.x * t) + 0.03;
+    const landed = flight.from.y + flight.velocity.y * t - 4.9 * t * t <= floor && t > 0.2;
+    const time = landed ? Math.min(t, (flight.velocity.y + Math.sqrt(flight.velocity.y ** 2 + 19.6 * Math.max(0, flight.from.y - floor))) / 9.8) : t;
+    hat.position.set(flight.from.x + flight.velocity.x * time, Math.max(floor, flight.from.y + flight.velocity.y * time - 4.9 * time * time),
+      flight.from.z + flight.velocity.z * time);
+    hat.rotation.set(time * 6, 0, landed ? Math.PI / 2 : time * 9);
   }
 
   render(ride: Ride, encounter: MoatEncounter, dt: number, aspect: number, driver: Driver) {
@@ -178,7 +224,9 @@ export class MoatStage extends Group {
     const ground = (x: number) => route.coord(arenaAt + x * ride.sign, lane).position.y - point.position.y;
     const { time } = encounter;
     const roadEntrance = MathUtils.smoothstep(time, 1.03, MOAT_INTRO - 0.18);
-    const waterReturn = MathUtils.smoothstep(encounter.resultTime, 0.4, 1.99) * Number(encounter.outcome === 'win');
+    // An ultimate that knocks the crocodile out plays its own ending instead of the walk back to the water.
+    const winning = encounter.outcome === 'win' && !encounter.finisher;
+    const waterReturn = MathUtils.smoothstep(encounter.resultTime, 0.4, 1.99) * Number(winning);
     const hit = encounter.playerHit / 0.42;
     const fall = encounter.outcome === 'loss' ? MathUtils.smoothstep(encounter.resultTime, 0, 0.65) : 0;
     const scooterX = sidecar ? -2.87 : -5.15;
@@ -200,7 +248,7 @@ export class MoatStage extends Group {
     }
     this.bridge.position.set(bank.x + encounter.moat.gap / 2, bank.y, bank.z - 1.32);
     this.bridge.scale.x = encounter.moat.gap + 1.05;
-    const surface = MathUtils.smoothstep(time, 0.37, 1.52) * (1 - MathUtils.smoothstep(
+    const surface = MathUtils.smoothstep(time, 0.37, 1.52) * (encounter.finisher ? 1 : 1 - MathUtils.smoothstep(
       sidecar ? time : encounter.resultTime, sidecar ? 3.06 : 0.86, sidecar ? 4.52 : 1.78,
     ));
     const atWater = sidecar ? 1 : Math.max(1 - roadEntrance, waterReturn);
@@ -210,10 +258,20 @@ export class MoatStage extends Group {
       crocGround + encounter.crocodileHeight - 0.12 * atWater * MathUtils.smoothstep(crocX - bank.x, -0.3, 0.55),
       MathUtils.lerp(-1.3, 0.16, surface) + bank.z * atWater);
     this.crocodile.rotation.y = -Math.PI / 2 - Math.PI * MathUtils.smoothstep(sidecar ? time : encounter.resultTime,
-      sidecar ? 1.95 : 0.25, sidecar ? 2.64 : 0.89) * Number(sidecar || encounter.outcome === 'win');
-    this.crocodile.pose(encounter, Math.sin(Math.PI * roadEntrance) + Math.sin(Math.PI * waterReturn));
+      sidecar ? 1.95 : 0.25, sidecar ? 2.64 : 0.89) * Number(sidecar || winning);
+    this.crocodile.scale.setScalar(1);
+    this.crocodile.rotation.z = 0;
+    this.crocodile.visible = true;
+    this.crocodile.pose(encounter, Math.sin(Math.PI * roadEntrance) + Math.sin(Math.PI * waterReturn)
+      + encounter.crocodilePace * 0.8);
 
     const waterHeight = route.coord(encounter.moat.at).position.y - point.position.y - 0.16;
+    if (sidecar) {
+      this.ult.reset();
+    } else {
+      this.ult.update({ encounter, dt, driver, crocodile: this.crocodile, ground, bank, waterY: waterHeight, cartoon: this.cartoon });
+      if (this.crocodile.hat.visible || this.crocodile.hat.parent !== this.crocodile.head) this.flyHat(encounter, ground);
+    }
     const impactX = sidecar ? this.impactX : bank.x + 2.4;
     const elapsed = time - this.impactTime;
     this.spray.visible = elapsed >= 0 && elapsed < 0.87;
@@ -243,7 +301,8 @@ export class MoatStage extends Group {
     this.camera.top = halfWidth / aspect;
     this.camera.bottom = -this.camera.top;
     this.camera.updateProjectionMatrix();
-    const panToWater = MathUtils.smoothstep(encounter.resultTime, 0.62, 1.99) * Number(encounter.outcome === 'win');
+    const panToWater = encounter.finisher ? this.ult.pan
+      : MathUtils.smoothstep(encounter.resultTime, 0.62, 1.99) * Number(winning);
     const cameraX = sidecar ? -0.16 : MathUtils.lerp(-1.25, bank.x + 0.75, Math.max(1 - roadEntrance, panToWater));
     const distance = Math.max(8.4, this.camera.top * 6.5);
     this.camera.position.copy(this.localToWorld(new Vector3(cameraX, 0.82 + distance * 0.186, distance)));

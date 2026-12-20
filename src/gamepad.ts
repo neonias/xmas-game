@@ -23,6 +23,7 @@ export function readGamepad() {
   return {
     index: pad.index,
     a: button(0),
+    y: button(3),
     menu: button(9),
     view: button(8),
     nitro: (pad.buttons[7]?.value ?? 0) > 0.15,
