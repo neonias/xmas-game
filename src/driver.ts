@@ -27,6 +27,7 @@ import {
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { box, drum, fuelCanister, helmet, oval } from './art';
+import { hayBale } from './versus/village-folk';
 import { aimArm, type ArmBones } from './arm-pose';
 import { cakeMaggot } from './cake-art';
 import type { DriverId } from './driver-options';
@@ -89,6 +90,14 @@ export class Driver extends Group {
   private readonly headgear;
   private readonly pack: Group;
   private readonly canister = fuelCanister();
+  /** A small bale carried instead of the canister, for the unicorn. */
+  private readonly hay = (() => {
+    const bale = hayBale();
+    bale.scale.setScalar(0.3);
+    return bale;
+  })();
+  /** What the driver carries back from the fuel stop: hay for the unicorn, else the canister. */
+  carryHay = false;
   private readonly wrench = wrench();
   private readonly tape = tapeRoll();
   private readonly machete = sword();
@@ -112,7 +121,7 @@ export class Driver extends Group {
     const { animations } = asset;
     const scene = clone(asset.scene);
     this.portraitModel = clone(asset.scene);
-    this.add(scene, this.canister, this.wrench, this.tape, this.cake, this.machete);
+    this.add(scene, this.canister, this.hay, this.wrench, this.tape, this.cake, this.machete);
     this.cake.add(this.spoiledCrumbs);
     this.add(this.cup, this.donut);
     const dough = new Mesh(new TorusGeometry(0.045, 0.02, 8, 18), new MeshStandardMaterial({ color: 0xd6964a }));
@@ -351,13 +360,16 @@ export class Driver extends Group {
       rotation.copy(bone.quaternion);
     }
     this.cake.visible = this.machete.visible = this.cup.visible = this.donut.visible = false;
-    this.canister.visible = carryingFuel && !repair && foot?.mode === 'walking';
+    const carrying = carryingFuel && !repair && foot?.mode === 'walking';
+    this.canister.visible = carrying && !this.carryHay;
+    this.hay.visible = carrying && this.carryHay;
     this.wrench.visible = this.tape.visible = this.strip.visible = false;
 
     const [right, left] = this.arms;
-    if (this.canister.visible) {
+    if (carrying) {
       const grip = this.grip(right, new Vector3(-0.25, 0.79, 0.12));
       this.canister.position.copy(grip).add(new Vector3(-0.015, -0.212, 0.016));
+      this.hay.position.copy(grip).add(new Vector3(-0.02, -0.12, 0.02));
     }
     if (!repair || repair.progress < 0.09) return;
     const p = repair.progress;

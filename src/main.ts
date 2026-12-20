@@ -1322,7 +1322,10 @@ function toggleMount() {
   notice.hidden = true;
   if (result === 'dismounted' && ride.damage)
     message('Pri skútri vyber správne náradie a použi ho.');
-  else if (result === 'dismounted' && ride.lowFuel) message(`Pri autobuse kúp voľný kanister za ${FUEL_PRICE} mince a vráť sa k skútru.`);
+  else if (result === 'dismounted' && ride.lowFuel) {
+    message(hayStop() ? `Pri traktore kúp malý balík sena za ${FUEL_PRICE} mince a zanes ho jednorožcovi.`
+      : `Pri autobuse kúp voľný kanister za ${FUEL_PRICE} mince a vráť sa k skútru.`);
+  }
   refreshHud();
 }
 function openInventory(hint = '') {
@@ -1368,24 +1371,36 @@ function useTool() {
       break;
   }
 }
+/** A unicorn eats hay: the fuel stop sells it instead of petrol, and the texts say so. */
+function hayStop() {
+  return world.vehicleId === 'unicorn';
+}
+
 function useFuel() {
   const action = ride.useFuelAction();
+  const hay = hayStop();
   if (action === 'broke') {
+    const has = ride.coins ? 'máš len jednu' : 'nemáš ani jednu';
     overlay(
       'no-fuel-money',
       'ride',
-      'Pri autobuse',
-      'Nemáš na benzín',
-      `Šofér chce za kanister ${FUEL_PRICE} mince, ale ty ${ride.coins ? 'máš len jednu' : 'nemáš ani jednu'}. Bez paliva ďalej nezájdeš, musíš začať odznova. Cestou zbieraj mince.`,
+      hay ? 'Pri traktore' : 'Pri autobuse',
+      hay ? 'Nemáš na seno' : 'Nemáš na benzín',
+      hay
+        ? `Sedliak chce za balík sena ${FUEL_PRICE} mince, ale ty ${has}. Hladný jednorožec ďalej nepôjde, musíš začať odznova. Cestou zbieraj mince.`
+        : `Šofér chce za kanister ${FUEL_PRICE} mince, ale ty ${has}. Bez paliva ďalej nezájdeš, musíš začať odznova. Cestou zbieraj mince.`,
       [{ label: 'Skúsiť znova od domu', handler: () => rideFrom('outbound') }],
     );
     return;
   }
   if (action === 'take') {
     const paid = drivers[world.driverId].male ? 'Zaplatil' : 'Zaplatila';
-    message(`${paid} si ${FUEL_PRICE} mince. Vráť sa k skútru a doplň palivo.`);
+    message(hay ? `${paid} si ${FUEL_PRICE} mince. Zanes seno jednorožcovi.`
+      : `${paid} si ${FUEL_PRICE} mince. Vráť sa k skútru a doplň palivo.`);
   }
-  if (action === 'fill') message('Natankované! Nasadni a pokračuj do Huberta.');
+  if (action === 'fill') {
+    message(hay ? 'Jednorožec sa najedol! Nasadni a pokračuj do Huberta.' : 'Natankované! Nasadni a pokračuj do Huberta.');
+  }
   refreshHud();
 }
 
@@ -1470,8 +1485,13 @@ function tick() {
       startMoat();
       return;
     }
-    if (event === 'fuel-low') message('Dochádza palivo. Vpravo pri ceste stojí autobus, zastav pri ňom.', true);
-    if (event === 'fuel-empty') message('Palivo sa minulo. Zosadni a choď k autobusu.', true);
+    if (event === 'fuel-low') {
+      message(hayStop() ? 'Jednorožec je hladný. Vpravo pri ceste stojí traktor so senom, zastav pri ňom.'
+        : 'Dochádza palivo. Vpravo pri ceste stojí autobus, zastav pri ňom.', true);
+    }
+    if (event === 'fuel-empty') {
+      message(hayStop() ? 'Jednorožec už nevládze. Zosadni a choď k traktoru.' : 'Palivo sa minulo. Zosadni a choď k autobusu.', true);
+    }
     if (event === 'hit') {
       clearInput();
       audio.crash(ride.damage === 'glass');
@@ -1575,9 +1595,9 @@ function refreshHud() {
     : ride.lowFuel
       ? walking
         ? ride.carryingFuel
-          ? 'Vráť sa ku skútru'
-          : 'Vezmi kanister'
-        : 'Natankuj'
+          ? hayStop() ? 'Zanes seno jednorožcovi' : 'Vráť sa ku skútru'
+          : hayStop() ? 'Kúp seno' : 'Vezmi kanister'
+        : hayStop() ? 'Nakŕm jednorožca' : 'Natankuj'
       : ride.streetReturning
         ? 'Vráť sa cez cestu domov'
         : labels[ride.leg][1];
@@ -1608,8 +1628,8 @@ function refreshHud() {
       dismount: ride.speed > 0.35 ? 'Zastav a zosadni' : 'Zosadnúť',
       mount: 'Nasadnúť',
       repair: !selectedTool ? 'Vybrať náradie' : selectedTool === 'wrench' ? 'Použiť kľúč' : 'Použiť pásku',
-      take: `Kúpiť benzín (${FUEL_PRICE} mince)`,
-      fill: 'Doplniť palivo',
+      take: hayStop() ? `Kúpiť seno (${FUEL_PRICE} mince)` : `Kúpiť benzín (${FUEL_PRICE} mince)`,
+      fill: hayStop() ? 'Nakŕmiť jednorožca' : 'Doplniť palivo',
     };
     if (interactionLabel.textContent !== labels[action]) interactionLabel.textContent = labels[action];
   }
@@ -1839,7 +1859,10 @@ function frameTail(dt: number, driving: boolean) {
               : screen === 'moat'
                 ? ultQuote()
                 : screen === 'riding' && ride.fuelOffer
-                  ? { speaker: 'busdriver', text: `Hej, psst, potrebuješ nejaký benzín? Lacno, dve mince!` }
+                  ? {
+                    speaker: 'busdriver',
+                    text: hayStop() ? 'Hej, psst, potrebuješ seno? Lacno, dve mince!' : 'Hej, psst, potrebuješ nejaký benzín? Lacno, dve mince!',
+                  }
                   : screenQuote(screen, world.driverId);
   const driverTop = quote ? placeBubble(characterQuote, quote) : null;
   if (!quote && (screen === 'moat' || screen === 'riding')) characterQuote.hidden = true;

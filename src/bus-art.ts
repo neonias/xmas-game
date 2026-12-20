@@ -1,5 +1,7 @@
 import { Group, Mesh, MeshStandardMaterial, PlaneGeometry, type Object3D } from 'three';
 import { box, drum, fuelCanister, oval, rod, signMaterial } from './art';
+import { tractor } from './vehicles';
+import { hayBale } from './versus/village-folk';
 
 const white = 0xf1f0ea;
 const blue = 0x2f6db5;
@@ -131,9 +133,9 @@ export function siphon(bus: Group) {
  * The bus driver who sells the fuel: short-sleeved blue shirt, dark trousers, grey hair and a moustache.
  * Faces +z. `wave` (0–1) beckons with the right arm.
  */
-export function busDriver() {
+export function busDriver(name = 'busdriver') {
   const group = new Group();
-  group.name = 'busdriver';
+  group.name = name;
   const skin = 0xe2ad8b;
   const shirt = 0x8fb4dd;
   const trousers = 0x2e3440;
@@ -167,4 +169,49 @@ export function busDriver() {
       arm.rotation.z = amount * 0.25;
     },
   };
+}
+
+/** A small hay bale, as sold to unicorn riders (about half a metre across). */
+export function smallBale() {
+  const bale = hayBale();
+  bale.scale.setScalar(0.55);
+  bale.position.y = 0.45 * 0.55;
+  const holder = new Group();
+  holder.add(bale);
+  return holder;
+}
+
+/**
+ * For a unicorn instead of the bus: a tractor parked on the verge with a big bale on its trailer and
+ * small ones beside it. Same frame as `parkedBus` (front towards +z, the road at +x). Returns the small
+ * bale the player buys, at the same spot as the bus's spare canister.
+ */
+export function hayStop() {
+  const group = new Group();
+  group.name = 'Traktor so senom';
+  const rig = tractor();
+  rig.root.position.set(-0.2, 0, 1.6);
+  group.add(rig.root);
+  if (rig.carrier) {
+    rig.carrier.visible = true;
+    const bale = hayBale();
+    bale.position.set(0, 0.95, -2.35);
+    rig.carrier.add(bale);
+  }
+  for (const [x, z, turn] of [[1.2, -1.6, 0.3], [1.35, -0.75, -0.2]] as const) {
+    const bale = smallBale();
+    bale.position.set(x, 0, z);
+    bale.rotation.y = turn;
+    group.add(bale);
+  }
+  const forSale = smallBale();
+  forSale.position.set(1.9, 0, 0.55);
+  forSale.rotation.y = 0.5;
+  group.add(forSale);
+  const sign = new Mesh(new PlaneGeometry(0.9, 0.36), signMaterial('SENO LACNO', { background: '#c8a26b', color: '#3b2615' }));
+  sign.position.set(1.62, 0.5, -1.2);
+  sign.rotation.set(0, Math.PI / 2, -0.2);
+  group.add(sign);
+  shadows(group);
+  return { group, forSale };
 }

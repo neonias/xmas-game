@@ -307,7 +307,7 @@ function fabia(): VehicleRig {
   };
 }
 
-function tractor(): VehicleRig {
+export function tractor(): VehicleRig {
   const root = new Group();
   const red = new MeshStandardMaterial({ color: 0xc42d22, roughness: 0.5, metalness: 0.15 });
   const cream = new MeshStandardMaterial({ color: 0xece2c6, roughness: 0.5 });

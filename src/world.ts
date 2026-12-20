@@ -103,7 +103,7 @@ import { drivers, type DriverId } from './driver-options';
 import { dogFor, loadDog } from './dogs';
 import { Sister } from './sister';
 import { GrandmotherRacer } from './grandmother-racer';
-import { busDriver, parkedBus, siphon } from './bus-art';
+import { busDriver, hayStop, parkedBus, siphon } from './bus-art';
 import { MoatStage } from './moat-art';
 import { MOAT_FIGHT_SETBACK, type MoatEncounter } from './moat';
 import { racerHeight, racerLane } from './egg-race';
@@ -441,12 +441,21 @@ function addFuelStation(source: Group, actors: Group, route: Route) {
   // Its left side, with the tank and the canisters, faces the road; the take spot is just before it.
   orient(bus, route, fuelStation.at, fuelStation.lane - 1.45);
   const can = siphon(bus);
-  source.add(bus);
+  // With the actors, not the static scenery: it is merged, and the bus and the tractor swap by vehicle.
+  actors.add(bus);
   actors.attach(can);
   const seller = busDriver();
   orient(seller.group, route, fuelStation.at + 2.4, fuelStation.lane + 0.55, Math.PI / 2 - 0.5);
   actors.add(seller.group);
-  return { can, seller };
+  // A unicorn eats hay, not fuel: a villager with a tractor sells that instead (shown in its place).
+  const hay = hayStop();
+  orient(hay.group, route, fuelStation.at, fuelStation.lane - 1.45);
+  actors.add(hay.group);
+  actors.attach(hay.forSale);
+  const farmer = busDriver('farmer');
+  orient(farmer.group, route, fuelStation.at + 2.4, fuelStation.lane + 0.55, Math.PI / 2 - 0.5);
+  actors.add(farmer.group);
+  return { can, seller, bus, hay: hay.group, bale: hay.forSale, farmer };
 }
 
 function addNeighbor(source: Group, actors: Group, route: Route, neighbor: Neighbor) {
@@ -523,6 +532,8 @@ type SceneScenery = {
   fuelCan?: Group;
   /** The bus driver who sells the fuel. */
   fuelSeller?: ReturnType<typeof busDriver>;
+  /** For the unicorn: the tractor, the bale for sale and the villager selling it, instead of the bus. */
+  hayStop?: { site: Group; bale: Group; farmer: ReturnType<typeof busDriver>; bus: Group };
   neighbor?: ReturnType<typeof addNeighbor>;
   mayor?: MayorAmbush;
 };
@@ -591,6 +602,7 @@ function buildScenery(
   const fuelStop = turnout ? addFuelStation(source, actors, route) : undefined;
   const fuelCan = fuelStop?.can;
   const fuelSeller = fuelStop?.seller;
+  const hayStopScenery = fuelStop && { site: fuelStop.hay, bale: fuelStop.bale, farmer: fuelStop.farmer, bus: fuelStop.bus };
   const neighbor = neighborModel ? addNeighbor(source, actors, route, neighborModel) : undefined;
   // The egg route and the race circuit are traced from the real map: their houses, side streets and trees.
   const real = route === eggRoute || loop;
@@ -969,7 +981,7 @@ function buildScenery(
   const moatForeground = bake(foreground);
   // The traced village spreads trees over the whole map: larger cells keep draw calls down.
   group.add(bake(source, real ? 150 : 68), moatForeground, actors);
-  return { group, actors, homeActor: sister, moatForeground, focus, fuelCan, fuelSeller, neighbor, mayor } satisfies SceneScenery;
+  return { group, actors, homeActor: sister, moatForeground, focus, fuelCan, fuelSeller, hayStop: hayStopScenery, neighbor, mayor } satisfies SceneScenery;
 }
 
 export function eventScenery(leg: Leg, theme: Theme) {
@@ -1740,7 +1752,7 @@ export class World {
     realm.actors.add(resident);
   }
 
-  quotePoint(speaker: 'home' | 'grandmother' | 'driver' | 'racer' | 'dog' | 'mayor' | 'busdriver') {
+  quotePoint(speaker: 'home' | 'grandmother' | 'driver' | 'racer' | 'dog' | 'mayor' | 'busdriver' | 'farmer') {
     if (speaker === 'mayor') {
       const mayor = this.active.mayor?.speaker;
       if (!mayor?.visible) return null;
@@ -1751,6 +1763,8 @@ export class World {
       // Once he is behind the camera his bubble would wander across the screen.
       return point.z < 1 ? point : null;
     }
+    // Whoever sells fuel (or hay to unicorn riders) at the stop.
+    if (speaker === 'busdriver' && this.vehicleId === 'unicorn') speaker = 'farmer';
     if (speaker === 'racer') return this.grandmotherRacer.localToWorld(new Vector3(0, 1.59, 0)).project(this.camera);
     if (speaker === 'dog') {
       return this.passenger.dog.localToWorld(new Vector3(0, 0.62, 0.05))
@@ -1974,11 +1988,19 @@ export class World {
       );
       this.fallenEgg.rotation.set(t * 7, t * 2.8, t * 9);
     }
-    if (this.active.fuelCan) {
-      this.active.fuelCan.visible = ride.leg !== 'outbound' || (ride.needsFuel && !ride.carryingFuel);
+    // The unicorn's stop is the hay seller with his tractor; every other vehicle's is the bus.
+    const hay = this.vehicleId === 'unicorn';
+    const forSale = ride.leg !== 'outbound' || (ride.needsFuel && !ride.carryingFuel);
+    if (this.active.fuelCan) this.active.fuelCan.visible = !hay && forSale;
+    const stop = this.active.hayStop;
+    if (stop) {
+      stop.site.visible = stop.farmer.group.visible = hay;
+      stop.bus.visible = this.active.fuelSeller!.group.visible = !hay;
+      stop.bale.visible = hay && forSale;
     }
-    // The bus driver beckons while the player could still buy his fuel.
-    this.active.fuelSeller?.wave(ride.fuelOffer ? 1 : 0, this.clock);
+    // The seller beckons while the player could still buy from him.
+    (hay ? stop?.farmer : this.active.fuelSeller)?.wave(ride.fuelOffer ? 1 : 0, this.clock);
+    this.driver.carryHay = hay;
     const grandmotherBasket = this.active.actors.getObjectByName(this.eggs.name);
     if (grandmotherBasket) grandmotherBasket.visible = !carryingEggs;
     const sellerCargo = this.active.actors.getObjectByName('Krabica s pizzou');
