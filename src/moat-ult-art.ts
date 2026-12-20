@@ -81,6 +81,10 @@ export class UltShow extends Group {
     color: 0xc4ecff, emissive: 0x3a7fa8, emissiveIntensity: 0.35, roughness: 0.08, metalness: 0.1,
     transparent: true, opacity: 0.5, depthWrite: false,
   }));
+  private readonly spike: Mesh;
+  private readonly beam = new Mesh(new CylinderGeometry(1, 1, 1, 12, 1, true), new MeshBasicMaterial({
+    color: 0xaee6ff, transparent: true, opacity: 0.75, blending: AdditiveBlending, depthWrite: false, toneMapped: false,
+  }));
   private readonly hammer = gavelMesh();
   private readonly shadow = new Mesh(new CircleGeometry(1, 32),
     new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
@@ -110,7 +114,9 @@ export class UltShow extends Group {
       this.pellets.push(pellet);
     }
     const shardMaterial = new MeshStandardMaterial({ color: 0xe6f8ff, emissive: 0x7cc8ff, emissiveIntensity: 0.8, roughness: 0.1 });
-    for (let i = 0; i < 6; i++) this.shards.push(new Mesh(new OctahedronGeometry(0.07), shardMaterial));
+    for (let i = 0; i < 12; i++) this.shards.push(new Mesh(new OctahedronGeometry(0.08), shardMaterial));
+    this.spike = new Mesh(new OctahedronGeometry(1), shardMaterial);
+    this.spike.scale.set(0.11, 0.42, 0.11);
     const puffMaterial = new MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.7, depthWrite: false });
     for (let i = 0; i < 9; i++) this.puffs.push(new Mesh(new SphereGeometry(1, 10, 8), puffMaterial));
     this.ice.renderOrder = 2;
@@ -122,7 +128,7 @@ export class UltShow extends Group {
       star.position.set(Math.cos(i * 2.09) * 0.25, 0, Math.sin(i * 2.09) * 0.25);
     }
     for (let i = 0; i < 3; i++) this.bolts.push(bolt());
-    this.add(this.rifle, this.flash, ...this.pellets, ...this.shards, ...this.puffs, this.ice, this.hammer, this.shadow,
+    this.add(this.spike, this.beam, this.rifle, this.flash, ...this.pellets, ...this.shards, ...this.puffs, this.ice, this.hammer, this.shadow,
       this.stars, this.pikachu, ...this.bolts, this.glow, this.seed);
     this.hideAll();
   }
@@ -220,11 +226,9 @@ export class UltShow extends Group {
   private drawElza(scene: UltScene) {
     const { encounter, driver, dt } = scene;
     const t = encounter.ultTime;
-    const end = T.iceHit + T.iceFreeze;
     this.drawPuffs(driver.position, t, 0.1);
-    this.drawPuffs(driver.position, t - (end - 0.35), 0.1);
-    const swapped = t >= 0.3 && t < end;
-    const elza = swapped ? (this.elza ??= elzaFor(this, scene.cartoon)) : null;
+    this.drawPuffs(driver.position, t - (T.elzaEnd - 0.35), 0.1);
+    const elza = encounter.elza ? (this.elza ??= elzaFor(this, scene.cartoon)) : null;
     if (!elza) {
       this.restoreDriver();
       return;
@@ -235,20 +239,63 @@ export class UltShow extends Group {
     this.hidDriver = driver;
     elza.position.copy(driver.position);
     elza.rotation.copy(driver.rotation);
-    elza.fightPose(dt, 0, 0, encounter.jumpHeight, encounter.playerHit / 0.42, false, encounter.playerPace, encounter.playerStride);
-    const cast = smooth(t, 0.45, 0.7) * (1 - smooth(t, 1.2, 1.5));
-    if (cast > 0) elza.reach('right', new Vector3(-0.15, 1.0 + cast * 0.3, 0.25 + cast * 0.35), forward);
-    // Ice shards from her hand to the crocodile.
-    const hand = this.fromDriver(elza, new Vector3(-0.15, 1.3, 0.6));
-    const target = this.head(scene.crocodile).add(v.set(0.5, -0.1, 0));
+    // No blade: she fights with ice, so the swing itself is drawn below as a throw.
+    elza.fightPose(dt, 0, 1, encounter.jumpHeight, encounter.playerHit / 0.42, false, encounter.playerPace, encounter.playerStride);
+    const target = this.head(scene.crocodile).add(v.set(0.45, -0.1, 0));
+
+    // The opening spell: both hands forward, a beam of ice and a stream of shards that freeze it.
+    const cast = smooth(t, 0.45, 0.65) * (1 - smooth(t, 1.2, 1.5));
+    if (cast > 0) {
+      for (const side of [-1, 1]) {
+        elza.reach(side < 0 ? 'right' : 'left', new Vector3(side * 0.1, 1.0 + cast * 0.28, 0.25 + cast * 0.38), forward);
+      }
+    }
+    const hand = this.fromDriver(elza, new Vector3(0, 1.28, 0.68));
+    const beam = smooth(t, 0.68, 0.78) * (1 - smooth(t, 1.05, 1.2));
+    if (beam > 0) {
+      this.beam.visible = true;
+      this.beam.position.lerpVectors(hand, target, 0.5);
+      this.beam.quaternion.setFromUnitVectors(up, w.subVectors(target, hand).normalize());
+      const pulse = 1 + Math.sin(encounter.time * 50) * 0.2;
+      this.beam.scale.set(0.07 * beam * pulse, hand.distanceTo(target), 0.07 * beam * pulse);
+    }
     for (const [i, shard] of this.shards.entries()) {
-      const flight = (t - 0.7 - i * 0.05) / 0.25;
+      const flight = (t - 0.68 - i * 0.04) / 0.2;
       shard.visible = flight >= 0 && flight < 1;
       if (!shard.visible) continue;
       shard.position.lerpVectors(hand, target, flight);
-      shard.position.y += Math.sin(i * 2.1) * 0.08 * Math.sin(Math.PI * flight);
+      shard.position.y += Math.sin(i * 2.1) * 0.12 * Math.sin(Math.PI * flight);
+      shard.position.z += Math.cos(i * 1.7) * 0.12 * Math.sin(Math.PI * flight);
       shard.rotation.set(flight * 9 + i, flight * 7, 0);
     }
+    this.drawPuffs(target, t - T.iceHit, 0.2);
+
+    // E: she throws an ice spike, which hits from anywhere (see MoatEncounter.step).
+    const thrown = encounter.swingElapsed;
+    if (thrown < 0.4) {
+      const arm = Math.sin(Math.PI * Math.min(1, thrown / 0.3));
+      elza.reach('right', new Vector3(-0.12, 1.05 + arm * 0.3, 0.1 + arm * 0.5), forward);
+      const flight = (thrown - 0.08) / 0.17;
+      if (flight >= 0 && flight < 1) {
+        const from = this.fromDriver(elza, new Vector3(-0.12, 1.35, 0.6));
+        this.spike.visible = true;
+        this.spike.position.lerpVectors(from, target, flight);
+        this.spike.quaternion.setFromUnitVectors(up, w.subVectors(target, from).normalize());
+      }
+      // Splinters where it lands.
+      const burst = (thrown - 0.25) / 0.2;
+      if (burst >= 0 && burst < 1) {
+        for (const [i, shard] of this.shards.entries()) {
+          const angle = i * 1.05;
+          shard.visible = true;
+          shard.position.copy(target).add(v.set(-Math.abs(Math.cos(angle)) * burst * 0.5,
+            Math.sin(angle) * burst * 0.45 + burst * 0.2, Math.cos(angle * 1.3) * burst * 0.4));
+          shard.scale.setScalar(1 - burst * 0.6);
+          shard.rotation.set(burst * 8 + i, burst * 5, 0);
+        }
+      }
+    }
+    if (thrown >= 0.45) for (const shard of this.shards) shard.scale.setScalar(1);
   }
 
   private drawPuffs(at: Vector3, t: number, spread: number) {

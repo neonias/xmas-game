@@ -90,6 +90,7 @@ const fighterName = element('fighter-name');
 const crocodileHealth = element<HTMLMeterElement>('crocodile-health');
 const fightControls = element('fight-controls');
 const fightSwingKey = element('fight-swing').querySelector('kbd')!;
+const fightSwingLabel = element('fight-swing-label');
 const fightUlt = element<HTMLButtonElement>('fight-ult');
 const fightUltKey = fightUlt.querySelector('kbd')!;
 const fightUltLabel = element('fight-ult-label');
@@ -391,14 +392,21 @@ async function changeTheme(theme: Theme) {
   syncFestiveMusic();
 }
 
+/** Whether Elza's song is on: it replaces the fight music while Mato is Elza. */
+let elzaSong = false;
+
 function syncFightAudio() {
   const encounter = moatEncounter;
+  const running = screen === 'moat' && !gameOptions.dialog.open && !document.hidden && !!encounter?.active;
+  const elza = running && !!encounter?.elza;
+  if (elza !== elzaSong) {
+    elzaSong = elza;
+    audio.elzaMusic(elza, 0.8);
+  }
   if (!encounter || encounter.dog || encounter.outcome) {
     audio.setFightMusic('idle');
   } else {
-    audio.setFightMusic(
-      screen === 'moat' && !gameOptions.dialog.open && !document.hidden && encounter.active ? 'playing' : 'paused',
-    );
+    audio.setFightMusic(running && !elza ? 'playing' : 'paused');
   }
   syncFestiveMusic();
 }
@@ -1017,8 +1025,11 @@ function togglePause() {
 function startMoat() {
   if (!ride.splashMoat) return;
   moatEncounter = new MoatEncounter(ride.splashMoat, ride.upgrade === 'sidecar', world.driverId);
-  if (world.driverId === 'mato') preloadElza(world.currentTheme === 'cartoon').catch((error: unknown) =>
-    console.warn('Elzu sa nepodarilo načítať.', error));
+  if (world.driverId === 'mato') {
+    preloadElza(world.currentTheme === 'cartoon').catch((error: unknown) =>
+      console.warn('Elzu sa nepodarilo načítať.', error));
+    audio.loadElzaMusic();
+  }
   resumeMoat();
   audio.moatEffect('splash');
 }
@@ -1052,11 +1063,14 @@ function refreshMoatHud() {
       cue = 'Svaly! Udri ho!';
       phase = 'ult';
     } else if (encounter.frozen > 0) {
-      cue = 'Zamrznutý! Udri ho!';
+      cue = encounter.elza ? 'Zamrznutý! Hádž ľad!' : 'Zamrznutý! Udri ho!';
       phase = 'opening';
     } else if (encounter.dangerCue) {
       cue = encounter.attack.answer;
       phase = 'strike';
+    } else if (encounter.elza) {
+      cue = 'Hádž ľad! ❄️';
+      phase = 'ult';
     } else if (!encounter.dazed && encounter.recovery > 0 && encounter.readyToHit) {
       cue = 'Teraz udri!';
       phase = 'opening';
@@ -1081,6 +1095,8 @@ function refreshMoatHud() {
   jankoHealth.value = encounter.playerHealth;
   crocodileHealth.value = encounter.crocodileHealth;
   fightControls.hidden = !encounter.active;
+  const swingLabel = encounter.elza ? 'Hodiť ľad' : 'Seknúť';
+  if (fightSwingLabel.textContent !== swingLabel) fightSwingLabel.textContent = swingLabel;
   const label = encounter.ultReady ? encounter.ult.name : `Ultina ${encounter.charge}/${ULT_CHARGE}`;
   if (fightUltLabel.textContent !== label) fightUltLabel.textContent = label;
   fightUlt.disabled = !encounter.ultReady;

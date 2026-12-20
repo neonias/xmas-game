@@ -72,6 +72,9 @@ export const ULT_TIMING = {
   rifleShots: [0.5, 0.85, 1.2],
   iceHit: 1.1,
   iceFreeze: 3.2,
+  /** Mato is Elza from `elzaStart` to `elzaEnd`; meanwhile E throws ice. */
+  elzaStart: 0.3,
+  elzaEnd: 8,
   hammerHit: 1.45,
   muscleTime: 8,
   forkliftScoop: 1.9,
@@ -160,6 +163,16 @@ export class MoatEncounter {
 
   get announceFight() {
     return this.active && this.time < fightStart + 0.85;
+  }
+
+  /** Mato is Elza now. */
+  get elza() {
+    return this.ultKind === 'ice' && this.ultTime >= ULT_TIMING.elzaStart && this.ultTime < ULT_TIMING.elzaEnd;
+  }
+
+  /** Seconds since the last swing started. */
+  get swingElapsed() {
+    return this.swingTime;
   }
 
   /** The player is in the middle of the ultimate's animation. */
@@ -347,7 +360,11 @@ export class MoatEncounter {
     }
     this.lift = MathUtils.damp(this.lift, 0, 9, dt);
 
-    if (oldSwing < 0.25 && this.swingTime >= 0.25) {
+    if (oldSwing < 0.25 && this.swingTime >= 0.25 && this.elza) {
+      // Elza throws ice: it reaches from anywhere.
+      events.push('freeze');
+      if (this.wound(1, 0.45, 0, events)) return events;
+    } else if (oldSwing < 0.25 && this.swingTime >= 0.25) {
       const strong = this.buff > 0;
       const inFlight = this.attack.parry && this.strike > 0 && this.strike < contact;
       if (inFlight && this.crocodileX - this.playerX <= 2.3) {
@@ -413,7 +430,7 @@ export class MoatEncounter {
         break;
     }
     // The ultimate is spent once its animation is over and the ice has melted.
-    const length = this.ultKind === 'ice' ? T.iceHit + T.iceFreeze
+    const length = this.ultKind === 'ice' ? T.elzaEnd
       : this.ultKind === 'muscle' ? T.muscleTime : this.ult.busy + 0.6;
     if (this.ultTime >= length && this.buff <= 0) this.ultKind = null;
     return false;
