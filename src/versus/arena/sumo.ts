@@ -43,6 +43,17 @@ export class RoadSumo implements ArenaGame {
     })) as [Wrestler, Wrestler];
   }
 
+  readonly briefing = {
+    goal: 'Vytlač súpera z cesty',
+    how: 'Kto vypadne z cesty do priekopy, prehral. Strč doňho, keď je blízko. Keď strká on, zaprí sa a skoro sa nepohneš.',
+  };
+
+  controls(keyboard: boolean): [string, string][] {
+    return keyboard
+      ? [['← →', 'pohyb a tlačenie'], ['E', 'strčiť'], ['↓', 'zaprieť sa (drž)']]
+      : [['Páčka / kríž ← →', 'pohyb a tlačenie'], ['X alebo A', 'strčiť'], ['↓', 'zaprieť sa (drž)']];
+  }
+
   keys(keyboard: boolean) {
     return keyboard ? '←→ tlač · E strčiť · ↓ zaprieť sa' : 'Páčka tlač · X strčiť · ↓ zaprieť sa';
   }

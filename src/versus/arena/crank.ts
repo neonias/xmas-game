@@ -23,6 +23,15 @@ export class CrankRace implements ArenaGame {
     if (context.early !== null) this.progress[context.early] = 2 / PRESSES;
   }
 
+  readonly briefing = {
+    goal: 'Zdvihni rampu skôr ako súper',
+    how: 'Toč kľukou: stláčaj rýchlo po sebe ← a →. Dvakrát tá istá strana sa nepočíta.',
+  };
+
+  controls(keyboard: boolean): [string, string][] {
+    return keyboard ? [['← a → striedavo', 'otočenie kľuky']] : [['Kríž alebo páčka ← a → striedavo', 'otočenie kľuky']];
+  }
+
   keys(keyboard: boolean) {
     return keyboard ? 'Striedaj ← a →' : 'Striedaj ← a → na krížovom ovládači';
   }

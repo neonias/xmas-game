@@ -15,7 +15,7 @@ import { loadVehiclePreference, saveVehiclePreference, vehicles, type VehicleId 
 import { loadRecords, recordFinish, type RecordLeg } from './records';
 import { EGG_HANDOFF_DURATION, EGG_HANDOFF_GROWTH_END, HIPPO_RUN_TIME, SPEAKER_OFF_TIME, World, type Shot } from './world';
 import { EGG_RACE_INTRO } from './egg-race';
-import { CROCODILE_HEALTH, MOAT_INTRO, MoatEncounter, PLAYER_HEALTH, ULT_CHARGE } from './moat';
+import { CROCODILE_HEALTH, DOG, MOAT_INTRO, MoatEncounter, PLAYER_HEALTH, ULT_CHARGE } from './moat';
 import { preloadElza } from './versus/abilities/elza-model';
 import {
   RIDE_LIMITS,
@@ -94,6 +94,10 @@ const fightSwingLabel = element('fight-swing-label');
 const fightUlt = element<HTMLButtonElement>('fight-ult');
 const fightUltKey = fightUlt.querySelector('kbd')!;
 const fightUltLabel = element('fight-ult-label');
+const fightBriefing = element('fight-briefing');
+const briefingStart = element<HTMLButtonElement>('briefing-start');
+/** The encounter the briefing was last filled for, so it is built once per fight. */
+let briefed: MoatEncounter | null = null;
 const audio = new ScooterAudio();
 const cakes = new CakeGame();
 
@@ -681,6 +685,7 @@ function overlay(
 }
 
 function rideFrom(leg: Leg, reset = true) {
+  if (reset) moatDogAsked = false;
   if (reset) setRide(leg);
   visual('riding', leg === 'neighbor' ? 'street' : 'ride');
   if (reset && leg === 'outbound') message('Cestou k Hubertovi pozbieraj 10 mincí.');
@@ -1030,9 +1035,16 @@ function togglePause() {
   else pause();
 }
 
+/** The sidecar dog has already tried the crocodile at this moat and asked for help: a retry skips its scene. */
+let moatDogAsked = false;
+
 function startMoat() {
   if (!ride.splashMoat) return;
-  moatEncounter = new MoatEncounter(ride.splashMoat, ride.upgrade === 'sidecar', world.driverId);
+  const withDog = ride.upgrade === 'sidecar';
+  moatEncounter = withDog && !moatDogAsked
+    ? new MoatEncounter(ride.splashMoat, true, world.driverId, true)
+    // After the dog's scene the crocodile is already out of the water.
+    : new MoatEncounter(ride.splashMoat, false, world.driverId, withDog, withDog ? 1.5 : 0);
   if (world.driverId === 'mato') {
     preloadElza(world.currentTheme === 'cartoon').catch((error: unknown) =>
       console.warn('Elzu sa nepodarilo načítať.', error));
@@ -1049,13 +1061,47 @@ function resumeMoat() {
   if (!hasTouch) canvas.focus({ preventScroll: true });
 }
 
+/** Fills the briefing for this fight and the controls the player is using now. */
+function fillBriefing(encounter: MoatEncounter) {
+  briefed = encounter;
+  const touch = !gamepad && matchMedia('(any-pointer: coarse)').matches;
+  element('briefing-how').textContent =
+    `Zober krokodílovi všetkých ${CROCODILE_HEALTH} životov mečom a svojou ultinou. Každý jeho útok má inú odpoveď:`;
+  element('briefing-answers').innerHTML = [
+    ['Uhryznutie', 'ustúp od neho'],
+    ['Švih chvostom', 'preskoč ho'],
+    ['Skok vpred', 'sekni doňho, keď letí'],
+  ].map(([attack, answer]) => `<li><b>${attack}</b> → ${answer}</li>`).join('');
+  const keys: [string, string][] = gamepad
+    ? [['Páčka / kríž ← →', 'pohyb'], ['↑', 'skok'], ['A', 'sek mečom'], ['Y', 'ultina'], ['Menu', 'pauza']]
+    : touch
+      ? [['← →', 'pohyb (tlačidlá dole)'], ['Skočiť', 'skok'], ['Seknúť', 'sek mečom'], ['Ultina', 'ultina']]
+      : [['← →', 'pohyb'], ['↑', 'skok'], ['E', 'sek mečom'], ['Q', 'ultina'], ['Esc', 'pauza']];
+  element('briefing-keys').innerHTML = keys.map(([key, action]) => `<dt>${key}</dt><dd>${action}</dd>`).join('');
+  const ult = encounter.ult;
+  element('briefing-ult').textContent =
+    `Po ${ULT_CHARGE} zásahoch sa nabije tvoja ultina „${ult.name}“: ${ult.description}.`;
+  briefingStart.querySelector('kbd')!.textContent = gamepad ? 'A' : 'E';
+  briefingStart.querySelector('kbd')!.hidden = touch;
+}
+
+/** The player has read the briefing: the fight starts. */
+function beginMoatFight() {
+  const encounter = moatEncounter;
+  if (screen !== 'moat' || !encounter?.briefing) return false;
+  encounter.ready = true;
+  return true;
+}
+
 function refreshMoatHud() {
   const encounter = moatEncounter;
   if (!encounter) return;
   let cue = 'Pozor, krokodíl!';
   let phase = 'warning';
   if (encounter.dog) {
-    cue = encounter.time < 1.05 ? 'Niečo sa hýbe pod mostom…' : 'Hav! Hav!';
+    cue = encounter.time < 1.05 ? 'Niečo sa hýbe pod mostom…'
+      : encounter.time < DOG.growl - 0.2 ? 'Hav! Hav!'
+        : encounter.time < DOG.seated ? 'Krokodíl zavrčal!' : 'Pes potrebuje tvoju pomoc!';
   } else if (encounter.outcome === 'win' && encounter.finisher) {
     const knockedOut = encounter.crocodileHealth === 0;
     cue = knockedOut ? finisherCue[encounter.finisher] : `Ultina: ${encounter.ult.name}!`;
@@ -1104,6 +1150,9 @@ function refreshMoatHud() {
   jankoHealth.value = encounter.playerHealth;
   crocodileHealth.value = encounter.crocodileHealth;
   fightControls.hidden = !encounter.active;
+  if (encounter.briefing && briefed !== encounter) fillBriefing(encounter);
+  fightBriefing.hidden = !encounter.briefing;
+  moatCue.hidden = encounter.briefing;
   const swingLabel = encounter.elza ? 'Hodiť ľad' : 'Seknúť';
   if (fightSwingLabel.textContent !== swingLabel) fightSwingLabel.textContent = swingLabel;
   const label = encounter.ultReady ? encounter.ult.name : `Ultina ${encounter.charge}/${ULT_CHARGE}`;
@@ -1123,6 +1172,8 @@ function stepMoat(dt: number) {
     remainder -= fixedStep;
     for (const event of encounter.step(fixedStep, direction)) {
       if (event === 'bark') audio.bark();
+      else if (event === 'growl') audio.growl();
+      else if (event === 'whine') audio.whine();
       else if (event === 'hit' || event === 'splash') audio.moatEffect(event);
       else audio.ultEffect(event);
       if (event === 'splash') world.splash(encounter);
@@ -1134,12 +1185,16 @@ function stepMoat(dt: number) {
     overlay('moat-lost', 'ride', 'Priekopa', 'Krokodíl ťa premohol',
       'Uhryznutiu ustúp, cez švih chvostom preskoč a do skoku vpred sekni. Po dvoch zásahoch máš ultinu.',
       [{ label: 'Skúsiť znova', handler: startMoat }]);
+  } else if (encounter.done && encounter.outcome === 'handoff') {
+    // The dog gave up: the camera cuts to the fight, the dog watching from the sidecar.
+    moatDogAsked = true;
+    moatEncounter = new MoatEncounter(encounter.moat, false, world.driverId, true, 1.5);
   } else if (encounter.done) {
     moatEncounter = null;
+    moatDogAsked = false;
     ride.splashMoat = null;
     rideFrom(ride.leg, false);
-    message(encounter.dog ? 'Pes zahnal krokodíla. Skús prejsť stredom rampy.'
-      : 'Krokodíl je preč. Rozbehni sa a prejdi stredom rampy.', true);
+    message('Krokodíl je preč. Rozbehni sa a prejdi stredom rampy.', true);
   }
 }
 
@@ -1582,6 +1637,7 @@ function updateGamepad() {
     return;
   }
   if (!optionsOpen && screen === 'moat') {
+    if (justPressed('a') && beginMoatFight()) return;
     if (justPressed('up')) fightJump();
     if (justPressed('a')) fightSwing();
     if (justPressed('y')) fightUltimate();
@@ -1769,10 +1825,14 @@ function frameTail(dt: number, driving: boolean) {
                 : screenQuote(screen, world.driverId);
   const driverTop = quote ? placeBubble(characterQuote, quote) : null;
   if (!quote && screen === 'moat') characterQuote.hidden = true;
+  const moatDog = screen === 'moat' && moatEncounter?.dog
+    && moatEncounter.time >= DOG.speakFrom && moatEncounter.time < DOG.speakTo;
   const dogLine: Quote | null =
     screen === 'riding' && hippoTalk !== null && hippoTalk >= HIPPO_REPLY
       ? { speaker: 'dog', text: `To je hroch, ${drivers[world.driverId].name}.` }
-      : null;
+      : moatDog
+        ? { speaker: 'dog', text: `Pomôž mi, ${drivers[world.driverId].name}!` }
+        : null;
   const talk = screen === 'riding' ? mayorTalk : null;
   const mayorLine: Quote | null = !talk
     ? null
@@ -1830,6 +1890,7 @@ element('game-options-solo').addEventListener('click', () => openVersus('solo'))
 element('fight-jump').addEventListener('click', fightJump);
 element('fight-swing').addEventListener('click', fightSwing);
 fightUlt.addEventListener('click', fightUltimate);
+briefingStart.addEventListener('click', beginMoatFight);
 interactButton.addEventListener('click', interact);
 closeInventoryButton.addEventListener('click', closeInventory);
 inventory.addEventListener('cancel', (event) => {
@@ -1884,6 +1945,11 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (event.code === 'Escape' && !event.repeat) togglePause();
+  if (screen === 'moat' && ['KeyE', 'Enter', 'NumpadEnter', 'Space'].includes(event.code) && moatEncounter?.briefing) {
+    event.preventDefault();
+    if (!event.repeat) beginMoatFight();
+    return;
+  }
   if (screen === 'moat' && (event.code === 'ArrowUp' || event.code === 'KeyE' || event.code === 'KeyQ')) {
     event.preventDefault();
     if (!event.repeat) (event.code === 'ArrowUp' ? fightJump : event.code === 'KeyQ' ? fightUltimate : fightSwing)();

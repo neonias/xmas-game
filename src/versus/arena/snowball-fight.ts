@@ -73,6 +73,17 @@ export class SnowballFight implements ArenaGame {
     context.stage.add(this.props);
   }
 
+  readonly briefing = {
+    goal: `Traf súpera ${TARGET}×`,
+    how: 'Hádž gule, letia tam, kde súper práve stojí, tak sa hýb. Keď letí jeho guľa, skrč sa za svoj val. Pri vale si skrčený uguľuješ nové gule (najviac 3).',
+  };
+
+  controls(keyboard: boolean): [string, string][] {
+    return keyboard
+      ? [['← →', 'pohyb za valom'], ['↓', 'skrčiť sa: kryt a nové gule (drž)'], ['E', 'hodiť guľu']]
+      : [['Páčka / kríž ← →', 'pohyb za valom'], ['↓', 'skrčiť sa: kryt a nové gule (drž)'], ['X alebo A', 'hodiť guľu']];
+  }
+
   keys(keyboard: boolean) {
     return keyboard ? '←→ pohyb · ↓ skrčiť sa a guľovať · E hodiť' : 'Páčka pohyb · ↓ skrčiť sa · X hodiť';
   }

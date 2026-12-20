@@ -41,7 +41,20 @@ const arenaLeft = -4.55;
 const arenaRight = 2.4;
 const crocodileIdleX = 0.53;
 const bodyClearance = 1.3;
-const barkTimes = [1.32, 1.95, 2.6, 3.24];
+/**
+ * The sidecar dog's scene: it jumps out and runs at the crocodile, barking, until the crocodile growls at
+ * it; it cowers, runs back into the sidecar and asks the driver for help. Then the usual fight begins.
+ */
+export const DOG = {
+  barks: [1.4, 1.95],
+  growl: 2.45,
+  whine: 2.7,
+  /** Back in the sidecar. */
+  seated: 4.15,
+  speakFrom: 4.3,
+  speakTo: 6.3,
+  handoff: 6.5,
+} as const;
 const swingDuration = 0.51;
 const jumpDuration = 0.9;
 /** At this health or less the crocodile is faster and bites twice. */
@@ -56,15 +69,35 @@ type Ult = {
   busy: number;
   /** Instant knock-out: the fight ends when it starts and the finisher plays as the result. */
   finisher?: boolean;
+  /** One line for the briefing before the fight. */
+  description: string;
 };
 export const ults: Record<DriverId, Ult> = {
-  janko: { kind: 'rifle', name: 'Vzduchovka', line: 'Teraz ťa mám!', busy: 1.6 },
-  mato: { kind: 'ice', name: 'Ľadová kráľovná', line: 'Ľadová kráľovná je tu! ❄️', busy: 1.5 },
-  zdenka: { kind: 'forklift', name: 'Vysokozdvižný vozík', line: 'Vozíííík! Nalož ho!', busy: 0, finisher: true },
-  mirka: { kind: 'muscle', name: 'Svalová sila', line: 'Teraz uvidíš! 💪', busy: 0.6 },
-  patrik: { kind: 'hammer', name: 'Kladivo z neba', line: 'Zhyň, v mene Slovenskej republiky!', busy: 0, finisher: true },
-  luky: { kind: 'plant', name: 'Semienko', line: 'Kvetinka, chyť si ho! 🌱', busy: 0, finisher: true },
-  janka: { kind: 'pikachu', name: 'Pikachu', line: 'Pikachu, pomôž mi! ⚡', busy: 0, finisher: true },
+  janko: { kind: 'rifle', name: 'Vzduchovka', line: 'Teraz ťa mám!', busy: 1.6, description: 'tri výstrely, každý uberie život' },
+  mato: {
+    kind: 'ice', name: 'Ľadová kráľovná', line: 'Ľadová kráľovná je tu! ❄️', busy: 1.5,
+    description: 'premena na Elzu, krokodíl zamrzne a 8 s hádžeš ľad na diaľku',
+  },
+  zdenka: {
+    kind: 'forklift', name: 'Vysokozdvižný vozík', line: 'Vozíííík! Nalož ho!', busy: 0, finisher: true,
+    description: 'vozík odvezie krokodíla do rieky, koniec boja',
+  },
+  mirka: {
+    kind: 'muscle', name: 'Svalová sila', line: 'Teraz uvidíš! 💪', busy: 0.6,
+    description: 'narastú ti svaly a prvý úder pošle krokodíla do rieky',
+  },
+  patrik: {
+    kind: 'hammer', name: 'Kladivo z neba', line: 'Zhyň, v mene Slovenskej republiky!', busy: 0, finisher: true,
+    description: 'obrie kladivo krokodíla zloží, koniec boja',
+  },
+  luky: {
+    kind: 'plant', name: 'Semienko', line: 'Kvetinka, chyť si ho! 🌱', busy: 0, finisher: true,
+    description: 'kvet krokodíla chytí a hodí do rieky, koniec boja',
+  },
+  janka: {
+    kind: 'pikachu', name: 'Pikachu', line: 'Pikachu, pomôž mi! ⚡', busy: 0, finisher: true,
+    description: 'Pikachu ho zloží bleskom, koniec boja',
+  },
 };
 
 /** When each ultimate lands, in seconds from its start. */
@@ -89,8 +122,9 @@ const resultLength: Partial<Record<UltKind, number>> = { forklift: 4.9, plant: 4
 /** When Mirka's punch sends the crocodile into the river: the splash, from off screen. */
 export const MUSCLE_SPLASH = 1.25;
 
-type MoatEvent = 'bark' | 'hit' | 'splash' | 'shot' | 'zap' | 'freeze' | 'thud' | 'ult';
-type Outcome = 'win' | 'loss' | 'rescue';
+type MoatEvent = 'bark' | 'growl' | 'whine' | 'hit' | 'splash' | 'shot' | 'zap' | 'freeze' | 'thud' | 'ult';
+/** 'handoff': the dog has given up and asks the driver to fight. */
+type Outcome = 'win' | 'loss' | 'handoff';
 
 export class MoatEncounter {
   time = 0;
@@ -128,7 +162,33 @@ export class MoatEncounter {
   private attackTime = 0;
   private attackTarget = initialPlayerX;
 
-  constructor(readonly moat: Moat, readonly dog: boolean, readonly driver: DriverId = 'janko') {}
+  /** The player has read the briefing; the fight waits for it. */
+  ready = false;
+
+  /**
+   * `dog`: the sidecar dog's scene, which ends in a handoff. `withDog`: the dog sits in the sidecar during
+   * the fight. `startAt` skips the start of the intro, e.g. the crocodile rising after the dog's scene.
+   */
+  constructor(
+    readonly moat: Moat,
+    readonly dog: boolean,
+    readonly driver: DriverId = 'janko',
+    readonly withDog = false,
+    startAt = 0,
+  ) {
+    this.time = startAt;
+  }
+
+  /** The briefing is up and the fight waits for the player. */
+  get briefing() {
+    return !this.dog && !this.ready && !this.outcome && this.time >= fightStart - 0.06;
+  }
+
+  /** How hard the crocodile is growling at the dog, 0–1. */
+  get growl() {
+    if (!this.dog) return 0;
+    return Math.sin(Math.PI * MathUtils.clamp((this.time - DOG.growl + 0.2) / 0.85, 0, 1));
+  }
 
   get ult() {
     return ults[this.driver];
@@ -227,8 +287,8 @@ export class MoatEncounter {
 
   get crocodileX() {
     if (this.dog) {
-      return MathUtils.lerp(2.4, -0.36, MathUtils.smoothstep(this.time, 0.35, 1.8)) +
-        3.05 * MathUtils.smoothstep(this.time, 2.08, 4.35);
+      // It comes out at the dog and snaps forward as it growls; it does not go back.
+      return MathUtils.lerp(2.4, -0.36, MathUtils.smoothstep(this.time, 0.35, 1.8)) - 0.4 * this.growl;
     }
     return this.attackX + this.knock;
   }
@@ -239,7 +299,7 @@ export class MoatEncounter {
 
   /** The fight is over and its result has played. */
   get done() {
-    if (this.outcome === 'rescue') return true;
+    if (this.outcome === 'handoff') return true;
     if (this.outcome !== 'win') return false;
     return this.resultTime > ((this.finisher && resultLength[this.finisher]) || 2.26);
   }
@@ -308,6 +368,8 @@ export class MoatEncounter {
     const events: MoatEvent[] = [];
     const previous = this.time;
     this.time += dt;
+    // The fight holds just before it starts until the player has read the briefing.
+    if (!this.dog && !this.ready) this.time = Math.min(this.time, fightStart - 0.05);
     if (previous < 0.42 && this.time >= 0.42) events.push('splash');
     if (this.outcome) {
       const was = this.resultTime;
@@ -323,11 +385,11 @@ export class MoatEncounter {
       return events;
     }
     if (this.dog) {
-      for (const bark of barkTimes) {
-        if (previous < bark && this.time >= bark) events.push('bark');
-      }
-      if (previous < 3.6 && this.time >= 3.6) events.push('splash');
-      if (this.time >= 5.65) this.outcome = 'rescue';
+      const at = (t: number) => previous < t && this.time >= t;
+      for (const bark of DOG.barks) if (at(bark)) events.push('bark');
+      if (at(DOG.growl - 0.15)) events.push('growl');
+      if (at(DOG.whine)) events.push('whine');
+      if (this.time >= DOG.handoff) this.outcome = 'handoff';
       return events;
     }
     if (!this.active) return events;
@@ -481,10 +543,7 @@ export class MoatEncounter {
 
   /** The crocodile's height without the leftover of an interrupted leap. */
   private get baseHeight() {
-    if (this.dog) {
-      return -0.92 * (1 - MathUtils.smoothstep(this.time, 0.44, 1.49))
-        - 0.95 * MathUtils.smoothstep(this.time, 3.47, 4.55);
-    }
+    if (this.dog) return -0.92 * (1 - MathUtils.smoothstep(this.time, 0.44, 1.49));
     const rise = MathUtils.smoothstep(this.time, 0.47, 1.96);
     const leap = this.attack.height * Math.sin(Math.PI * this.strike)
       * (1 - MathUtils.smoothstep(this.resultTime, 0, 0.48));

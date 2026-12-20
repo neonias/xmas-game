@@ -3,7 +3,7 @@ import {
 } from 'three';
 import { box, oval, rod, sidecar } from './art';
 import type { Driver } from './driver';
-import { MOAT_FIGHT_SETBACK, MOAT_INTRO, MoatEncounter } from './moat';
+import { DOG, MOAT_FIGHT_SETBACK, MOAT_INTRO, MoatEncounter } from './moat';
 import { UltShow } from './moat-ult-art';
 import type { Ride } from './ride';
 import { santaHat } from './winter-art';
@@ -83,9 +83,10 @@ class Crocodile extends Group {
     const skid = slide ? MathUtils.smoothstep(strike, 0.34, 0.61)
       * (1 - MathUtils.smoothstep(encounter.recovery, 0, 0.24)) : 0;
     const flinch = encounter.crocodileHit / 0.33;
-    this.head.rotation.x = -brace * 0.21 + lunge * (slide ? 0.22 : -0.12) - flinch * 0.26;
+    const growl = encounter.growl;
+    this.head.rotation.x = -brace * 0.21 + lunge * (slide ? 0.22 : -0.12) - flinch * 0.26 - growl * 0.3;
     this.jaw.rotation.x = 0.16 + 0.6 * brace + (snap ? 0.85 : 0.39) * lunge
-      * (1 - MathUtils.smoothstep(strike, 0.5, 0.72));
+      * (1 - MathUtils.smoothstep(strike, 0.5, 0.72)) + growl * (0.75 + Math.sin(time * 40) * 0.08);
     this.rotation.x = encounter.dog ? 0 : -0.17 * lunge + skid * 0.22;
     this.position.y -= skid * 0.1;
     this.tail.rotation.y = Math.sin(time * (encounter.dog ? 12 : 7)) * 0.23;
@@ -105,17 +106,17 @@ export class MoatStage extends Group {
   private readonly hatHome = { position: new Vector3(), rotation: new Vector3() };
   private readonly hatFlight = { from: new Vector3(), velocity: new Vector3(), at: 0, flying: false };
   private readonly bridge = new Group();
+  /** The dog darts about in front of the crocodile's head, barking. */
   private readonly dogChase = new CatmullRomCurve3([
-    new Vector3(-1.53, 0.02, 0.69),
-    new Vector3(-0.96, 0.02, 0.89),
-    new Vector3(-0.55, 0.02, 0.35),
-    new Vector3(-1.15, 0.02, 0.01),
-    new Vector3(-0.61, 0.02, 0.82),
-    new Vector3(-0.92, 0.02, 1.03),
+    new Vector3(-1.95, 0.02, 0.7),
+    new Vector3(-1.6, 0.02, 0.95),
+    new Vector3(-1.78, 0.02, 0.6),
+    new Vector3(-1.55, 0.02, 0.85),
   ]);
+  /** After the growl it runs back to the scooter. */
   private readonly dogReturn = new CatmullRomCurve3([
-    new Vector3(-0.92, 0.02, 1.03),
-    new Vector3(-1.77, 0.02, 0.91),
+    new Vector3(-1.85, 0.02, 0.85),
+    new Vector3(-2.25, 0.02, 0.95),
     new Vector3(-2.46, 0.02, 0.01),
   ]);
   private readonly ripples: Mesh<RingGeometry, MeshBasicMaterial>[] = [];
@@ -243,22 +244,31 @@ export class MoatStage extends Group {
       driver.position.set(encounter.playerX + swingReach - hit * 0.29,
         ground(encounter.playerX) + Math.max(0.045, encounter.jumpHeight - fall), 0.06);
       driver.rotation.set(0, Math.PI * 0.46, hit * 0.18 + fall * Math.PI * 0.47);
+      if (encounter.withDog) {
+        // The dog watches from the sidecar and cheers every hit.
+        const { dog, dogPose, group } = this.carrier;
+        if (dog.parent !== group) group.add(dog);
+        const cheer = encounter.crocodileHit / 0.33;
+        dog.position.set(0.785, 0.548, -0.21);
+        dog.rotation.set(0, -0.5, 0);
+        dogPose(time, 0.3 + cheer * 0.5, cheer);
+      }
       driver.fightPose(dt, MathUtils.smoothstep(time, 1.05, MOAT_INTRO), encounter.swing,
         encounter.jumpHeight, hit, !!fall, encounter.playerPace, encounter.playerStride);
     }
     this.bridge.position.set(bank.x + encounter.moat.gap / 2, bank.y, bank.z - 1.32);
     this.bridge.scale.x = encounter.moat.gap + 1.05;
-    const surface = MathUtils.smoothstep(time, 0.37, 1.52) * (encounter.finisher ? 1 : 1 - MathUtils.smoothstep(
-      sidecar ? time : encounter.resultTime, sidecar ? 3.06 : 0.86, sidecar ? 4.52 : 1.78,
-    ));
+    // With the dog it stays out on the bank; after a fight it goes back under the bridge.
+    const surface = MathUtils.smoothstep(time, 0.37, 1.52) * (encounter.finisher || sidecar ? 1
+      : 1 - MathUtils.smoothstep(encounter.resultTime, 0.86, 1.78));
     const atWater = sidecar ? 1 : Math.max(1 - roadEntrance, waterReturn);
     const crocX = sidecar ? encounter.crocodileX : MathUtils.lerp(encounter.crocodileX, bank.x + 2.45, atWater);
     const crocGround = sidecar ? 0 : MathUtils.lerp(ground(crocX), bank.y, atWater);
     this.crocodile.position.set(crocX + encounter.crocodileHit * 0.37,
       crocGround + encounter.crocodileHeight - 0.12 * atWater * MathUtils.smoothstep(crocX - bank.x, -0.3, 0.55),
       MathUtils.lerp(-1.3, 0.16, surface) + bank.z * atWater);
-    this.crocodile.rotation.y = -Math.PI / 2 - Math.PI * MathUtils.smoothstep(sidecar ? time : encounter.resultTime,
-      sidecar ? 1.95 : 0.25, sidecar ? 2.64 : 0.89) * Number(sidecar || winning);
+    this.crocodile.rotation.y = -Math.PI / 2 - Math.PI * MathUtils.smoothstep(encounter.resultTime, 0.25, 0.89)
+      * Number(winning);
     this.crocodile.scale.setScalar(1);
     this.crocodile.rotation.z = 0;
     this.crocodile.visible = true;
@@ -309,14 +319,21 @@ export class MoatStage extends Group {
     this.camera.lookAt(this.localToWorld(new Vector3(cameraX, 0.82, 0)));
   }
 
+  /**
+   * The dog jumps out, darts about barking at the crocodile until it growls, cowers, runs back and jumps
+   * into the sidecar, where it asks the driver for help (see DOG).
+   */
   private animateDog(time: number, crocodileX: number) {
     const { dog, dogPose, group } = this.carrier;
-    if (time < 0.78 || time >= 5.51) {
+    if (time < 0.78 || time >= DOG.seated) {
       if (dog.parent !== group) group.add(dog);
       const crouch = time < 0.78 ? MathUtils.smoothstep(time, 0.55, 0.78) : 0;
+      // Asking for help: sitting up, mouth going.
+      const asking = MathUtils.smoothstep(time, DOG.speakFrom - 0.1, DOG.speakFrom + 0.2)
+        * (1 - MathUtils.smoothstep(time, DOG.speakTo, DOG.speakTo + 0.3));
       dog.position.set(0.785, 0.548 - crouch * 0.1, -0.21);
-      dog.rotation.set(crouch * 0.13, 0, 0);
-      dogPose(time, crouch * 0.29);
+      dog.rotation.set(crouch * 0.13, -asking * 0.6, 0);
+      dogPose(time, crouch * 0.29 + asking * 0.45, asking * Math.abs(Math.sin(time * 9)) * 0.6);
       return;
     }
     const seat = this.worldToLocal(group.localToWorld(new Vector3(0.785, 0.548, -0.21)));
@@ -327,8 +344,11 @@ export class MoatStage extends Group {
       const turn = to - from;
       return from + Math.atan2(Math.sin(turn), Math.cos(turn)) * amount;
     };
-    const bark = [1.32, 1.95, 2.6, 3.24].reduce((power, at) =>
-      Math.max(power, 1 - Math.abs(time - at - 0.09) / 0.15), 0);
+    const bark = DOG.barks.reduce((power, at) => Math.max(power, 1 - Math.abs(time - at - 0.09) / 0.15), 0);
+    const chaseEnd = DOG.growl - 0.1;
+    const cowerEnd = DOG.whine + 0.1;
+    const fleeEnd = DOG.seated - 0.53;
+    const toward = (position: Vector3) => Math.atan2(crocodileX - 0.9 - position.x, 0.16 - position.z);
     if (time < 1.29) {
       const leap = (time - 0.78) / 0.51;
       const start = seat.clone().add(new Vector3(0, -0.1, 0));
@@ -338,19 +358,28 @@ export class MoatStage extends Group {
       dog.rotation.set(MathUtils.lerp(-0.15, 0.24, leap),
         blendYaw(seatYaw, facing(landing.clone().sub(start)), MathUtils.smoothstep(leap, 0, 0.34)), 0);
       dogPose(time, MathUtils.lerp(0.29, 1, MathUtils.smoothstep(leap, 0, 0.42)), bark, 0, leap);
-    } else if (time < 4.98) {
-      const chasing = time < 4.03;
-      const path = chasing ? this.dogChase : this.dogReturn;
-      const t = chasing ? (time - 1.29) / 2.74 : (time - 4.03) / 0.95;
-      path.getPointAt(t, dog.position);
+    } else if (time < chaseEnd) {
+      const t = (time - 1.29) / (chaseEnd - 1.29);
+      this.dogChase.getPointAt(t, dog.position);
       dog.position.y += 0.058 * Math.abs(Math.sin((time - 1.29) * 22));
-      const toward = Math.atan2(crocodileX - dog.position.x, 0.16 - dog.position.z);
-      const yaw = facing(path.getTangentAt(t));
-      const turnHome = chasing ? 0 : 1 - MathUtils.smoothstep(t, 0, 0.24);
-      dog.rotation.set(0, blendYaw(yaw, toward, Math.max(bark * 0.79, turnHome)), 0);
+      const yaw = facing(this.dogChase.getTangentAt(t));
+      dog.rotation.set(0, blendYaw(yaw, toward(dog.position), Math.max(bark * 0.9, 0.35)), 0);
       dogPose(time, 1, bark, 0.85);
+    } else if (time < cowerEnd) {
+      // The growl: it shrinks back from the jaws.
+      const k = MathUtils.smoothstep(time, chaseEnd, chaseEnd + 0.15);
+      const from = this.dogChase.points.at(-1)!;
+      dog.position.copy(from).lerp(this.dogReturn.points[0], k);
+      dog.rotation.set(0.15 * k, toward(dog.position), 0);
+      dogPose(time, 1 - 0.55 * k, 0, 0);
+    } else if (time < fleeEnd) {
+      const t = (time - cowerEnd) / (fleeEnd - cowerEnd);
+      this.dogReturn.getPointAt(t, dog.position);
+      dog.position.y += 0.058 * Math.abs(Math.sin(time * 24));
+      dog.rotation.set(0, facing(this.dogReturn.getTangentAt(t)), 0);
+      dogPose(time, 1, 0, 1);
     } else {
-      const leap = (time - 4.98) / 0.53;
+      const leap = (time - fleeEnd) / 0.53;
       const start = this.dogReturn.points.at(-1)!;
       dog.position.copy(start).lerp(seat, leap);
       dog.position.y += 0.48 * 4 * leap * (1 - leap);

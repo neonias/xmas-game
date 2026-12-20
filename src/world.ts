@@ -1804,7 +1804,10 @@ export class World {
       return point.z < 1 ? point : null;
     }
     if (speaker === 'racer') return this.grandmotherRacer.localToWorld(new Vector3(0, 1.59, 0)).project(this.camera);
-    if (speaker === 'dog') return this.passenger.dog.localToWorld(new Vector3(0, 0.62, 0.05)).project(this.camera);
+    if (speaker === 'dog') {
+      return this.passenger.dog.localToWorld(new Vector3(0, 0.62, 0.05))
+        .project(this.moatStage.visible ? this.moatStage.camera : this.camera);
+    }
     const actor = speaker === 'driver' ? this.driver : this.active.actors.getObjectByName(speaker);
     // At the moat the fight has its own camera.
     const camera = this.moatStage.visible ? this.moatStage.camera : this.camera;
@@ -1949,7 +1952,7 @@ export class World {
     this.exhaustFlame.visible = this.fallenEgg.visible = false;
     this.body.rotation.set(0, 0, 0);
     this.body.position.y = 0;
-    this.setUpgrade(encounter.dog ? 'sidecar' : ride.upgrade && 'helmet');
+    this.setUpgrade(encounter.dog || encounter.withDog ? 'sidecar' : ride.upgrade && 'helmet');
     this.moatStage.render(ride, encounter, dt, this.camera.aspect, this.driver);
     this.clock += Math.min(0.1, dt);
     this.atmosphere(this.moatStage.camera.position);

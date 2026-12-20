@@ -9,7 +9,10 @@ import type { Racer } from '../racer';
 
 /** Where the fighters stand, in the barrier's space: before it, towards the camera. */
 export const ARENA_Z = 4.2;
+/** The walk to the places takes this long; the briefing stays until both are ready. */
 const INTRO = 2.6;
+/** Nobody pressed anything: start anyway. */
+const BRIEFING_MAX = 20;
 const OUTRO = 2.4;
 
 export type Controls = { held: DeviceHeld; presses: DevicePresses };
@@ -28,8 +31,14 @@ export interface ArenaGame {
   readonly goal: string;
   /** The winner's index once decided. */
   readonly winner: 0 | 1 | null;
-  /** Control hints for a keyboard or a controller. */
+  /** Control hints for a keyboard or a controller, in one line for the panel. */
   keys(keyboard: boolean): string;
+  /** For the briefing: what wins, and how to get there. */
+  readonly briefing: { goal: string; how: string };
+  /** For the briefing: each control and what it does, for a keyboard or a controller. */
+  controls(keyboard: boolean): [key: string, action: string][];
+  /** For the briefing: something about this player only (their ultimate), or null. */
+  playerNote?(index: 0 | 1): string | null;
   start(): void;
   update(dt: number, controls: [Controls, Controls]): ArenaSound[];
   /** Poses the drivers and the props; `playing` is false in the intro and the outro. */
@@ -82,6 +91,9 @@ export class ArenaMatch {
   private readonly title: HTMLElement;
   private readonly cueNode: HTMLElement;
   private readonly bubbles: HTMLElement[] = [];
+  /** Who has read the briefing; the computer always has. */
+  private readonly ready: boolean[];
+  private readonly readyNodes: HTMLElement[] = [];
   private time = 0;
   private phase: 'intro' | 'play' | 'outro' | 'done' = 'intro';
   private outroTime = 0;
@@ -141,8 +153,9 @@ export class ArenaMatch {
       bubble.hidden = true;
       this.bubbles.push(bubble);
     }
-    this.title = el('div', 'vs-arena-title', this.hud);
-    this.title.innerHTML = `<small>Rampa!</small><b>${game.title}</b><span>${game.goal}</span>`;
+    this.ready = context.racers.map((racer) => racer.isBot);
+    this.title = el('div', 'vs-arena-title vs-arena-briefing', this.hud);
+    this.buildBriefing();
     this.cueNode = el('div', 'vs-arena-cue', this.hud);
     this.cueNode.hidden = true;
     game.start();
@@ -171,9 +184,18 @@ export class ArenaMatch {
     ) as [Controls, Controls];
     if (this.phase === 'intro') {
       this.walkIn(dt);
-      if (this.time >= INTRO) {
+      for (const [i, control] of controls.entries()) {
+        if (!this.ready[i] && (control.presses.confirm || control.presses.weaponFire)) {
+          this.ready[i] = true;
+          this.readyNodes[i].textContent = 'Pripravený ✓';
+          this.readyNodes[i].classList.add('ok');
+          this.audio?.jingle([[880, 0, 0.08, 0.1]]);
+        }
+      }
+      if ((this.time >= INTRO && this.ready.every(Boolean)) || this.time >= BRIEFING_MAX) {
         this.phase = 'play';
         this.title.hidden = true;
+        this.title.classList.remove('vs-arena-briefing');
       }
     } else if (this.phase === 'play') {
       for (const sound of this.game.update(dt, controls)) this.play(sound);
@@ -200,6 +222,36 @@ export class ArenaMatch {
     this.syncMusic();
     this.refreshHud();
     return this.phase === 'done';
+  }
+
+  /** The briefing: the goal, how to get there, and each player's controls for their own device. */
+  private buildBriefing() {
+    const { game } = this;
+    this.title.innerHTML = '';
+    el('small', '', this.title, 'Rampa!');
+    el('b', '', this.title, game.title);
+    el('p', 'vs-briefing-goal', this.title, game.briefing.goal);
+    el('p', 'vs-briefing-how', this.title, game.briefing.how);
+    const columns = el('div', 'vs-briefing-players', this.title);
+    for (const [i, racer] of this.context.racers.entries()) {
+      const column = el('div', 'vs-briefing-player', columns);
+      column.style.setProperty('--player', playerColors[i]);
+      const device = racer.isBot ? 'počítač' : racer.device === 'keyboard' ? 'klávesnica' : 'ovládač';
+      el('strong', '', column, `${racer.isBot ? drivers[racer.driverId].name : `${racer.name} · ${drivers[racer.driverId].name}`} (${device})`);
+      if (!racer.isBot) {
+        const list = el('dl', '', column);
+        for (const [key, action] of game.controls(racer.device === 'keyboard')) {
+          el('dt', '', list, key);
+          el('dd', '', list, action);
+        }
+      }
+      const note = game.playerNote?.(i as 0 | 1);
+      if (note) el('p', 'vs-briefing-note', column, note);
+      const ready = el('p', 'vs-briefing-ready', column,
+        racer.isBot ? 'Pripravený ✓' : `Stlač ${racer.device === 'keyboard' ? 'E' : 'A'}, keď si pripravený`);
+      if (racer.isBot) ready.classList.add('ok');
+      this.readyNodes.push(ready);
+    }
   }
 
   /** Lifts any driver whose feet went into the road (slopes, crouching poses). */

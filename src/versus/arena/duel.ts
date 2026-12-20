@@ -37,6 +37,16 @@ const ults: Record<DriverId, { kind: UltKind; name: string; line: string; busy: 
   luky: { kind: 'plant', name: 'Semienko', line: 'Kvetinka, chyť si ho! 🌱', busy: 0.8 },
   janka: { kind: 'pikachu', name: 'Pikachu', line: 'Pikachu, pomôž mi! ⚡', busy: 0.5 },
 };
+/** What each ultimate does here, for the briefing. */
+const ultNotes: Record<UltKind, string> = {
+  rifle: 'tri výstrely, každý za 1 život, nedajú sa zablokovať',
+  ice: 'zmrazí súpera na 2,5 s a potom 6 s hádžeš ľad na diaľku',
+  forklift: 'vozík drží súpera 3 s na vidliciach, potom spadne (2 životy)',
+  muscle: '6 s svalov: každý úder za 2 životy a odhodí súpera na kraj',
+  hammer: '1 život a súper je 3 s sploštený a pomalý',
+  plant: 'kvet drží súpera 3 s, medzitým ho môžeš biť',
+  pikachu: 'blesk za 2 životy a súper je 2 s pomalší',
+};
 const T = {
   rifleShots: [0.5, 0.85, 1.2],
   iceCast: 0.7,
@@ -173,8 +183,24 @@ export class SwordDuel implements ArenaGame {
     if (context.early !== null) this.fighters[context.early].charge = 1.5;
   }
 
+  readonly briefing = {
+    goal: 'Poraz súpera',
+    how: `Zober mu všetkých ${LIVES} životov mečom a svojou ultinou. Seky blokuj (zablokovaný útočník sa zapotáca) alebo ich preskoč. Ultina sa nabije po ${ULT_HITS} zásahoch (trochu aj z tých, ktoré dostaneš).`,
+  };
+
   keys(keyboard: boolean) {
     return keyboard ? '←→ pohyb · ↑ skok · ↓ blok · E sek · Q ultina' : 'Páčka pohyb · ↑ skok · ↓ blok · X sek · Y ultina';
+  }
+
+  controls(keyboard: boolean): [string, string][] {
+    return keyboard
+      ? [['← →', 'pohyb'], ['↑', 'skok, preskočí sek'], ['↓', 'blok (drž)'], ['E', 'sek mečom'], ['Q', 'ultina']]
+      : [['Páčka / kríž ← →', 'pohyb'], ['↑', 'skok, preskočí sek'], ['↓', 'blok (drž)'], ['X alebo A', 'sek mečom'], ['Y', 'ultina']];
+  }
+
+  playerNote(index: 0 | 1) {
+    const ult = this.fighters[index].ult;
+    return `Ultina: ${ult.name} – ${ultNotes[ult.kind]}`;
   }
 
   start() {}

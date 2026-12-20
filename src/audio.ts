@@ -484,6 +484,49 @@ export class ScooterAudio {
     thump.stop(time + 0.2);
   }
 
+  /** The crocodile's low growl at the dog. */
+  growl() {
+    const context = this.context;
+    if (this.muted || context?.state !== 'running') return;
+    const time = context.currentTime;
+    const length = 0.85;
+    const voice = context.createOscillator();
+    voice.type = 'sawtooth';
+    voice.frequency.setValueAtTime(62, time);
+    voice.frequency.linearRampToValueAtTime(84, time + 0.3);
+    voice.frequency.linearRampToValueAtTime(55, time + length);
+    // A rattle in the throat.
+    const rattle = context.createOscillator();
+    rattle.frequency.value = 23;
+    const depth = context.createGain();
+    depth.gain.value = 0.5;
+    const level = context.createGain();
+    level.gain.setValueAtTime(0.001, time);
+    level.gain.exponentialRampToValueAtTime(0.5, time + 0.08);
+    level.gain.setValueAtTime(0.5, time + length - 0.2);
+    level.gain.exponentialRampToValueAtTime(0.001, time + length);
+    const tremolo = context.createGain();
+    tremolo.gain.value = 0.6;
+    rattle.connect(depth).connect(tremolo.gain);
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 420;
+    voice.connect(tremolo).connect(filter).connect(level).connect(this.out(context));
+    voice.start(time);
+    rattle.start(time);
+    voice.stop(time + length + 0.05);
+    rattle.stop(time + length + 0.05);
+  }
+
+  /** The dog's frightened whine. */
+  whine() {
+    this.jingle([
+      [1180, 0, 0.06, 0.22],
+      [1420, 0.08, 0.05, 0.25],
+      [980, 0.36, 0.05, 0.3],
+    ]);
+  }
+
   /** Sounds of the moat fight's ultimates: an air-rifle pop, an electric zap, ice, a heavy thud and the call. */
   ultEffect(effect: 'shot' | 'zap' | 'freeze' | 'thud' | 'ult') {
     const context = this.context;

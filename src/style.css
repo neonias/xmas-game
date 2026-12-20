@@ -1896,3 +1896,64 @@ body.secret-locked #game {
   70% { transform: translate(-50%, -50%) scale(1) rotate(-4deg); opacity: 1; }
   100% { transform: translate(140%, -160%) scale(0.5) rotate(70deg); opacity: 0; }
 }
+
+/* The briefing before the moat fight */
+.fight-briefing {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  width: min(560px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  transform: translate(-50%, -50%);
+  padding: 18px 22px;
+  border: 1px solid #f3ce82aa;
+  border-radius: 14px;
+  background: #182b25f2;
+  color: #f6ecd2;
+  pointer-events: auto;
+  box-shadow: 0 10px 40px #0009;
+}
+.fight-briefing-kicker {
+  margin: 0;
+  color: #fa9b68;
+  font-size: 0.85rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.fight-briefing h2 {
+  margin: 2px 0 6px;
+  color: #ffe4ab;
+  font-size: clamp(1.4rem, 4vw, 2rem);
+}
+.fight-briefing p {
+  margin: 6px 0;
+}
+.fight-briefing-answers {
+  margin: 6px 0 10px;
+  padding-left: 1.2em;
+}
+.fight-briefing-keys {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #ffffff10;
+}
+.fight-briefing-keys dt {
+  font-weight: 850;
+  color: #ffe4ab;
+}
+.fight-briefing-keys dd {
+  margin: 0;
+}
+.fight-briefing-ult {
+  color: #fff0a8;
+}
+.fight-briefing button {
+  margin-top: 8px;
+}

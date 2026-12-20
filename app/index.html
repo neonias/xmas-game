@@ -102,6 +102,15 @@
           <label><span>Krokodíl</span><meter id="crocodile-health" max="8" value="8"></meter></label>
         </div>
         <p id="fight-announcement" class="fight-announcement" role="status" hidden>Fight!</p>
+        <section id="fight-briefing" class="fight-briefing" aria-labelledby="briefing-goal" hidden>
+          <p class="fight-briefing-kicker">Súboj pri priekope</p>
+          <h2 id="briefing-goal">Poraz krokodíla</h2>
+          <p id="briefing-how"></p>
+          <ul id="briefing-answers" class="fight-briefing-answers"></ul>
+          <dl id="briefing-keys" class="fight-briefing-keys"></dl>
+          <p id="briefing-ult" class="fight-briefing-ult"></p>
+          <button type="button" class="action primary" id="briefing-start"><kbd aria-hidden="true">E</kbd> Do boja!</button>
+        </section>
         <p id="moat-cue" class="moat-cue" role="status"></p>
         <div id="fight-controls" class="fight-controls" hidden>
           <div class="fight-movement" aria-label="Pohyb počas súboja">
