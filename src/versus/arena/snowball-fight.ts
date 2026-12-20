@@ -11,6 +11,8 @@ const FLIGHT = 0.8;
 const COOLDOWN = 0.45;
 const WALL = 1.1;
 const SPEED = 2.6;
+/** How close to your snow wall you must be to hide behind it and make snowballs. */
+const AT_WALL = 1.0;
 const forward = new Vector3(0, 0, 1);
 
 type Thrower = {
@@ -33,7 +35,7 @@ type Puff = { mesh: Mesh; velocity: Vector3; time: number };
 /** A snowball fight over two snow walls: ↓ ducks behind yours and makes new snowballs. First to five hits wins. */
 export class SnowballFight implements ArenaGame {
   readonly title = 'Guľovačka';
-  readonly goal = `Kto prvý trafí súpera ${TARGET}×, vyhráva. ↓ skrčí za val a uguľuje nové gule.`;
+  readonly goal = `Kto prvý trafí súpera ${TARGET}×, vyhráva. Pri kope gúľ ↓ skrčí za val a uguľuje nové gule.`;
   winner: 0 | 1 | null = null;
   private readonly players: [Thrower, Thrower];
   private readonly balls: Ball[] = [];
@@ -57,6 +59,14 @@ export class SnowballFight implements ArenaGame {
         }
       }
     }
+    // A heap of snowballs at the foot of each wall, where new ones are made.
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 7; i++) {
+        const ball = snowballMesh(0.09);
+        ball.position.set(side * (WALL + 0.3 + (i % 3) * 0.14), 0.09 + (i > 4 ? 0.14 : 0), ARENA_Z + 0.45 + Math.floor(i / 3) * 0.12);
+        this.props.add(ball);
+      }
+    }
     if (context.cartoon) setToon(this.props, true);
     context.stage.add(this.props);
   }
@@ -72,13 +82,22 @@ export class SnowballFight implements ArenaGame {
     return { value: p.score, max: TARGET, text: `Zásahy ${p.score} / ${TARGET} · ${'●'.repeat(p.ammo)}${'○'.repeat(Math.max(0, AMMO - p.ammo))}` };
   }
 
+  /** Can hide behind the wall and make snowballs here. */
+  private atWall(p: Thrower) {
+    return Math.abs(p.x) <= WALL + AT_WALL;
+  }
+
   cue() {
-    return null;
+    if (this.winner !== null) return null;
+    const empty = this.players.flatMap((p, i) => (p.ammo === 0 && !p.ducking ? [this.context.racers[i].name] : []));
+    if (!empty.length) return null;
+    return `${empty.join(' a ')}: došli gule! Choď ku kope gúľ pri vale a zohni sa (↓).`;
   }
 
   speech(index: 0 | 1) {
     const p = this.players[index];
-    return p.ammo === 0 && !p.ducking ? 'Nemám gule!' : null;
+    if (p.ammo === 0 && !p.ducking) return 'Nemám gule!';
+    return p.ducking && !this.atWall(p) ? 'Tu nie je sneh, musím k valu!' : null;
   }
 
   music() {
@@ -95,7 +114,7 @@ export class SnowballFight implements ArenaGame {
       const playing = this.winner === null;
       p.ducking = playing && held.down;
       p.duck = MathUtils.damp(p.duck, Number(p.ducking), 14, dt);
-      if (p.ducking) {
+      if (p.ducking && this.atWall(p)) {
         p.reload += dt;
         if (p.reload >= RELOAD && p.ammo < AMMO) {
           p.ammo++;
@@ -132,7 +151,8 @@ export class SnowballFight implements ArenaGame {
       this.balls.splice(this.balls.indexOf(ball), 1);
       ball.mesh.removeFromParent();
       const target = this.players[ball.target];
-      const ducked = target.duck > 0.5;
+      // Ducking only helps behind the wall.
+      const ducked = target.duck > 0.5 && this.atWall(target);
       const at = ducked ? new Vector3(Math.sign(ball.to.x) * WALL, 0.6, ARENA_Z) : ball.to;
       if (!ducked && Math.abs(target.x - ball.to.x) < 0.45 && this.winner === null) {
         target.hitFlash = 0.45;

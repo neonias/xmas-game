@@ -3,8 +3,8 @@ import { box, drum, oval } from '../art';
 import type { Track } from './tracks';
 import { trackSign } from './tracks';
 
-/** How often a two-player race has a barrier. */
-export const BARRIER_CHANCE = 0.5;
+/** How often a two-player race has a barrier: every race (the minigame at it is random). */
+export const BARRIER_CHANCE = 1;
 /** The first one at the barrier waits this long for the other; if they are later, it simply opens. */
 export const BARRIER_WAIT = 4;
 /** Karts stop this far before the barrier. */
