@@ -30,7 +30,7 @@ const smooth = MathUtils.smoothstep;
 const v = new Vector3();
 const w = new Vector3();
 
-function rifle() {
+export function rifle() {
   const gun = new Group();
   const wood = 0x7a4a24;
   const steel = 0x2b2e33;
@@ -48,13 +48,13 @@ const boltMaterial = new MeshBasicMaterial({ color: 0xfff7a0, toneMapped: false 
 const up = new Vector3(0, 1, 0);
 
 /** A lightning bolt: thin segments that zigzag() lays out afresh every few frames. */
-function bolt() {
+export function bolt() {
   const group = new Group();
   for (let i = 0; i < boltSteps; i++) group.add(new Mesh(boltGeometry, boltMaterial));
   return group;
 }
 
-function zigzag(bolt: Group, from: Vector3, to: Vector3) {
+export function zigzag(bolt: Group, from: Vector3, to: Vector3) {
   const a = new Vector3().copy(from);
   const b = new Vector3();
   for (let i = 1; i <= boltSteps; i++) {

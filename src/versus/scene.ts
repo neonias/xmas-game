@@ -12,6 +12,8 @@ import {
   PlaneGeometry,
   Scene,
   SRGBColorSpace,
+  type PerspectiveCamera,
+  type Vector3,
   type WebGLRenderer,
 } from 'three';
 import { cartoonSky, setToon } from '../cartoon-art';
@@ -225,6 +227,28 @@ export class VersusScene {
       renderer.render(this.scene, camera);
     }
     renderer.setScissorTest(false);
+  }
+
+  /** Draws one view over the whole canvas, for the barrier minigames. */
+  renderArena(renderer: WebGLRenderer, camera: PerspectiveCamera, focus: Vector3, clock: number) {
+    const canvas = renderer.domElement;
+    const width = canvas.clientWidth,
+      height = canvas.clientHeight;
+    if (!width || !height) return;
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, width, height);
+    camera.layers.set(0);
+    this.sky.position.copy(camera.position);
+    this.winterSky.position.copy(camera.position);
+    this.cartoonSky.position.copy(camera.position);
+    if (this.winter) {
+      this.winterSky.material.uniforms.time.value = clock;
+      this.snowfall.update(clock, camera.position, height);
+      twinkle(clock);
+    }
+    this.sunlight.target.position.copy(focus);
+    this.sunlight.position.copy(focus).add(this.look.lightOffset);
+    renderer.render(this.scene, camera);
   }
 
   dispose() {

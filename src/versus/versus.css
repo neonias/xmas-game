@@ -559,3 +559,122 @@
     linear-gradient(#fbf8ef, #fbf8ef) 12% 74% / 20% 14% no-repeat,
     #ffffff22;
 }
+
+/* The barrier minigames: one view from the side for both players */
+.versus.vs-arena-on .vs-hud {
+  display: none;
+}
+.vs-arena {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.vs-arena-top {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.vs-arena-player {
+  width: min(38vw, 340px);
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--player);
+  background: #141c18d9;
+  color: #fff;
+}
+.vs-arena-p1 {
+  text-align: right;
+}
+.vs-arena-player strong {
+  display: block;
+  font-size: clamp(0.85rem, 1.6vw, 1.05rem);
+}
+.vs-arena-bar {
+  height: 12px;
+  margin: 6px 0 3px;
+  border-radius: 6px;
+  background: #ffffff22;
+  overflow: hidden;
+}
+.vs-arena-bar i {
+  display: block;
+  height: 100%;
+  background: var(--player);
+  transition: width 0.15s;
+}
+.vs-arena-p1 .vs-arena-bar i {
+  margin-left: auto;
+}
+.vs-arena-value {
+  font-size: 0.85rem;
+  opacity: 0.9;
+}
+.vs-arena-charge {
+  margin-top: 5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: linear-gradient(90deg, #ffd84a77 var(--charge, 0%), #ffffff14 var(--charge, 0%));
+}
+.vs-arena-charge[data-ready] {
+  color: #fff3a8;
+  box-shadow: 0 0 12px #ffd84a;
+}
+.vs-arena-keys {
+  margin-top: 6px;
+  font-size: 0.72rem;
+  opacity: 0.75;
+}
+.vs-arena-title {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  gap: 6px;
+  width: max-content;
+  max-width: 90vw;
+  padding: 14px 26px;
+  border-radius: 16px;
+  border: 2px solid var(--player, var(--gold));
+  background: #141c18e6;
+  color: #fff;
+  text-align: center;
+  animation: vs-pop 0.45s ease-out;
+}
+.vs-arena-title small {
+  color: #ff6b5a;
+  font-weight: 900;
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.vs-arena-title b {
+  font-size: clamp(1.6rem, 4.5vw, 2.8rem);
+  color: var(--gold);
+}
+.vs-arena-title span {
+  font-size: clamp(0.9rem, 2vw, 1.15rem);
+}
+.vs-arena-cue {
+  position: absolute;
+  bottom: 9%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  border-radius: 10px;
+  border: 1px solid #ffd84a;
+  background: #141c18e6;
+  color: #fff0a8;
+  font-weight: 850;
+  font-size: clamp(1rem, 2.6vw, 1.4rem);
+}
+.vs-arena-bubble {
+  max-width: 34%;
+}

@@ -344,3 +344,14 @@ Neoverené:
 - Poštárka na bicykli (okruh, za pohľadom 3): vyrazí, keď vedúci hráč prejde kravy, a ide pomaly stredom cesty. Kto ju obíde, tomu zakýva („Dobrý deň!“); kto do nej vrazí, spomalí a cez obrazovku mu preletia listy.
 - Kolízie medzi hráčmi (všetky trate): pri dotyku sa hráči odtláčajú bokom, kto narazí zozadu, spomalí na rýchlosť predného. S mega nitrom ťa nikto neodtlačí.
 - Vajíčka (trate Ku babke a Od babky): vajíčko asi každých 36 m; berie ho, kto ho trafí prvý, a každé uberie sekundu z času v cieli. Poradie, výsledky aj rekord sa počítajú z času mínus vajíčka; po príchode prvého má druhý toľko času navyše, koľko vajíčok by ešte mohol dohnať.
+
+### Rampa a minihry pri nej (2026-12-20)
+
+- V polovici pretekov dvoch hráčov (nie proti počítaču) je v 50 % pretekov spustená rampa cez cestu (`src/versus/barrier.ts`): dve pruhované ramená s blikajúcimi svetlami a kľukou na každom stĺpiku. Miesto sa vyberá náhodne medzi 38 a 66 % trate, mimo potoka, prekážok, krabíc a nástrah. Kto k nej príde, zastaví.
+- Kto príde prvý, čaká najviac 4 s („Rampa! Čakám na súpera…“). Ak súper nepríde, rampa sa zdvihne a minihra sa nehrá. Ak príde, obraz sa prepne z delenej obrazovky na jeden pohľad zboku (`src/versus/arena/arena.ts`): jazdci zosadnú a prejdú pred rampu, kamera ich sleduje a približuje sa podľa ich vzdialenosti. Čas pretekov beží obom rovnako. Kto čakal dlhšie ako 0,6 s, má v minihre malý náskok.
+- Náhodne sa hrá jedna zo štyroch minihier:
+  - **Súboj mečmi** (`duel.ts`): 16 životov, ← → pohyb, ↑ skok (preskočí sek), ↓ blok (zablokovaný sek útočníka omráči), E/X sek, Q/Y ultina. Ultina sa nabije tromi zásahmi, tretinou aj každým prijatým zásahom. Ultiny nikdy nie sú K.O.: Janko vzduchovka (3 × 1 život), Mato Elza (zmrazí na 2,5 s, potom 6 s hádže ľad, hrá „Let it go“), Zdenka vozík (3 s drží súpera na vidliciach, potom 2 životy), Mirka svaly (6 s, každý úder 2 životy a odhodí na okraj), Paťo kladivo (1 život, 3 s sploštený a pomalý), Luky kvet (3 s drží súpera), Janka Pikachu (2 životy, 2 s pomalší, hrá Pokémon).
+  - **Guľovačka** (`snowball-fight.ts`): každý za svojím snehovým valom, E/X hodí guľu tam, kde súper práve stojí, ↓ sa skrčí (chráni) a uguľuje nové gule (najviac 3). Kto prvý trafí 5×, vyhráva.
+  - **Kto skôr zdvihne rampu** (`crank.ts`): striedanie ← a → točí kľukou a dvíha vlastné rameno rampy; 28 otočení.
+  - **Sumo na ceste** (`sumo.ts`): E/X strčí, ↓ zaprie (strčenie skoro nepohne), kto vypadne z cesty do priekopy, prehral.
+- Víťazovi aj porazenému sa rampa zdvihne naraz, ale porazený odchádza 3 s spomalený („Točí sa mi hlava… 💫“). Q na klávesnici a Y na ovládači sú nové tlačidlá len pre minihry.

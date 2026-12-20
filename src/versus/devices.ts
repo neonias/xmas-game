@@ -21,7 +21,12 @@ export type DevicePresses = {
   weaponNext: boolean;
   weaponFire: boolean;
   pause: boolean;
+  /** The ultimate in the barrier fights: Q, or Y on a controller. */
+  ult: boolean;
 };
+
+/** Directions held down, for the barrier minigames. */
+export type DeviceHeld = { left: boolean; right: boolean; up: boolean; down: boolean };
 
 type Held = RacerInput & Record<keyof DevicePresses, boolean>;
 
@@ -35,6 +40,7 @@ const keyboardCodes: Record<string, keyof Held | (keyof Held)[]> = {
   ShiftRight: 'nitro',
   KeyW: 'weaponNext',
   KeyE: ['weaponFire', 'confirm'],
+  KeyQ: 'ult',
   Enter: 'confirm',
   NumpadEnter: 'confirm',
   Escape: ['pause', 'back'],
@@ -55,6 +61,7 @@ const empty = (): Held => ({
   weaponNext: false,
   weaponFire: false,
   pause: false,
+  ult: false,
 });
 
 function fromPad(pad: PadState): Held {
@@ -72,6 +79,7 @@ function fromPad(pad: PadState): Held {
     weaponNext: pad.y,
     weaponFire: pad.x,
     pause: pad.menu,
+    ult: pad.y,
   };
 }
 
@@ -182,6 +190,12 @@ export class Devices {
       weaponNext: pressed('weaponNext'),
       weaponFire: pressed('weaponFire'),
       pause: pressed('pause'),
+      ult: pressed('ult'),
     };
+  }
+
+  held(id: DeviceId): DeviceHeld {
+    const now = this.current.get(id) ?? empty();
+    return { left: now.left, right: now.right, up: now.up, down: now.down };
   }
 }

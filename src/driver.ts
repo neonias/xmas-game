@@ -395,7 +395,8 @@ export class Driver extends Group {
     }
   }
 
-  fightPose(dt: number, draw: number, swing: number, jump: number, hit: number, downed: boolean, pace: number, stride: number) {
+  /** `guard` (0–1) raises the blade across the body to block. */
+  fightPose(dt: number, draw: number, swing: number, jump: number, hit: number, downed: boolean, pace: number, stride: number, guard = 0) {
     this.pose(dt, { ...standing, pace: pace * (1 - Math.min(1, jump * 2)), stride }, null, false);
     const reach = MathUtils.smoothstep(draw, 0, 0.31);
     const pull = MathUtils.smoothstep(draw, 0.38, 0.95);
@@ -411,7 +412,9 @@ export class Driver extends Group {
     const target = new Vector3(-0.22, 0.98, 0.24)
       .lerp(new Vector3(-0.23, 1.26, -0.21), reach * (1 - pull));
     target.add(new Vector3(-wind * 0.06, wind * 0.35 - strike * 0.11, strike * 0.31 - wind * 0.16));
-    const point = new Vector3(-0.08, 0.96 - strike * 1.65, 0.31 + strike - wind * 0.62).normalize();
+    target.lerp(new Vector3(-0.08, 1.3, 0.36), guard);
+    const point = new Vector3(-0.08, 0.96 - strike * 1.65, 0.31 + strike - wind * 0.62)
+      .normalize().lerp(new Vector3(0.95, 0.3, 0.12), guard).normalize();
     const grip = this.grip(this.arms[0], target, point);
     this.grip(this.arms[1], new Vector3(0.21, 1.05 + jump * 0.15, 0.27));
     this.machete.visible = draw > 0.42;

@@ -1,4 +1,5 @@
-import type { Object3D } from 'three';
+import { Group, type Object3D } from 'three';
+import { setToon } from '../cartoon-art';
 import { dogFor, preloadDog } from '../dogs';
 import type { ScooterAudio } from '../audio';
 import { drivers, type DriverId } from '../driver-options';
@@ -8,6 +9,12 @@ import { abilities } from './abilities';
 import { elzaFor, preloadElza } from './abilities/elza-model';
 import { prepareForklift } from './abilities/forklift';
 import { Announcer, type Announcement } from './announcer';
+import { ArenaMatch, ARENA_Z, type ArenaContext, type ArenaGame } from './arena/arena';
+import { CrankRace } from './arena/crank';
+import { SwordDuel } from './arena/duel';
+import { SnowballFight } from './arena/snowball-fight';
+import { RoadSumo } from './arena/sumo';
+import { Barrier, BARRIER_CHANCE, BARRIER_WAIT, barrierSpot } from './barrier';
 import { BotDriver, type BotSenses } from './bot';
 import { WeaponBoxes } from './boxes';
 import { EggField } from './eggs';
@@ -29,6 +36,15 @@ const COUNTDOWN = 3;
 const STEP = 1 / 120;
 /** After the first racer finishes, the other gets this long before the results. */
 const GRACE = 12;
+/** The loser of a barrier minigame drives off slowed for this long. */
+const LOSER_DAZE = 3;
+/** The barrier minigames, one picked at random each time. */
+const arenaGames: ((context: ArenaContext) => ArenaGame)[] = [
+  (context) => new SwordDuel(context),
+  (context) => new SnowballFight(context),
+  (context) => new CrankRace(context),
+  (context) => new RoadSumo(context),
+];
 
 export type RaceOutcome = 'rematch' | 'lobby' | 'exit';
 
@@ -60,6 +76,9 @@ export class VersusRace implements RaceWorld, BotSenses {
   private boosting = [false, false];
   private lastShove = -1;
   private disposed = false;
+  /** A barrier across the road in some two-player races, and the minigame played at it. */
+  private barrier: Barrier | null = null;
+  private match: ArenaMatch | null = null;
 
   get cartoon() {
     return this.world.currentTheme === 'cartoon';
@@ -144,9 +163,18 @@ export class VersusRace implements RaceWorld, BotSenses {
       this.scene.effects.add(this.eggField.group);
     }
     this.hud = new VersusHud(this.root, this.viewers, this.racers, !!this.eggField);
+    if (!this.solo && this.racers.length === 2 && Math.random() < BARRIER_CHANCE) {
+      const at = barrierSpot(this.track);
+      if (at !== null) {
+        this.barrier = new Barrier(this.track, at);
+        if (cartoon) setToon(this.barrier.group, true);
+        this.scene.scene.add(this.barrier.group);
+      }
+    }
     for (const [i, audio] of this.audios.entries()) {
       audio.unlock();
       if (this.racers[i]?.profile.ability === 'ice-queen') audio.loadElzaMusic();
+      if (i === 0 && this.barrier && this.racers.some((racer) => racer.driverId === 'janka')) audio.loadPokemonMusic();
       audio.setVehicleSound(this.racers[i]?.rig.vehicle.sound ?? 'scooter');
     }
     // One loudspeaker for both players, through the first player's audio (it plays unpanned).
@@ -296,7 +324,8 @@ export class VersusRace implements RaceWorld, BotSenses {
     if (this.disposed) return;
     if (this.menu) {
       this.navigateMenu(devices);
-      this.draw(0);
+      if (this.match) this.drawArena(0);
+      else this.draw(0);
       return;
     }
     for (const racer of this.racers) {
@@ -310,7 +339,7 @@ export class VersusRace implements RaceWorld, BotSenses {
         this.pause(`${racer.name}: pripoj ${devices.name(racer.device).toLowerCase()} a stlač na ňom tlačidlo.`);
         return;
       }
-      if (this.state !== 'racing' || racer.kart.finished) continue;
+      if (this.state !== 'racing' || racer.kart.finished || this.match) continue;
       if (presses.weaponNext) racer.loadout.next();
       if (presses.weaponFire && !racer.loadout.fire(racer, this)) {
         this.hud.deny(racer);
@@ -339,6 +368,14 @@ export class VersusRace implements RaceWorld, BotSenses {
       if (this.time > 0.8) this.hud.setCountdown(null);
     }
 
+    if (this.match) {
+      if (this.match.frame(dt, devices)) this.endMatch();
+      else {
+        this.drawArena(dt);
+        return;
+      }
+    }
+
     for (const [racer, bot] of this.bots) bot.update(dt, this.state === 'racing' && !racer.kart.finished);
 
     this.remainder += dt;
@@ -365,6 +402,7 @@ export class VersusRace implements RaceWorld, BotSenses {
       this.audios[racer.index]?.crash(false);
     });
     this.scene.updateHazards(this.racers, this.clock);
+    this.updateBarrier(dt);
     this.rank();
 
     if (this.state === 'racing') {
@@ -379,6 +417,10 @@ export class VersusRace implements RaceWorld, BotSenses {
     for (const racer of this.racers) {
       const input = this.bots.get(racer)?.input ?? devices.input(racer.device);
       const events = racer.kart.step(dt, input, running);
+      if (this.barrier?.restrain(racer.kart)) {
+        racer.rig.shake = 0.4;
+        this.audios[racer.index]?.crash(false);
+      }
       for (const event of events) {
         if (event === 'crash') {
           racer.crashes++;
@@ -434,6 +476,92 @@ export class VersusRace implements RaceWorld, BotSenses {
         }
       }
     }
+  }
+
+  /**
+   * The barrier stays down until both racers are there: within BARRIER_WAIT of each other they play a
+   * minigame for who goes first; if the other is later than that, it simply opens for the first.
+   */
+  private updateBarrier(dt: number) {
+    const barrier = this.barrier;
+    if (!barrier) return;
+    barrier.update(dt, this.clock);
+    if (barrier.state !== 'down' || this.state !== 'racing') return;
+    for (const racer of this.racers) {
+      if (barrier.arrived[racer.index] === null && barrier.reached(racer.kart.at)) {
+        barrier.arrived[racer.index] = this.time;
+        if (!this.racers.every((other) => barrier.arrived[other.index] !== null)) {
+          this.say(racer, 'Rampa! Čakám na súpera…', BARRIER_WAIT);
+        }
+      }
+    }
+    const [first, second] = barrier.arrived;
+    if (first !== null && second !== null) {
+      // Whoever waited a while gets a small head start in the game.
+      const early = Math.abs(first - second) < 0.6 ? null : first < second ? 0 : 1;
+      this.startMatch(barrier, early);
+    } else {
+      const waiting = first ?? second;
+      if (waiting !== null && this.time - waiting > BARRIER_WAIT) {
+        barrier.state = 'up';
+        const racer = this.racers[first !== null ? 0 : 1];
+        this.say(racer, 'Súper nikde, idem ďalej!', 1.6);
+      }
+    }
+  }
+
+  private startMatch(barrier: Barrier, early: 0 | 1 | null) {
+    barrier.state = 'busy';
+    for (const racer of this.racers) {
+      // Abilities end first, so their drivers and vehicles are the racers' own again.
+      racer.loadout.cancel();
+      // The waiting line is over.
+      this.say(racer, '', 0);
+      racer.kart.speed = 0;
+      racer.kart.boosting = false;
+    }
+    for (const audio of this.audios) audio.stopEngines();
+    const context: ArenaContext = {
+      stage: new Group(),
+      barrier,
+      drivers: [this.racers[0].rig.driver, this.racers[1].rig.driver],
+      racers: [this.racers[0], this.racers[1]],
+      halfWidth: barrier.halfWidth,
+      cartoon: this.cartoon,
+      early,
+    };
+    const game = arenaGames[Math.floor(Math.random() * arenaGames.length)](context);
+    this.root.classList.add('vs-arena-on');
+    this.match = new ArenaMatch(game, context, this.audios[0], this.root);
+  }
+
+  private endMatch() {
+    const match = this.match;
+    const barrier = this.barrier;
+    if (!match || !barrier) return;
+    const loser = match.winner === null ? null : this.racers[1 - match.winner];
+    match.dispose();
+    this.match = null;
+    this.root.classList.remove('vs-arena-on');
+    barrier.state = 'up';
+    if (loser) {
+      // The loser drives off dazed.
+      loser.kart.stunned = Math.max(loser.kart.stunned, LOSER_DAZE);
+      loser.kart.recovery = Math.max(loser.kart.recovery, 0.8);
+      this.say(loser, 'Točí sa mi hlava… 💫', LOSER_DAZE);
+    }
+    for (const racer of this.racers) racer.snapCamera = true;
+  }
+
+  private drawArena(dt: number) {
+    const match = this.match!;
+    for (const racer of this.racers) racer.rig.update(dt, racer.kart, this.clock);
+    this.barrier?.update(dt, this.clock);
+    const canvas = this.world.renderer.domElement;
+    match.frameCamera(canvas.clientWidth / Math.max(1, canvas.clientHeight), dt);
+    const focus = this.barrier!.toWorld(0, 0, match.game.focusZ ?? ARENA_Z);
+    this.scene.renderArena(this.world.renderer, match.camera, focus, this.clock);
+    this.hud.setCountdown(null);
   }
 
   /** Finishing time with a second off for every egg; null until the racer is home. */
@@ -613,6 +741,8 @@ export class VersusRace implements RaceWorld, BotSenses {
     if (this.disposed) return;
     this.disposed = true;
     this.closeMenu();
+    this.match?.dispose();
+    this.match = null;
     for (const racer of this.racers) racer.loadout.cancel();
     for (const entity of this.entities) entity.dispose();
     this.entities = [];
