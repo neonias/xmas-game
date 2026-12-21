@@ -825,6 +825,49 @@ kbd {
   gap: 9px;
   margin-top: 20px;
 }
+/* Icons of the options menu: symbols from the sprite in index.html, ink in currentColor, details in --accent. */
+.icon-sprite {
+  position: absolute;
+  overflow: hidden;
+}
+.game-options .action,
+.game-options .reward {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.game-options .action {
+  --accent: #b3473e;
+}
+.game-options .action.secondary {
+  --accent: var(--gold);
+}
+.game-options .reward {
+  align-items: flex-start;
+  gap: 12px;
+  --accent: #f2f0e0;
+}
+.menu-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+.game-options .action.secondary .menu-icon {
+  width: 18px;
+  height: 18px;
+}
+.game-options .reward .menu-icon {
+  width: 38px;
+  height: 38px;
+  color: var(--gold);
+}
+.theme-icon {
+  flex: none;
+  width: 64px;
+  height: 50px;
+  border-radius: 8px;
+}
 @media (max-width: 550px) {
   .driver-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
