@@ -388,7 +388,7 @@ function makeMayorBillboard(winter: boolean, cartoon = false) {
     ctx.font = 'bold 50px Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Šťastná je tá dedina,', posterWidth / 2, posterHeight + 44);
+    ctx.fillText('Veselá je dedina,', posterWidth / 2, posterHeight + 44);
     ctx.fillText('ktorá volí Andina!', posterWidth / 2, posterHeight + 103);
     if (cartoon) {
       drawCartoonPoster(ctx, posterWidth, posterHeight);

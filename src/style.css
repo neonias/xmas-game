@@ -1957,3 +1957,79 @@ body.secret-locked #game {
 .fight-briefing button {
   margin-top: 8px;
 }
+
+/* The hidden menu's "?" next to the level replays, once the story is done */
+.level-replay button.secret-menu {
+  position: relative;
+  overflow: visible;
+  border-color: #f5cb79;
+  background: radial-gradient(circle at 35% 28%, #7a5bc4 0%, #3b2a72 55%, #221846 100%);
+  box-shadow: 0 0 10px #b79cff55, inset 0 0 6px #f5cb7944;
+}
+.level-replay button.secret-menu:hover {
+  border-color: #fff0b8;
+  background: radial-gradient(circle at 35% 28%, #8d6fd8 0%, #47338a 55%, #2a1d56 100%);
+}
+.replay-secret {
+  position: relative;
+}
+.replay-secret::before {
+  content: '?';
+  display: block;
+  font: 900 27px/1 Georgia, 'Times New Roman', serif;
+  color: #f5cb79;
+  background: linear-gradient(180deg, #fff6cf 0%, #f5cb79 55%, #d88b2a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 4px #f5cb7999);
+  transform: rotate(-9deg);
+  animation: secret-wobble 3.2s ease-in-out infinite;
+}
+.replay-secret::after {
+  content: '✦';
+  position: absolute;
+  top: -9px;
+  right: -12px;
+  font-size: 11px;
+  color: #fff3b5;
+  text-shadow: 0 0 6px #fff3b5;
+  animation: secret-twinkle 1.6s ease-in-out infinite;
+}
+@keyframes secret-wobble {
+  0%, 100% { transform: rotate(-9deg) translateY(0); }
+  50% { transform: rotate(7deg) translateY(-2px); }
+}
+@keyframes secret-twinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.7); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .replay-secret::before,
+  .replay-secret::after { animation: none; }
+}
+
+/* Under the exhaust: "… and that's not all" */
+.exhaust-more {
+  margin: 12px 0 4px;
+  text-align: center;
+  font-style: italic;
+  font-size: 0.92rem;
+  opacity: 0.85;
+}
+.exhaust-more-button {
+  display: block;
+  margin: 0 auto;
+  padding: 5px 14px;
+  border: 1px solid #f5cb79aa;
+  border-radius: 999px;
+  background: #3b2a72;
+  color: #fff0c4;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.exhaust-more-button:hover {
+  background: #4d3890;
+  border-color: #fff0b8;
+}

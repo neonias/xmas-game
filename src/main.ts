@@ -81,6 +81,7 @@ const closeInventoryButton = element<HTMLButtonElement>('close-inventory');
 const inventoryTools = [...inventory.querySelectorAll<HTMLButtonElement>('button[data-tool]')];
 const soundButton = element<HTMLButtonElement>('sound');
 const replayNav = element('level-replay');
+const secretMenuButton = element<HTMLButtonElement>('secret-menu');
 const cakeOverlay = element('cake-game');
 const moatHud = element('moat-hud');
 const moatCue = element('moat-cue');
@@ -507,6 +508,8 @@ function visual(next: Screen, camera: Shot) {
     (next === 'welcome' && isComplete(checkpoint)) ||
     (next === 'paused' && !!replay);
   replayNav.hidden = !showReplay;
+  // The hidden menu's "?" once the whole story is done (the gift opened).
+  secretMenuButton.hidden = checkpoint.phase !== 'revealed';
   game.classList.toggle('has-level-replay', showReplay);
   panel.hidden = riding || cutscene || cakeGame || moat;
   cakeOverlay.hidden = !cakeGame;
@@ -669,6 +672,16 @@ function overlay(
       stage.remove();
       console.warn('3D náhľad výfuku sa nepodarilo zobraziť.', error);
     }
+    // A wink towards the hidden menu.
+    const more = document.createElement('p');
+    more.className = 'exhaust-more';
+    more.textContent = '… a to nie je všetko';
+    const show = document.createElement('button');
+    show.type = 'button';
+    show.className = 'exhaust-more-button';
+    show.textContent = 'Ukáž mi viac';
+    show.addEventListener('click', openGameOptions);
+    content.append(more, show);
   }
   if (actions.length) {
     const group = document.createElement('div');
@@ -1927,6 +1940,7 @@ canvas.addEventListener('click', (event) => {
 });
 pauseButton.addEventListener('click', pause);
 element('game-options-versus').addEventListener('click', () => openVersus('duel'));
+secretMenuButton.addEventListener('click', openGameOptions);
 element('game-options-solo').addEventListener('click', () => openVersus('solo'));
 element('fight-jump').addEventListener('click', fightJump);
 element('fight-swing').addEventListener('click', fightSwing);
