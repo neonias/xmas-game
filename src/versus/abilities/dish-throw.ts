@@ -9,7 +9,7 @@ const RELEASE = 0.32;
 export const dishThrow: AbilityDef = {
   id: 'dish-throw',
   name: 'Hádže riad',
-  icon: '🍽️',
+  icon: 'ab-dishes',
   description: 'Hodí tri taniere dopredu. Zásah súpera spomalí, črepy na ceste tiež.',
   cooldown: 9,
   start(owner, world) {

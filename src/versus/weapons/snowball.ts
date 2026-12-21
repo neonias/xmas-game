@@ -6,7 +6,7 @@ import type { WeaponDef } from './weapon';
 export const snowball: WeaponDef = {
   id: 'snowball',
   name: 'Snehová guľa',
-  icon: '❄️',
+  icon: 'wp-snowball',
   tier: 'basic',
   cooldown: 6,
   fire(owner, world) {

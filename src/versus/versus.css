@@ -351,6 +351,18 @@
 .vs-slot.active .vs-slot-icon {
   font-size: 2rem;
 }
+/* Drawn icons (see icon.ts), sized by the font size so the active slot shows them larger. */
+.vs-slot-icon .vs-icon {
+  display: block;
+  width: 1.25em;
+  height: 1.25em;
+}
+.vs-card small .vs-icon {
+  width: 1.4em;
+  height: 1.4em;
+  margin-right: 5px;
+  vertical-align: -0.38em;
+}
 .vs-slot-charge {
   position: absolute;
   left: 0;

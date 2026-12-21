@@ -4,6 +4,7 @@ import type { World } from '../world';
 import { abilities } from './abilities';
 import type { DeviceId, Devices } from './devices';
 import { formatTime, playerColors } from './hud';
+import { icon } from './icon';
 import type { LobbyResult } from './lobby';
 import { vehicleProfile, versusDriverIds, versusDrivers, versusVehicleIds } from './profiles';
 import { recordTime } from './race';
@@ -151,7 +152,8 @@ export class SoloLobby {
     });
   }
 
-  private card(column: HTMLElement, kind: 'driver' | 'vehicle', id: string, title: string, text: string, choosing: boolean) {
+  /** `iconId` puts the icon of an ability or slick before the text. */
+  private card(column: HTMLElement, kind: 'driver' | 'vehicle', id: string, title: string, text: string, choosing: boolean, iconId?: string) {
     const card = el('div', `vs-card ${choosing ? 'choosing' : ''}`, column);
     const picture = this.portraits.get(`${kind}:${id}`);
     if (picture) {
@@ -161,7 +163,8 @@ export class SoloLobby {
     }
     const body = el('div', '', card);
     el('strong', '', body, choosing ? `◀ ${title} ▶` : title);
-    el('small', '', body, text);
+    const line = el('small', '', body, text);
+    if (iconId) line.prepend(icon(iconId));
   }
 
   private render(devices: Devices) {
@@ -177,10 +180,10 @@ export class SoloLobby {
     el('p', 'vs-device', mine, `${keyboard ? '⌨️' : '🎮'} ${devices.name(this.device)}`);
     const driver = versusDrivers[this.driverId];
     const ability = abilities[driver.ability];
-    this.card(mine, 'driver', this.driverId, drivers[this.driverId].name, `${ability.icon} ${ability.name}: ${ability.description}`, this.step === 'driver');
+    this.card(mine, 'driver', this.driverId, drivers[this.driverId].name, `${ability.name}: ${ability.description}`, this.step === 'driver', ability.icon);
     if (this.step !== 'driver') {
       const slick = slickWeapon(vehicleProfile(this.vehicleId).slick);
-      this.card(mine, 'vehicle', this.vehicleId, vehicles[this.vehicleId].name, `${slick.icon} Nástraha: ${slick.name}`, this.step === 'vehicle');
+      this.card(mine, 'vehicle', this.vehicleId, vehicles[this.vehicleId].name, `Nástraha: ${slick.name}`, this.step === 'vehicle', slick.icon);
     }
     if (this.step === 'driver' || this.step === 'vehicle') el('p', 'vs-step-keys', mine, keys);
     else el('p', 'vs-ready', mine, '✔ Pripravený');
@@ -192,7 +195,7 @@ export class SoloLobby {
     } else {
       const rival = versusDrivers[this.opponent];
       const rivalAbility = abilities[rival.ability];
-      this.card(theirs, 'driver', this.opponent, drivers[this.opponent].name, `${rivalAbility.icon} ${rivalAbility.name}: ${rivalAbility.description}`, this.step === 'opponent');
+      this.card(theirs, 'driver', this.opponent, drivers[this.opponent].name, `${rivalAbility.name}: ${rivalAbility.description}`, this.step === 'opponent', rivalAbility.icon);
       this.card(theirs, 'vehicle', rival.defaultVehicle, vehicles[rival.defaultVehicle].name, 'Jazdí na svojom vozidle.', false);
       if (this.step === 'opponent') el('p', 'vs-step-keys', theirs, keys);
       else el('p', 'vs-ready', theirs, '✔ Pripravený');

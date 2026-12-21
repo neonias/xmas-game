@@ -540,7 +540,7 @@ function transform(owner: Racer, world: RaceWorld) {
 export const iceQueen: AbilityDef = {
   id: 'ice-queen',
   name: 'Elza',
-  icon: '❄️',
+  icon: 'ab-elza',
   description: 'Na 7 sekúnd sa zmení na Elzu, pred sebou vyčaruje ľad a kĺže sa po ňom rýchlejšie.',
   cooldown: 14,
   start: transform,

@@ -364,7 +364,7 @@ function transform(owner: Racer, world: RaceWorld) {
 export const forklift: AbilityDef = {
   id: 'forklift',
   name: 'Vysokozdvižný vozík',
-  icon: '🏗️',
+  icon: 'ab-forklift',
   description: 'Na 7 sekúnd sa jej vozidlo zmení na vysokozdvižný vozík, ktorý ide rýchlejšie ako s nitrom.',
   cooldown: 14,
   start: transform,

@@ -10,7 +10,7 @@ const BACK = 0.45;
 export const musclePush: AbilityDef = {
   id: 'muscle-push',
   name: 'Svalová sila',
-  icon: '💪',
+  icon: 'ab-muscle',
   description: 'Nafúkne svaly, zoskočí a 5 sekúnd tlačí vozidlo rýchlejšie. Kaluže jej neublížia.',
   cooldown: 11,
   canUse(owner) {

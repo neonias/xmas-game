@@ -47,7 +47,7 @@ function exitPoint(owner: Racer, world: RaceWorld, entry: number) {
 export const teleport: AbilityDef = {
   id: 'teleport',
   name: 'Teleport',
-  icon: '🌀',
+  icon: 'ab-teleport',
   description: 'Vyčaruje dva portály, bližší asi 20 – 30 metrov pred sebou, a cez neho sa prenesie do vzdialenejšieho, o 35 metrov ďalej.',
   cooldown: 12,
   canUse(owner, world) {

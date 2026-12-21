@@ -5,9 +5,9 @@ import { Trap } from './projectiles';
 import type { WeaponDef } from './weapon';
 
 const looks: Record<SlickKind, { name: string; icon: string }> = {
-  oil: { name: 'Olejová škvrna', icon: '🛢️' },
-  dust: { name: 'Kopa prachu', icon: '💨' },
-  rainbow: { name: 'Dúhová mláka', icon: '🌈' },
+  oil: { name: 'Olejová škvrna', icon: 'sl-oil' },
+  dust: { name: 'Kopa prachu', icon: 'sl-dust' },
+  rainbow: { name: 'Dúhová mláka', icon: 'sl-rainbow' },
 };
 
 /** The trap a vehicle drops behind it. Every kind makes a rival slide; dust also clouds their view. */

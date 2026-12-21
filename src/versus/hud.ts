@@ -2,6 +2,7 @@ import { Vector3, type Object3D } from 'three';
 import { drivers } from '../driver-options';
 import { vehicles } from '../vehicle-specs';
 import type { ScreenEffect } from './entities';
+import { icon } from './icon';
 import type { Racer } from './racer';
 
 export const playerColors = ['#ef5b4c', '#4c9bef'] as const;
@@ -94,7 +95,7 @@ class PlayerHud {
       this.slots.replaceChildren(
         ...view.map((slot) => {
           const node = el('div', `vs-slot vs-slot-${slot.kind}`);
-          el('span', 'vs-slot-icon', node, slot.icon);
+          el('span', 'vs-slot-icon', node).append(icon(slot.icon));
           el('i', 'vs-slot-charge', node);
           el('b', 'vs-slot-count', node);
           return node;

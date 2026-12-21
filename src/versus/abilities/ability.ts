@@ -17,6 +17,7 @@ export interface AbilityRun {
 export type AbilityDef = {
   id: AbilityId;
   name: string;
+  /** Its icon in the HUD slot and the lobby: a symbol of the sprite in app/index.html (see ../icon.ts). */
   icon: string;
   /** One sentence for the lobby. */
   description: string;

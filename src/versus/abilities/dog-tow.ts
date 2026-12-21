@@ -13,7 +13,7 @@ const up = new Vector3(0, 1, 0);
 export const dogTow: AbilityDef = {
   id: 'dog-tow',
   name: 'Pes na lane',
-  icon: '🐕',
+  icon: 'ab-dog-tow',
   description: 'Zapíska, pribehne pes a 5 sekúnd ho ťahá na lane rýchlejšie.',
   cooldown: 11,
   start(owner, world) {

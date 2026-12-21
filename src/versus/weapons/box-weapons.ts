@@ -7,7 +7,7 @@ import type { WeaponDef } from './weapon';
 export const homing: WeaponDef = {
   id: 'homing',
   name: 'Navádzaná guľa',
-  icon: '☄️',
+  icon: 'wp-homing',
   tier: 'box',
   charges: 1,
   fire(owner, world) {
@@ -38,7 +38,7 @@ export const homing: WeaponDef = {
 export const megaNitro: WeaponDef = {
   id: 'mega-nitro',
   name: 'Mega nitro',
-  icon: '🚀',
+  icon: 'wp-nitro',
   tier: 'box',
   charges: 1,
   fire(owner, world) {

@@ -13,7 +13,7 @@ const BEHIND_LINES = ['Pozor, tu kvitne!', 'Nechám vám tu kvietok!'];
 export const flowerSeed: AbilityDef = {
   id: 'flower-seed',
   name: 'Semienko',
-  icon: '🌱',
+  icon: 'ab-seed',
   description:
     'Hodí semienko pred súpera (keď vedie, tak dozadu). Vyrastie kvet cez pol cesty a kto doň vbehne, toho chápadlami na chvíľu podrží.',
   cooldown: 13,

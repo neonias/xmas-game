@@ -4,6 +4,7 @@ import type { World } from '../world';
 import { abilities } from './abilities';
 import type { DeviceId, Devices } from './devices';
 import { playerColors, formatTime } from './hud';
+import { icon } from './icon';
 import { vehicleProfile, versusDriverIds, versusDrivers, versusVehicleIds } from './profiles';
 import type { PlayerSetup } from './race';
 import { recordTime } from './race';
@@ -222,7 +223,7 @@ export class Lobby {
       }
       const driverText = el('div', '', driverCard);
       el('strong', '', driverText, `${side.step === 'driver' ? '◀ ' : ''}${drivers[driverId].name}${side.step === 'driver' ? ' ▶' : ''}`);
-      el('small', '', driverText, `${ability.icon} ${ability.name}: ${ability.description}`);
+      el('small', '', driverText, `${ability.name}: ${ability.description}`).prepend(icon(ability.icon));
 
       if (side.step !== 'driver') {
         const vehicleId = this.vehicleId(side);
@@ -236,7 +237,7 @@ export class Lobby {
         }
         const vehicleText = el('div', '', vehicleCard);
         el('strong', '', vehicleText, `${side.step === 'vehicle' ? '◀ ' : ''}${vehicles[vehicleId].name}${side.step === 'vehicle' ? ' ▶' : ''}`);
-        el('small', '', vehicleText, `${slick.icon} Nástraha: ${slick.name}`);
+        el('small', '', vehicleText, `Nástraha: ${slick.name}`).prepend(icon(slick.icon));
       }
       if (side.step === 'ready') el('p', 'vs-ready', column, '✔ Pripravený');
       const keyboard = side.device === 'keyboard';

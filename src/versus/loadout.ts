@@ -10,6 +10,7 @@ export type Slot =
 
 /** What the HUD shows for one slot. */
 export type SlotView = {
+  /** Symbol id of the icon (see icon.ts). */
   icon: string;
   name: string;
   active: boolean;
@@ -48,11 +49,10 @@ export class Loadout {
     return !!this.bonus;
   }
 
-  /** A weapon box: the bonus slot fills and becomes active. */
+  /** A weapon box: the bonus slot fills; the active slot stays, W/Y reaches the bonus. */
   grant(weapon: WeaponDef) {
     if (this.bonus) return false;
     this.bonus = { kind: 'bonus', weapon, charges: weapon.charges ?? 1 };
-    this.active = this.slots.length;
     return true;
   }
 

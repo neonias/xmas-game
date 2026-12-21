@@ -10,7 +10,7 @@ export const GAVEL_LINE = 'V mene Slovenskej republiky, stoj!';
 export const gavelThrow: AbilityDef = {
   id: 'gavel-throw',
   name: 'Kladivko',
-  icon: '🔨',
+  icon: 'ab-gavel',
   description: 'Hodí kladivko, ktoré si samo nájde súpera pred ním a na chvíľu ho zastaví.',
   cooldown: 10,
   start(owner, world) {
