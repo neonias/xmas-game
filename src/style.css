@@ -2033,3 +2033,91 @@ body.secret-locked #game {
   background: #4d3890;
   border-color: #fff0b8;
 }
+
+/* A newly earned achievement, briefly at the top */
+.achievement-toast {
+  position: absolute;
+  z-index: 6;
+  top: max(70px, calc(env(safe-area-inset-top) + 58px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 34px);
+  margin: 0;
+  padding: 9px 18px;
+  border: 1px solid #f5cb79;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #3b2a72f2, #1b3128f2);
+  color: #fff0c4;
+  font-weight: 800;
+  text-align: center;
+  box-shadow: 0 6px 22px #0007, 0 0 14px #f5cb7955;
+  pointer-events: none;
+}
+.achievement-toast.pop {
+  animation: achievement-pop 0.5s ease-out;
+}
+@keyframes achievement-pop {
+  from { transform: translateX(-50%) scale(1.25); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .achievement-toast.pop { animation: none; }
+}
+
+/* Achievements, in the hidden menu */
+.achievement-drivers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.achievement-drivers button {
+  display: grid;
+  padding: 5px 10px;
+  border: 1px solid #efd49b60;
+  border-radius: 9px;
+  background: #30493a;
+  color: var(--paper);
+  cursor: pointer;
+}
+.achievement-drivers button small {
+  opacity: 0.75;
+  font-size: 0.75rem;
+}
+.achievement-count {
+  margin: 12px 0 4px;
+  font-weight: 800;
+  color: #ffe4ab;
+}
+.achievement-list h3 {
+  margin: 14px 0 6px;
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fa9b68;
+}
+.achievement {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 10px;
+  margin-bottom: 5px;
+  border-radius: 10px;
+  background: #ffffff0a;
+  opacity: 0.6;
+}
+.achievement[data-earned] {
+  opacity: 1;
+  background: linear-gradient(90deg, #f5cb7926, #ffffff0a);
+  border: 1px solid #f5cb7955;
+}
+.achievement-icon {
+  font-size: 1.5rem;
+  text-align: center;
+}
+.achievement strong {
+  display: block;
+}
+.achievement small {
+  opacity: 0.8;
+}

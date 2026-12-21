@@ -34,6 +34,7 @@ type Puff = { mesh: Mesh; velocity: Vector3; time: number };
 
 /** A snowball fight over two snow walls: ↓ ducks behind yours and makes new snowballs. First to five hits wins. */
 export class SnowballFight implements ArenaGame {
+  readonly id = 'snowball';
   readonly title = 'Guľovačka';
   readonly goal = `Kto prvý trafí súpera ${TARGET}×, vyhráva. Pri kope gúľ ↓ skrčí za val a uguľuje nové gule.`;
   winner: 0 | 1 | null = null;

@@ -26,6 +26,7 @@ type Wrestler = {
 
 /** Sumo on the road: shove the other off into the ditch. ↓ braces you against their shove. */
 export class RoadSumo implements ArenaGame {
+  readonly id = 'sumo';
   readonly title = 'Sumo na ceste';
   readonly goal = 'Vytlač súpera z cesty do priekopy! E strčí, ↓ sa zaprie.';
   winner: 0 | 1 | null = null;

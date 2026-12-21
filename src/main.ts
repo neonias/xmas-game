@@ -7,6 +7,7 @@ import { renderCakes, type Cake } from './cake-art';
 import { ExhaustPreview } from './exhaust-preview';
 import { readGamepad } from './gamepad';
 import { drivers, loadDriverPreference, saveDriverPreference, type DriverId } from './driver-options';
+import { unlock } from './achievements';
 import { GameOptions } from './game-options';
 import { VersusMode, type VersusKind } from './versus/versus';
 import { secretGate } from './secret-gate';
@@ -82,6 +83,22 @@ const inventoryTools = [...inventory.querySelectorAll<HTMLButtonElement>('button
 const soundButton = element<HTMLButtonElement>('sound');
 const replayNav = element('level-replay');
 const secretMenuButton = element<HTMLButtonElement>('secret-menu');
+const achievementToast = element('achievement-toast');
+let toastTimer = 0;
+
+/** Unlocks achievements for the current driver and announces the new ones at the top of the screen. */
+function achieve(...ids: string[]) {
+  const titles = ids.flatMap((id) => unlock(world.driverId, id) ?? []);
+  if (!titles.length) return;
+  achievementToast.textContent = `🏆 Nový úspech: ${titles.join(' · ')}`;
+  achievementToast.hidden = false;
+  achievementToast.classList.remove('pop');
+  void achievementToast.offsetWidth;
+  achievementToast.classList.add('pop');
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (achievementToast.hidden = true), 4200);
+  audio.reward();
+}
 const cakeOverlay = element('cake-game');
 const moatHud = element('moat-hud');
 const moatCue = element('moat-cue');
@@ -903,6 +920,8 @@ function hearOffer() {
           const theme = world.currentTheme;
           cakes.open(themedCakes(theme), (homemade) => {
             cakeBite = { time: 0, homemade };
+            // The neighbour's own is the spoiled one.
+            if (!homemade) achieve('cake');
             visual('cake-bite', 'tasting');
           }, theme);
         },
@@ -948,6 +967,7 @@ function gift() {
 }
 function openGift() {
   if (checkpoint.phase !== 'gift') return;
+  achieve('story');
   if (replay) {
     checkpoint = replay.saved;
     replay = null;
@@ -1205,6 +1225,13 @@ function stepMoat(dt: number) {
     moatDogAsked = true;
     moatEncounter = new MoatEncounter(encounter.moat, false, world.driverId, true, 1.5);
   } else if (encounter.done) {
+    if (encounter.outcome === 'win') {
+      achieve(
+        'crocodile',
+        ...(encounter.finisher || encounter.ultKind ? ['crocodile-ult'] : []),
+        ...(encounter.playerHealth === PLAYER_HEALTH ? ['crocodile-flawless'] : []),
+      );
+    }
     moatEncounter = null;
     moatDogAsked = false;
     ride.splashMoat = null;
@@ -1265,6 +1292,7 @@ function arrived() {
   } else if (ride.leg === 'delivery') {
     const result = recordFinish(records, 'delivery', ride.elapsed, ride.clean);
     records = result.records;
+    achieve('pizza');
     commit({ phase: 'pizza-home', upgrade: null });
     pizzaHome(result.improved);
   } else if (ride.leg === 'eggs' && checkpoint.phase === 'eggs') {
@@ -1293,6 +1321,7 @@ function arrived() {
       checkpoint.pickup.clean && ride.clean,
     );
     records = result.records;
+    achieve('eggs', ...(ride.race && !ride.race.finished ? ['egg-race'] : []));
     commit({ phase: 'neighbor', upgrade: checkpoint.upgrade });
     ride.lane = -1.6;
     handoffTime = 0;

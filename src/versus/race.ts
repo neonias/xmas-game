@@ -1,5 +1,6 @@
 import { Group, type Object3D } from 'three';
 import { setToon } from '../cartoon-art';
+import { unlock } from '../achievements';
 import { dogFor, preloadDog } from '../dogs';
 import type { ScooterAudio } from '../audio';
 import { drivers, type DriverId } from '../driver-options';
@@ -540,6 +541,8 @@ export class VersusRace implements RaceWorld, BotSenses {
     const barrier = this.barrier;
     if (!match || !barrier) return;
     const loser = match.winner === null ? null : this.racers[1 - match.winner];
+    const winner = match.winner === null ? null : this.racers[match.winner];
+    const earned = winner && !winner.isBot ? unlock(winner.driverId, `arena-${match.game.id}`) : null;
     match.dispose();
     this.match = null;
     this.root.classList.remove('vs-arena-on');
@@ -550,6 +553,7 @@ export class VersusRace implements RaceWorld, BotSenses {
       loser.kart.recovery = Math.max(loser.kart.recovery, 0.8);
       this.say(loser, 'Točí sa mi hlava… 💫', LOSER_DAZE);
     }
+    if (winner && earned) this.say(winner, `🏆 ${earned}`, 3.5);
     for (const racer of this.racers) racer.snapCamera = true;
   }
 
@@ -644,6 +648,10 @@ export class VersusRace implements RaceWorld, BotSenses {
       saveRecord(this.track.id, time, solo);
       improved = true;
     }
+    // Achievements for a person who won: the track, and beating the computer.
+    const earned = winner && !winner.isBot && winner.finishTime !== null
+      ? [`race-${this.track.id}`, ...(solo ? ['race-computer'] : [])].flatMap((id) => unlock(winner.driverId, id) ?? [])
+      : [];
     const eggs = !!this.eggField;
     const rows = [...this.racers]
       .sort((a, b) => a.place - b.place)
@@ -660,7 +668,8 @@ export class VersusRace implements RaceWorld, BotSenses {
     this.openMenu({
       title,
       text: `<table class="vs-results"><thead><tr><th></th><th>Hráč</th><th>Čas</th>${eggs ? '<th>Vajíčka</th><th>Výsledok</th>' : ''}<th>Zásahy</th><th>Zásahy do neho</th><th>Nárazy</th></tr></thead><tbody>${rows}</tbody></table>
-        <p class="vs-record">${improved ? `🏅 Nový ${recordName.toLowerCase()}: ` : `${recordName}: `}${record !== null ? formatTime(record) : '—'}</p>`,
+        <p class="vs-record">${improved ? `🏅 Nový ${recordName.toLowerCase()}: ` : `${recordName}: `}${record !== null ? formatTime(record) : '—'}</p>${
+          earned.length ? `<p class="vs-record">🏆 Nový úspech: ${earned.join(' · ')}</p>` : ''}`,
       focus: 0,
       items: [
         { label: 'Odveta', action: () => this.finish('rematch') },

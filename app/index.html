@@ -96,6 +96,7 @@
       <div id="mayor-leaflet" class="mayor-leaflet" aria-hidden="true" hidden></div>
       <p id="race-banner" class="race-banner" role="status" hidden></p>
       <p id="notification" class="notification" role="status" hidden></p>
+      <p id="achievement-toast" class="achievement-toast" role="status" hidden></p>
       <section id="moat-hud" class="moat-hud" aria-label="Stretnutie pri priekope" hidden>
         <div id="fight-health" class="fight-health" hidden>
           <label><span id="fighter-name">Janko</span><meter id="janko-health" max="6" value="6"></meter></label>
@@ -169,6 +170,12 @@
           <button type="button" class="action" data-options-page="themes">Zmeniť prostredie</button>
           <button type="button" class="action" id="game-options-versus">Preteky pre dvoch</button>
           <button type="button" class="action" id="game-options-solo">Preteky proti počítaču</button>
+          <button type="button" class="action" data-options-page="achievements">🏆 Úspechy</button>
+        </div>
+        <div id="game-options-achievements" class="achievements" hidden>
+          <div class="achievement-drivers" role="tablist" aria-label="Postava"></div>
+          <p class="achievement-count"></p>
+          <div class="achievement-list"></div>
         </div>
         <div id="game-options-drivers" class="driver-tiles" hidden></div>
         <div id="game-options-vehicles" class="driver-tiles vehicle-tiles" hidden></div>

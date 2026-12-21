@@ -6,6 +6,7 @@ const PRESSES = 28;
 
 /** Each player cranks up their own arm of the barrier: alternate ← and → as fast as you can. */
 export class CrankRace implements ArenaGame {
+  readonly id = 'crank';
   readonly title = 'Kto skôr zdvihne rampu';
   readonly goal = 'Točte kľukou: striedajte ← a → čo najrýchlejšie!';
   /** The minigame happens at the barrier, not before it. */

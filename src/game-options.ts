@@ -1,16 +1,18 @@
+import { achievements, achievementTitle, earned, type AchievementGroup } from './achievements';
 import { driverIds, drivers, type DriverId } from './driver-options';
 import type { Upgrade } from './ride';
 import type { Theme } from './theme';
 import { vehicleIds, vehicles, type VehicleId } from './vehicle-specs';
 import type { World } from './world';
 
-type OptionsPage = 'menu' | 'drivers' | 'vehicles' | 'rewards' | 'themes';
+type OptionsPage = 'menu' | 'drivers' | 'vehicles' | 'rewards' | 'themes' | 'achievements';
 const titles: Record<OptionsPage, string> = {
   menu: 'Nastavenia',
   drivers: 'Vybrať vodiča',
   vehicles: 'Vybrať vozidlo',
   rewards: 'Zmeniť odmenu',
   themes: 'Zmeniť prostredie',
+  achievements: 'Úspechy',
 };
 
 export class GameOptions {
@@ -24,6 +26,7 @@ export class GameOptions {
     vehicles: this.dialog.querySelector<HTMLElement>('#game-options-vehicles')!,
     rewards: this.dialog.querySelector<HTMLElement>('#game-options-rewards')!,
     themes: this.dialog.querySelector<HTMLElement>('#game-options-themes')!,
+    achievements: this.dialog.querySelector<HTMLElement>('#game-options-achievements')!,
   };
   private readonly themeButtons = this.pages.themes.querySelectorAll<HTMLButtonElement>('[data-theme]');
   private readonly rewardLink = this.pages.menu.querySelector<HTMLButtonElement>('[data-options-page="rewards"]')!;
@@ -75,6 +78,8 @@ export class GameOptions {
         this.markReward(upgrade);
       });
     }
+    this.pages.menu.querySelector('[data-options-page="achievements"]')!.addEventListener('click', () =>
+      this.showAchievements(this.getWorld().driverId));
     this.back.addEventListener('click', () => this.showPage('menu'));
     this.dialog.querySelector('#game-options-close')!.addEventListener('click', () => this.dialog.close());
   }
@@ -116,6 +121,55 @@ export class GameOptions {
   private notice(text: string) {
     this.status.textContent = text;
     this.status.hidden = !text;
+  }
+
+  /** Every achievement for one character: earned ones with their date, the rest with how to get them. */
+  private showAchievements(driver: DriverId) {
+    const page = this.pages.achievements;
+    const own = earned(driver);
+    const tabs = page.querySelector<HTMLElement>('.achievement-drivers')!;
+    tabs.replaceChildren(...driverIds.map((id) => {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-pressed', String(id === driver));
+      tab.setAttribute('aria-selected', String(id === driver));
+      const count = achievements.filter((entry) => earned(id)[entry.id]).length;
+      tab.innerHTML = `<strong></strong><small>${count}/${achievements.length}</small>`;
+      tab.querySelector('strong')!.textContent = drivers[id].name;
+      tab.addEventListener('click', () => {
+        this.showAchievements(id);
+        page.querySelector<HTMLButtonElement>(`.achievement-drivers button:nth-child(${driverIds.indexOf(id) + 1})`)?.focus();
+      });
+      return tab;
+    }));
+    const done = achievements.filter((entry) => own[entry.id]).length;
+    page.querySelector<HTMLElement>('.achievement-count')!.textContent =
+      `${drivers[driver].name}: ${done} z ${achievements.length}${done === achievements.length ? ' – všetky! 🎉' : ''}`;
+    const groups = new Map<AchievementGroup, HTMLElement[]>();
+    for (const entry of achievements) {
+      const when = own[entry.id];
+      const item = document.createElement('div');
+      item.className = 'achievement';
+      item.toggleAttribute('data-earned', !!when);
+      const icon = document.createElement('span');
+      icon.className = 'achievement-icon';
+      icon.textContent = when ? entry.icon : '🔒';
+      const text = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = achievementTitle(entry, driver);
+      const detail = document.createElement('small');
+      detail.textContent = when ? `Získané ${new Date(when).toLocaleDateString('sk-SK')}` : entry.hint;
+      text.append(title, detail);
+      item.append(icon, text);
+      groups.set(entry.group, [...(groups.get(entry.group) ?? []), item]);
+    }
+    page.querySelector<HTMLElement>('.achievement-list')!.replaceChildren(...[...groups].flatMap(([group, items]) => {
+      const heading = document.createElement('h3');
+      heading.textContent = group;
+      return [heading, ...items];
+    }));
+    if (page.hidden) this.showPage('achievements');
   }
 
   private showVehicles() {

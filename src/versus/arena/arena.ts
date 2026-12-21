@@ -24,6 +24,8 @@ export type PlayerStatus = { value: number; max: number; text: string; charge?: 
 
 /** One barrier minigame. It owns the rules and poses the two drivers, which the arena has placed in its stage. */
 export interface ArenaGame {
+  /** For the achievements: 'arena-<id>'. */
+  readonly id: 'duel' | 'snowball' | 'crank' | 'sumo';
   readonly title: string;
   /** Where the camera looks, in the barrier's space along z; the fighters' line by default. */
   readonly focusZ?: number;

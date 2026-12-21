@@ -161,6 +161,7 @@ class UltProps {
 
 /** Sword fight: 16 lives each, block with ↓, jump with ↑, and an ultimate after three hits. */
 export class SwordDuel implements ArenaGame {
+  readonly id = 'duel';
   readonly title = 'Súboj mečmi';
   readonly goal = 'Zober súperovi všetkých 16 životov. ↓ blokuje, ↑ preskočí sek.';
   winner: 0 | 1 | null = null;
