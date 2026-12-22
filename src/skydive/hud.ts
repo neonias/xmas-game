@@ -77,7 +77,7 @@ class Half {
   private readonly name: HTMLElement;
   private readonly viewHint: HTMLElement;
 
-  constructor(parent: HTMLElement, index: 0 | 1) {
+  constructor(parent: HTMLElement, index: 0 | 1, private readonly scale: number) {
     this.node = el('div', `sd-half sd-half-${index}`, parent);
     this.node.style.setProperty('--player', jumperColors[index]);
     this.cloud = el('div', 'sd-cloud', this.node);
@@ -103,7 +103,7 @@ class Half {
   }
 
   update(height: number, danger: boolean, bearing: number | null, label: string, prompt: string) {
-    const metres = Math.max(0, Math.round((height * ALTITUDE_SCALE) / 10) * 10);
+    const metres = Math.max(0, Math.round((height * this.scale) / 10) * 10);
     this.altitude.textContent = `${metres.toLocaleString('sk-SK')} m`;
     this.node.classList.toggle('danger', danger);
     this.compass.hidden = bearing === null;
@@ -130,9 +130,10 @@ export class SkydiveHud {
   private readonly bubbles = new Map<string, Bubble>();
   private readonly bubbleLayer: HTMLElement;
 
-  constructor(parent: HTMLElement) {
+  /** `scale`: metres on the altimeter for one world unit of height. */
+  constructor(parent: HTMLElement, scale = ALTITUDE_SCALE) {
     this.root = el('div', 'sd-hud', parent);
-    this.halves = [new Half(this.root, 0), new Half(this.root, 1)];
+    this.halves = [new Half(this.root, 0, scale), new Half(this.root, 1, scale)];
     this.bubbleLayer = el('div', 'sd-bubbles', this.root);
     this.banner = el('div', 'sd-banner', this.root);
     this.timer = el('div', 'sd-timer', this.root);

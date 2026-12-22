@@ -78,6 +78,30 @@ Darček k poukážke do veterného tunela. Samostatný režim pre dvoch hráčov
 - **A:** celý hrateľný priebeh; Mimu dočasne zastupuje existujúca postava.
 - **B:** 3D model Mimy (`tools/build-mima.mjs` podľa `pictures/for-3d-generation/mima.png`), doladenie.
 
+## Úprava: náklon podľa ovládania
+Postava sa nakláňa podľa toho, kam ju hráč riadi, aby bolo vidieť, čo robí:
+| Ovládanie | Náklon postavy |
+|---|---|
+| dopredu ↑ | trochu dole (hlavou dopredu) |
+| dozadu ↓ (brzda) | dozadu |
+| doľava ← | doľava |
+| doprava → | doprava |
+
+- Platí vo voľnom páde aj pod padákom. Pod padákom je náklon menší a padák sa nakloní s postavou, akoby sa hojdala.
+- Kód je v `src/skydive/jumper.ts` (`update`). Náklon do strán (`bank`) tam už je, len slabý; náklon dopredu a dozadu je len vo voľnom páde a skokovo (`push * 0.15`). Treba:
+  - náklon dopredu a dozadu plynulo (`damp`), ako náklon do strán, zhruba 0,3 rad vo voľnom páde a 0,2 rad pod padákom;
+  - náklon do strán zväčšiť a overiť, že ide na správnu stranu z pohľadu kamery za postavou;
+  - pod padákom nakloniť aj vrchlík (menej ako postavu);
+  - pri pózach `ride`, `land`, `hay` a pri točení (`flail`, `dizzy`) náklon nepoužiť.
+- Hotové (2026-12-22). Pôvodný náklon do strán išiel na opačnú stranu a vo voľnom páde postavu skôr otáčal, oboje je opravené.
+
+## Úprava: kratší voľný pád, podprsenka, babka sa zastaví (2026-12-22)
+- Voľný pád je kratší (husi dve vlny namiesto troch) a padák otvárajú obaja naraz. Padáky sa otvoria asi 20 s po výskoku, nie až po podaní náhradného.
+- Padák sa vždy zamotá Paťovi. Mima nemá druhý padák: siahne si do šiat a podá mu nadrozmernú podprsenku (`src/skydive/bra-canopy.ts`, model z rogala). Pod padákmi je to pomalšie, aby sa dalo pri Paťovi vydržať.
+- Druhá porucha: praskne ramienko podprsenky a Paťo sa chytí Mimy (hlášky ako pri rogale). Rozhodnutie a koniec ostávajú.
+- Babka sa raz zastaví pred jedným z nich, otočená k nim, a kým dohovorí, visí na mieste. Keď predbieha Paťa, povie novú hlášku o tom, čo má nad hlavou.
+- Hlášky o anjelovi po záchrane sú preč.
+
 ## Stav implementácie (2026-12-22)
 - Hotové: celý priebeh od kabíny po oba konce (záchrana babkou, kopa sena), rozdelená obrazovka, HUD, bubliny, kruhové tlačidlo na podržanie, zvuky, úspechy, model Mimy (`tools/build-mima.mjs` → `assets/mima.glb`, `assets/mima-cartoon.glb`).
 - Mima nie je medzi postavami príbehu (`DriverId`); model sa načítava len pre zoskok (`src/skydive/mima-model.ts`): `assets/other-sister-alternative.glb` (`tools/build-other-sister.mjs --mima`). Jej úspechy sa ukladajú pod kľúčom `mima`.

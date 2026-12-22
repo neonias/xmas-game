@@ -3,7 +3,7 @@ import { drivers, type DriverId } from './driver-options';
 /** Past tense for the driver: "Porazil" for him, "Porazila" for her. */
 type Verb = [male: string, female: string];
 
-export type AchievementGroup = 'Príbeh' | 'Preteky' | 'Pri rampe' | 'Zoskok';
+export type AchievementGroup = 'Príbeh' | 'Preteky' | 'Pri rampe' | 'Zoskok' | 'Rogalo';
 
 type Achievement = {
   id: string;
@@ -41,6 +41,10 @@ export const achievements: Achievement[] = [
   { id: 'skydive-hay', group: 'Zoskok', icon: '🌾', verb: ['Pristál', 'Pristála'], rest: 'v kope sena', hint: 'Pri zoskoku sa neodpojí nikto.' },
   { id: 'skydive-bullseye', group: 'Zoskok', icon: '🎯', verb: ['Pristál', 'Pristála'], rest: 'presne v strede terča', hint: 'Pristaň s padákom do stredu terča.' },
   { id: 'skydive-geese', group: 'Zoskok', icon: '🦆', verb: ['Uhol', 'Uhla'], rest: 'sa všetkým husiam', hint: 'Pri zoskoku sa nezraz so žiadnou husou.' },
+  { id: 'glide-sacrifice', group: 'Rogalo', icon: '🪁', verb: ['Pustil', 'Pustila'], rest: 'sa pri lete na rogale, aby druhý doletel domov', hint: 'Pri lete na rogale sa pusti, aby druhý pristál bezpečne.' },
+  { id: 'glide-hay', group: 'Rogalo', icon: '🌾', verb: ['Pristál', 'Pristála'], rest: 'v kope sena pri dome', hint: 'Pri lete na rogale sa nepustí nikto.' },
+  { id: 'glide-bullseye', group: 'Rogalo', icon: '🏠', verb: ['Pristál', 'Pristála'], rest: 'presne pred domom', hint: 'Pristaň s rogalom do stredu terča pred domom.' },
+  { id: 'glide-cave', group: 'Rogalo', icon: '🦇', verb: ['Preletel', 'Preletela'], rest: 'jaskyňou bez jediného nárazu', hint: 'Prejdi na rogale jaskyňou bez nárazu.' },
 ];
 
 export type AchievementId = (typeof achievements)[number]['id'];

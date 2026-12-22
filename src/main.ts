@@ -11,6 +11,7 @@ import { unlock } from './achievements';
 import { GameOptions } from './game-options';
 import { VersusMode, type VersusKind } from './versus/versus';
 import { SkydiveMode } from './skydive/skydive';
+import { glideKind } from './hangglide/glide';
 import { secretGate } from './secret-gate';
 import { loadThemePreference, saveThemePreference, type Theme } from './theme';
 import { loadVehiclePreference, saveVehiclePreference, vehicles, type VehicleId } from './vehicle-specs';
@@ -193,6 +194,11 @@ let shot: Shot = 'home';
 let world: World;
 let versus: VersusMode | undefined;
 let skydive: SkydiveMode | undefined;
+let glide: SkydiveMode | undefined;
+/** The skydive or the hang-glider flight, if one is running. */
+function flightActive() {
+  return !!skydive?.active || !!glide?.active;
+}
 const gameOptions = new GameOptions(() => world, changeDriver, changeReward, changeTheme, changeVehicle);
 let wasBoosting = false;
 let repaintUnderOptions = false;
@@ -378,7 +384,7 @@ function speakerPowered() {
 function syncSpeakerAudio() {
   audio.setSpeaker(
     speakerPowered(),
-    screen === 'paused' || gameOptions.dialog.open || document.hidden || !!versus?.active || !!skydive?.active,
+    screen === 'paused' || gameOptions.dialog.open || document.hidden || !!versus?.active || flightActive(),
   );
   syncFestiveMusic();
 }
@@ -490,12 +496,23 @@ function closedVersus() {
 function openSkydive() {
   if (!world) return;
   skydive ??= new SkydiveMode(world, audio, game, closedSkydive);
+  openFlight(skydive);
+}
+
+/** The hang-glider flight for Paťo and Mima, the skydive's alternative. */
+function openGlide() {
+  if (!world) return;
+  glide ??= new SkydiveMode(world, audio, game, closedSkydive, glideKind);
+  openFlight(glide);
+}
+
+function openFlight(mode: SkydiveMode) {
   if (gameOptions.dialog.open) gameOptions.dialog.close();
   if (screen === 'riding' || screen === 'moat') togglePause();
   clearInput();
   audio.stopEngines();
   game.toggleAttribute('data-skydive', true);
-  skydive.open();
+  mode.open();
   syncSpeakerAudio();
   syncFightAudio();
 }
@@ -1781,8 +1798,9 @@ function frame(now: number) {
     requestAnimationFrame(frame);
     return;
   }
-  if (skydive?.active) {
-    skydive.frame(document.hidden ? 0 : dt);
+  const flight = skydive?.active ? skydive : glide?.active ? glide : undefined;
+  if (flight) {
+    flight.frame(document.hidden ? 0 : dt);
     requestAnimationFrame(frame);
     return;
   }
@@ -2003,6 +2021,7 @@ element('game-options-versus').addEventListener('click', () => openVersus('duel'
 secretMenuButton.addEventListener('click', openGameOptions);
 element('game-options-solo').addEventListener('click', () => openVersus('solo'));
 element('game-options-skydive').addEventListener('click', openSkydive);
+element('game-options-glide').addEventListener('click', openGlide);
 element('fight-jump').addEventListener('click', fightJump);
 element('fight-swing').addEventListener('click', fightSwing);
 fightUlt.addEventListener('click', fightUltimate);
@@ -2037,7 +2056,7 @@ soundButton.addEventListener('click', () => {
   syncFightAudio();
 });
 window.addEventListener('keydown', (event) => {
-  if (versus?.active || skydive?.active) return;
+  if (versus?.active || flightActive()) return;
   if (event.code === 'Backquote' || event.key === '`') {
     event.preventDefault();
     if (!event.repeat) {

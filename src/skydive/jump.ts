@@ -29,10 +29,13 @@ import grannyBoy from '../../assets/audio/parachute-game/granny-boy-you-also-wen
 import grannyGirl from '../../assets/audio/parachute-game/granny-girl-you-also-went-for-butter.mp3';
 import grannyBag from '../../assets/audio/parachute-game/granny-full-bag-of-butter.mp3';
 import grannyHay from '../../assets/audio/parachute-game/granny-if-you-went-for-butter-with-me.mp3';
+import grannyAbove from '../../assets/audio/parachute-game/grann-whats-above-your-head.mp3';
 import voucher from '../../assets/skydive/hurricane-duo-voucher.webp';
 import type { World } from '../world';
 import type { DeviceId, Devices } from '../versus/devices';
 import type { Canopy } from './canopy';
+import { BraCanopy } from './bra-canopy';
+import { miniBra } from '../hangglide/glider';
 import { GooseFlock } from './geese';
 import { BroomGrandma } from './grandma';
 import { jumperColors, SkydiveHud } from './hud';
@@ -132,7 +135,7 @@ function instructor() {
 }
 
 /** A fat 3D arrow pointing along its +z, seen only by its own player (layer 2 + index). */
-function guideArrow(index: number) {
+export function guideArrow(index: number) {
   const g = new Group();
   const paint = new MeshStandardMaterial({ color: 0xffd34d, emissive: 0xc98a00, emissiveIntensity: 0.6, roughness: 0.4 });
   const edge = new MeshBasicMaterial({ color: 0x3a2a00, side: BackSide });
@@ -168,7 +171,7 @@ function targetBeacon() {
 }
 
 /** Short white streaks that fly with the wind, around one point. */
-class WindStreaks extends LineSegments {
+export class WindStreaks extends LineSegments {
   private readonly offsets: Float32Array;
   constructor() {
     const count = 140;
@@ -257,6 +260,9 @@ export class SkydiveJump {
   private grandmaCommitted = false;
   private grandmaPassed: boolean[] = [false, false];
   private grandmaHitBy: boolean[] = [false, false];
+  /** Grandma stops once in front of one of them, so they surely see her: when she began (-1 not yet, -2 done). */
+  private grandmaStopFrom = -1;
+  private grandmaSaidAbove = false;
   private readonly grandmaVelocity = new Vector3();
   private caught = false;
   private holds = [0, 0];
@@ -267,7 +273,6 @@ export class SkydiveJump {
   private rescueSpot = new Vector3(9, 0, 13);
   private rescueAngle = 0;
   private rescueStep = -1;
-  private rescueReply = 0;
   private grandmaLanded = false;
   private landedAt = -1;
   private landDistance: number | null = null;
@@ -327,7 +332,16 @@ export class SkydiveJump {
     this.instructor.position.copy(this.plane.instructorSpot);
     this.instructor.rotation.y = -Math.PI / 2;
     this.grandma.visible = false;
-    this.victim = Math.random() < 0.5 ? 0 : 1;
+    // Paťo's canopy always tangles; his spare is Mima's oversized bra, which she hands over.
+    this.victim = 0;
+    const pato = this.jumpers[0];
+    pato.root.remove(pato.reserve);
+    pato.reserve = new BraCanopy();
+    pato.reserve.position.y = 0.42;
+    pato.root.add(pato.reserve);
+    const mima = this.jumpers[1];
+    mima.pack.clear();
+    mima.pack.add(miniBra());
     this.placePlane(0);
     this.seatJumpers();
     for (const jumper of this.jumpers) jumper.update(0);
@@ -336,7 +350,7 @@ export class SkydiveJump {
     const canvas = renderer.domElement;
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     this.sounds.start();
-    this.sounds.load([grannyHurry, grannyOldDays, grannyBump, grannyBoy, grannyGirl, grannyBag, grannyHay]);
+    this.sounds.load([grannyHurry, grannyOldDays, grannyBump, grannyBoy, grannyGirl, grannyBag, grannyHay, grannyAbove]);
   }
 
   /**
@@ -666,15 +680,15 @@ export class SkydiveJump {
 
     if (this.phase === 'freefall') {
       for (const i of [0, 1] as const) prompts[i] = `${this.devices[i] === 'keyboard' ? '← →' : '◀ ▶'} otáčanie · ↑ dopredu · ↓ brzda`;
-      if (this.pt > 5) this.go('geese');
+      if (this.pt > 3.5) this.go('geese');
     }
 
     if (this.phase === 'geese') {
-      for (const t of [0.3, 4.5, 8.7]) if (this.at(t)) for (const i of [0, 1] as const) this.spawnFlock(i);
+      for (const t of [0.3, 4.6]) if (this.at(t)) for (const i of [0, 1] as const) this.spawnFlock(i);
       if (this.at(1.4)) this.say(1, lines.geeseSpotted, 2.8);
       if (this.at(3.6)) this.say(0, lines.geeseDodge, 2.8);
       for (const i of [0, 1] as const) prompts[i] = 'Pozor, husi! Uhni im.';
-      if (this.pt > 14) {
+      if (this.pt > 9.5) {
         this.flocks.forEach((flock) => flock.removeFromParent());
         this.flocks = [];
         this.go('deploy');
@@ -683,41 +697,46 @@ export class SkydiveJump {
 
     if (this.phase === 'deploy') {
       if (!this.opened) {
-        prompts[v] = `Otvor padák! Stlač ${this.key(v)}`;
-        prompts[o] = 'Ešte neotváraj…';
-        if (this.input(v).press || this.pt > 3.5) {
+        for (const i of [0, 1] as const) {
+          const jumper = this.jumpers[i];
+          if (!jumper.canopy && (this.input(i).press || this.pt > 3.5)) {
+            jumper.main.state = i === v ? 'tangled' : 'open';
+            jumper.canopy = jumper.main;
+            jumper.pose = 'canopy';
+            this.sounds.whump();
+          }
+          prompts[i] = jumper.canopy ? '' : `Otvor padák! Stlač ${this.key(i)}`;
+        }
+        if (this.jumpers.every((jumper) => jumper.canopy)) {
           this.opened = true;
-          const jumper = this.jumpers[v];
-          jumper.main.state = 'tangled';
-          jumper.canopy = jumper.main;
-          jumper.pose = 'canopy';
-          this.sounds.whump();
-          this.vyTarget = 14;
+          this.vyTarget = 10;
           this.pt = 0;
           this.lastPt = -1;
         }
       } else {
-        this.jumpers[v].main.inflate = Math.min(1, this.jumpers[v].main.inflate + dt * 1.5);
+        for (const jumper of this.jumpers) if (jumper.canopy) jumper.canopy.inflate = Math.min(1, jumper.canopy.inflate + dt * 1.5);
         if (this.at(0.7)) this.say(o, lines.tangled(v), 3.2);
-        if (this.at(3.4)) this.say(v, lines.borrow(v), 3.4);
+        if (this.at(3.4)) this.say(v, lines.spare, 3);
+        if (this.at(6.0)) this.say(o, lines.idea, 3);
         prompts[v] = 'Padák je zamotaný!';
-        prompts[o] = `Máš náhradný padák pre ${v === 0 ? 'Paťa' : 'Mimu'}!`;
-        if (this.pt > 4) {
-          this.jumpers[o].holdingPack = true;
-          this.go('handover');
-        }
+        prompts[o] = this.pt > 6 ? 'Máš nápad…' : '';
+        if (this.pt > 6.6) this.go('handover');
       }
     }
 
     if (this.phase === 'handover') {
       const giver = this.jumpers[o],
         taker = this.jumpers[v];
+      for (const jumper of this.jumpers) if (jumper.canopy) jumper.canopy.inflate = Math.min(1, jumper.canopy.inflate + dt * 1.5);
+      // Mima reaches into her clothes first.
+      giver.chestReach = MathUtils.smoothstep(this.pt, 0, 0.5) * (1 - MathUtils.smoothstep(this.pt, 0.9, 1.3));
+      giver.holdingPack = this.pt > 1.0;
       taker.dizzy = Math.max(taker.dizzy, 0.3);
       const gap = new Vector3().subVectors(taker.position, giver.position).setY(0);
-      const near = gap.length() < 3.2;
+      const near = gap.length() < 4.5;
       if (near && this.input(o).hold) this.handProgress += dt / 1.2;
       else this.handProgress = Math.max(0, this.handProgress - dt * (near ? 0.5 : 2));
-      if (near) this.hud.halves[o].ring.show(this.key(o), 'Podaj padák', this.handProgress);
+      if (near) this.hud.halves[o].ring.show(this.key(o), 'Podaj mu ju', this.handProgress);
       prompts[o] = near ? '' : `Doleť k ${v === 0 ? 'Paťovi' : 'Mime'}! Sleduj šípku.`;
       prompts[v] = `Počkaj na ${o === 0 ? 'Paťa' : 'Mimu'}… môžeš sa priblížiť.`;
       // They drift together a little by themselves, and more after a while, so the jump goes on.
@@ -739,7 +758,8 @@ export class SkydiveJump {
       const scale = tangled ? 0.35 : this.phase === 'exit' ? MathUtils.smoothstep(this.pt, 1, 2.5) : 1;
       jumper.steer = control.steer * scale;
       jumper.push = control.push * scale;
-      this.steerFreefall(jumper, dt, scale);
+      if (jumper.canopy && !tangled) this.steerCanopy(jumper, dt);
+      else this.steerFreefall(jumper, dt, scale);
     }
     this.keepApart();
     this.placeFalling(dt);
@@ -757,7 +777,9 @@ export class SkydiveJump {
 
   private steerCanopy(jumper: Jumper, dt: number) {
     jumper.heading -= jumper.steer * 1.1 * dt;
-    const speed = (8 + jumper.push * 2.5) * (1 - 0.65 * jumper.flare);
+    // Slow while flying to Paťo with the bra, or it is too hard to stay beside him.
+    const slow = this.phase === 'handover' ? 0.45 : 1;
+    const speed = (8 + jumper.push * 2.5) * (1 - 0.65 * jumper.flare) * slow;
     const want = jumper.forward().multiplyScalar(speed);
     jumper.velocity.lerp(want, 1 - Math.exp(-1.6 * dt));
   }
@@ -828,14 +850,13 @@ export class SkydiveJump {
     const taker = this.jumpers[v],
       giver = this.jumpers[o];
     giver.holdingPack = false;
-    this.say(o, lines.handOver, 3.2);
+    giver.chestReach = 0;
+    this.say(o, lines.dontLook, 2.6);
     this.sounds.ding();
-    // The tangled canopy is cut away and the spare one opens; the giver opens their own.
+    // The tangled canopy is cut away and the bra opens over Paťo.
     this.cutAway(taker.main, new Vector3(Math.random() - 0.5, 9, Math.random() - 0.5));
     taker.reserve.state = 'open';
     taker.canopy = taker.reserve;
-    giver.main.state = 'open';
-    giver.canopy = giver.main;
     for (const jumper of this.jumpers) jumper.pose = 'canopy';
     this.sounds.whump();
     this.vy = 9;
@@ -860,8 +881,10 @@ export class SkydiveJump {
       if (jumper.canopy) jumper.canopy.inflate = Math.min(1, jumper.canopy.inflate + dt * 0.9);
     }
     if (this.phase === 'calm') {
+      if (this.at(1.4)) this.say(0, lines.isThatABra, 3);
+      if (this.at(4.4)) this.say(1, lines.oversized, 3.4);
       for (const i of [0, 1] as const) prompts[i] = `${this.devices[i] === 'keyboard' ? '← →' : '◀ ▶'} zatáčanie · ↓ brzda · leť k terču`;
-      if (this.pt > 7) {
+      if (this.pt > 7.8) {
         this.startGrandma();
         this.go('grandma');
       }
@@ -869,7 +892,8 @@ export class SkydiveJump {
     if (this.phase === 'grandma') {
       this.flyGrandma(dt);
       for (const i of [0, 1] as const) prompts[i] = this.grandmaActive && !this.grandmaPassed[i] ? 'Pozor, babka na metle! Uhni jej.' : '';
-      if (!this.grandmaActive || this.pt > 24) {
+      if (this.at(0.6)) this.say(0, lines.fliesBetter, 2.6);
+      if (!this.grandmaActive || this.pt > 26) {
         this.grandma.visible = false;
         this.grandmaActive = false;
         this.windAngle = Math.random() * Math.PI * 2;
@@ -921,6 +945,8 @@ export class SkydiveJump {
     this.grandmaCommitted = false;
     this.grandmaPassed = [false, false];
     this.grandmaHitBy = [false, false];
+    this.grandmaStopFrom = -1;
+    this.grandmaSaidAbove = false;
     const toward = this.jumpers[this.grandmaTarget].position.clone().sub(this.grandma.position).setY(0).normalize();
     this.grandmaVelocity.copy(toward).multiplyScalar(26);
   }
@@ -932,7 +958,33 @@ export class SkydiveJump {
     const target = this.jumpers[this.grandmaTarget];
     const to = target.position.clone().sub(grandma.position).setY(0);
     const distance = to.length();
-    if (!allPassed) {
+    let hovering = false;
+    if (!allPassed && this.grandmaStopFrom !== -2) {
+      const passing = this.grandmaCommitted && to.dot(this.grandmaVelocity) < 0;
+      if (this.grandmaStopFrom === -1 && (distance < 15 || passing)) {
+        this.grandmaStopFrom = this.clock;
+        if (this.grandmaTarget === 0) this.sayAbove();
+      }
+      if (this.grandmaStopFrom >= 0) {
+        const stopped = this.clock - this.grandmaStopFrom;
+        if (stopped < 3 || (!this.grannyDone && stopped < 9)) {
+          // She brakes and hovers in front of them, facing them, and talks.
+          hovering = true;
+          // Ahead of them, where both can see her from behind their backs.
+          const spot = target.position.clone().addScaledVector(target.forward(), 6.5);
+          spot.y = this.alt + 1.4;
+          grandma.position.lerp(spot, 1 - Math.exp(-2.5 * dt));
+          this.grandmaVelocity.multiplyScalar(Math.exp(-4 * dt));
+        } else {
+          // Off again, past them to one side.
+          this.grandmaStopFrom = -2;
+          this.grandmaCommitted = true;
+          const toward = target.position.clone().sub(grandma.position).setY(0).normalize().applyAxisAngle(up, 0.55);
+          this.grandmaVelocity.copy(toward).multiplyScalar(26);
+        }
+      }
+    }
+    if (!allPassed && !hovering) {
       if (distance < 28) this.grandmaCommitted = true;
       if (!this.grandmaCommitted) {
         // Turns towards her target, but not too sharply.
@@ -949,6 +1001,7 @@ export class SkydiveJump {
       // Past her target: on to the other one.
       if (this.grandmaCommitted && to.dot(this.grandmaVelocity) < 0 && distance > 6) {
         this.grandmaPassed[this.grandmaTarget] = true;
+        if (this.grandmaTarget === 0) this.sayAbove();
         this.sounds.whoosh();
         this.grandmaCommitted = false;
         const next = this.other(this.grandmaTarget as 0 | 1);
@@ -957,10 +1010,11 @@ export class SkydiveJump {
     } else if (grandma.position.distanceTo(this.mid()) > 260) {
       this.grandmaActive = false;
     }
-    grandma.shout = MathUtils.damp(grandma.shout, distance < 60 && !allPassed ? 1 : 0, 4, dt);
+    grandma.shout = MathUtils.damp(grandma.shout, (distance < 60 && !allPassed) || hovering ? 1 : 0, 4, dt);
     grandma.position.addScaledVector(this.grandmaVelocity, dt);
-    grandma.position.y = MathUtils.damp(grandma.position.y, this.alt - 0.9, 2, dt);
-    grandma.rotation.y = Math.atan2(this.grandmaVelocity.x, this.grandmaVelocity.z);
+    if (!hovering) grandma.position.y = MathUtils.damp(grandma.position.y, this.alt - 0.9, 2, dt);
+    const face = target.position.clone().sub(grandma.position);
+    grandma.rotation.y = hovering ? Math.atan2(face.x, face.z) : Math.atan2(this.grandmaVelocity.x, this.grandmaVelocity.z);
     grandma.lookAt2(target.position);
     // Bumping into her.
     const body = grandma.position.clone().add(new Vector3(0, 0.9, 0));
@@ -978,12 +1032,20 @@ export class SkydiveJump {
     }
   }
 
+  /** Grandma about the bra over Paťo's head, once. */
+  private sayAbove() {
+    if (this.grandmaSaidAbove) return;
+    this.grandmaSaidAbove = true;
+    this.granny(lines.grandmaAbove, grannyAbove);
+  }
+
   // ——— Together: the second canopy fails, too fast, the decision ———
 
   private together(dt: number, prompts: [string, string]): string {
     this.split = this.blend = 1;
-    const a = this.victim,
-      b = this.other(a);
+    // Paťo's bra gives way (b) and he grabs Mima (a), who keeps her canopy.
+    const b = this.victim,
+      a = this.other(b);
     const holder = this.jumpers[a],
       hanger = this.jumpers[b];
     let center = '';
@@ -991,11 +1053,11 @@ export class SkydiveJump {
 
     if (this.phase === 'collapse') {
       if (this.at(0.05)) {
-        hanger.main.state = 'collapsing';
-        this.say(b, lines.vacuum, 3.2);
+        if (hanger.canopy) hanger.canopy.state = 'collapsing';
+        this.say(b, lines.again, 3.8);
         this.sounds.beep();
       }
-      if (this.at(2.2)) this.say(a, lines.grabMe, 2.6);
+      if (this.at(4.0)) this.say(a, lines.grabMe, 2.4);
       const gap = new Vector3().subVectors(hanger.position, holder.position).setY(0);
       if (!this.caught) {
         prompts[a] = `Prileť k ${b === 0 ? 'Paťovi' : 'Mime'}!`;
@@ -1005,9 +1067,9 @@ export class SkydiveJump {
         const step = gap.clone().normalize().multiplyScalar(Math.min(closing * dt, Math.max(0, gap.length() - 1)));
         hanger.position.addScaledVector(step, -0.5);
         holder.position.addScaledVector(step, 0.5);
-        if ((gap.length() < 3.5 && this.pt > 1.5) || this.pt > 12) {
+        if ((gap.length() < 3.5 && this.pt > 4.2) || this.pt > 12) {
           this.caught = true;
-          this.cutAway(hanger.main, new Vector3(0, 6, 0));
+          if (hanger.canopy) this.cutAway(hanger.canopy, new Vector3(0, 6, 0));
           hanger.canopy = null;
           hanger.pose = 'hang';
           this.sounds.bump();
@@ -1080,7 +1142,7 @@ export class SkydiveJump {
   private cut(index: 0 | 1) {
     this.cutIndex = index;
     this.sounds.snip();
-    const a = this.victim;
+    const a = this.other(this.victim);
     const holder = this.jumpers[a];
     const stay = this.jumpers[this.other(index)];
     const falling = this.jumpers[index];
@@ -1171,16 +1233,7 @@ export class SkydiveJump {
         this.granny(lines.rescueHold, grannyBag, { wait: Infinity });
         this.rescueStep = 0;
       }
-      // The rescued one thanks her once she has finished, and she answers.
-      if (this.rescueStep === 0 && t > 1 && this.grannyDone) {
-        this.rescueStep = 1;
-        this.say(c, lines.rescueAngel, 3);
-        this.rescueReply = this.clock + 3;
-      }
-      if (this.rescueStep === 1 && this.clock >= this.rescueReply) {
-        this.rescueStep = 2;
-        this.granny(lines.rescueRetired);
-      }
+      if (this.rescueStep === 0 && t > 1 && this.grannyDone) this.rescueStep = 2;
       // A slow spiral down to the meadow next to the target, long enough for the whole conversation.
       const span = 19;
       const u = Math.min(1, t / span);
@@ -1236,7 +1289,7 @@ export class SkydiveJump {
 
   private startHay() {
     this.cutIndex = null;
-    const holder = this.jumpers[this.victim];
+    const holder = this.jumpers[this.other(this.victim)];
     if (holder.canopy) holder.canopy.state = 'collapsing';
     for (const jumper of this.jumpers) jumper.pose = 'flail';
     this.say(0, 'Aaaaaa!', 2);
@@ -1251,7 +1304,7 @@ export class SkydiveJump {
       this.alt = Math.max(CENTER + 3, this.alt - this.vy * dt);
       for (const jumper of this.jumpers) {
         jumper.position.addScaledVector(jumper.velocity, dt);
-        jumper.position.y = this.alt + (jumper.index === this.victim ? 0 : -1.95);
+        jumper.position.y = this.alt + (jumper.index === this.other(this.victim) ? 0 : -1.95);
       }
       this.hud.setFade('#ffffff', MathUtils.smoothstep(this.pt, 1.0, 2.3));
       return;

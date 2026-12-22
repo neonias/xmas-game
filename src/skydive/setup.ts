@@ -32,10 +32,12 @@ export class SkydiveSetup {
     private readonly onStart: (devices: [DeviceId, DeviceId]) => void,
     private readonly onExit: () => void,
     previous?: [DeviceId, DeviceId],
+    title = 'Zoskok s padákom',
+    intro = 'Štyritisíc metrov, dvaja skokani, jeden terč. A možno aj babka.',
   ) {
     this.root = el('section', 'sd-panel sd-setup', parent);
-    el('h2', '', this.root, 'Zoskok s padákom');
-    el('p', 'sd-setup-intro', this.root, 'Štyritisíc metrov, dvaja skokani, jeden terč. A možno aj babka.');
+    el('h2', '', this.root, title);
+    el('p', 'sd-setup-intro', this.root, intro);
     this.deviceRow = el('div', 'vs-devices', this.root);
     const sides = el('div', 'vs-sides', this.root);
     this.columns = [0, 1].map((i) => {
@@ -140,7 +142,7 @@ export class SkydiveSetup {
     this.hint.textContent = pads === 0
       ? 'Pripoj Xbox ovládač a stlač na ňom ľubovoľné tlačidlo. Na klávesnici môže hrať len jeden hráč.'
       : connected.length < 2
-        ? 'Na zoskok treba dve zariadenia.'
+        ? 'Hrajú dvaja: treba dve zariadenia.'
         : 'Paťo si posunie zariadenie doľava, Mima doprava. Potom obaja potvrdia.';
   }
 

@@ -22,17 +22,22 @@ export const lines = {
   geeseHit: ['Mám pierko v nose!', 'Prepáčte, pani hus!'],
 
   tangled: (other: 0 | 1) => `${JUMPERS[other].name}, tvoj padák vyzerá ako rozbalený vianočný darček!`,
-  borrow: (broken: 0 | 1) => `Ten tvoj druhý padák… ${g(broken === 0 ? 1 : 0, 'nepožičal', 'nepožičala')} by si mi ho?`,
-  handOver: 'Ale vrátiš mi ho vyžehlený!',
+  spare: 'Mima, nemáš náhodou ešte jeden padák?',
+  idea: 'Padák nie… ale mám nápad! Počkaj, letím k tebe!',
+  dontLook: 'Drž! A nepozeraj!',
+  isThatABra: 'Mima… to je… podprsenka?!',
+  oversized: 'Nadrozmerná. Daj pozor, je to môj darček od Ježiška!',
+  fliesBetter: 'Letí to lepšie ako padák!',
 
   grandmaHurry: 'Uhnite, mladí! Maslo v Kauflande je v akcii len do dvanástej!',
   grandmaOldDays: 'Za mojich čias sa z lietadiel neskákalo, chodilo sa pešo!',
+  grandmaAbove: 'Chlapče, čo to máš nad hlavou? Za mojich čias sme také sušili na šnúre!',
   grandmaBump: (i: 0 | 1) => `Ty si si to ${g(i, 'nevšimol', 'nevšimla')}?! Mám prednosť zľava!`,
 
   windAustria: 'Mima, prečo letíme do Rakúska?',
   windPull: (side: 'doprava' | 'doľava') => `Lebo vietor nemá navigáciu! Ťahaj ${side}!`,
 
-  vacuum: 'Môj padák… robí zvuky ako starý vysávač!',
+  again: 'Opäť porucha. Táto podprsenka už asi má niečo za sebou, že?',
   grabMe: 'Chyť sa ma!',
   tooFast: 'PRÍLIŠ RÝCHLO!',
   oneMust: 'Jeden z nás sa musí odpojiť…',
@@ -40,8 +45,6 @@ export const lines = {
 
   rescueButter: (i: 0 | 1) => `No čo, ${g(i, 'chlapče', 'dievča')}, aj ty si ${g(i, 'išiel', 'išla')} na maslo?`,
   rescueHold: 'Držte sa, mám plnú tašku! Tri kúsky po 1,49 €!',
-  rescueAngel: 'Babka, vy ste anjel!',
-  rescueRetired: 'Anjel nie, len dôchodkyňa s metlou.',
 
   hayAlive: '…žijeme?',
   hayStink: 'Žijeme. Ale smrdíme.',
