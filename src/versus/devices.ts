@@ -194,6 +194,11 @@ export class Devices {
     };
   }
 
+  /** Whether a button is held down now (not just pressed), e.g. for a hold-to-confirm ring. */
+  holding(id: DeviceId, key: keyof DevicePresses) {
+    return !!this.current.get(id)?.[key];
+  }
+
   held(id: DeviceId): DeviceHeld {
     const now = this.current.get(id) ?? empty();
     return { left: now.left, right: now.right, up: now.up, down: now.down };

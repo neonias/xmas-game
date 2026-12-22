@@ -3,7 +3,7 @@ import { drivers, type DriverId } from './driver-options';
 /** Past tense for the driver: "Porazil" for him, "Porazila" for her. */
 type Verb = [male: string, female: string];
 
-export type AchievementGroup = 'Príbeh' | 'Preteky' | 'Pri rampe';
+export type AchievementGroup = 'Príbeh' | 'Preteky' | 'Pri rampe' | 'Zoskok';
 
 type Achievement = {
   id: string;
@@ -37,6 +37,10 @@ export const achievements: Achievement[] = [
   { id: 'arena-snowball', group: 'Pri rampe', icon: '❄️', verb: won, rest: 'guľovačku', hint: 'Vyhraj guľovačku pri rampe.' },
   { id: 'arena-crank', group: 'Pri rampe', icon: '🚧', verb: ['Zdvihol', 'Zdvihla'], rest: 'rampu skôr ako súper', hint: 'Vyhraj točenie kľukou pri rampe.' },
   { id: 'arena-sumo', group: 'Pri rampe', icon: '🤼', verb: beat, rest: 'súpera v sumo', hint: 'Vyhraj sumo pri rampe.' },
+  { id: 'skydive-sacrifice', group: 'Zoskok', icon: '🪂', verb: ['Obetoval', 'Obetovala'], rest: 'sa pri zoskoku za druhého', hint: 'Pri zoskoku sa odpoj, aby druhý pristál bezpečne.' },
+  { id: 'skydive-hay', group: 'Zoskok', icon: '🌾', verb: ['Pristál', 'Pristála'], rest: 'v kope sena', hint: 'Pri zoskoku sa neodpojí nikto.' },
+  { id: 'skydive-bullseye', group: 'Zoskok', icon: '🎯', verb: ['Pristál', 'Pristála'], rest: 'presne v strede terča', hint: 'Pristaň s padákom do stredu terča.' },
+  { id: 'skydive-geese', group: 'Zoskok', icon: '🦆', verb: ['Uhol', 'Uhla'], rest: 'sa všetkým husiam', hint: 'Pri zoskoku sa nezraz so žiadnou husou.' },
 ];
 
 export type AchievementId = (typeof achievements)[number]['id'];
@@ -55,7 +59,8 @@ function load(): Store {
 
 /** The deed for this driver: "Porazila krokodíla". */
 export function achievementTitle(achievement: Achievement, driver: DriverId) {
-  return `${achievement.verb[drivers[driver].male ? 0 : 1]} ${achievement.rest}`;
+  // Mima (only in the skydive) is not among the drivers: the feminine form fits her.
+  return `${achievement.verb[drivers[driver]?.male ? 0 : 1]} ${achievement.rest}`;
 }
 
 /** When each achievement was earned by `driver` (ms since 1970), by id. */

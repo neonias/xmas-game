@@ -205,6 +205,16 @@ export class Driver extends Group {
     for (const mesh of this.face) mesh.visible = !wearingHelmet;
   }
 
+  /** Standing still: the base for poses built in code, such as the skydive's. */
+  standPose(dt: number) {
+    this.pose(dt, standing, null, false);
+  }
+
+  /** The bones, for poses built in code (the skydive). Start each frame from `standPose`. */
+  get skeleton() {
+    return { hips: this.hips, spine: this.spine, chest: this.chest, head: this.head, arms: this.arms, legs: this.legs };
+  }
+
   /** Shows or hides the rucksack on the back (a costume with a cape hides it). */
   setRucksack(visible: boolean) {
     this.pack.visible = visible;

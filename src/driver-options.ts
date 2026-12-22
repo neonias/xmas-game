@@ -1,4 +1,4 @@
-import janko from '../assets/driver-2-alternative.glb?url';
+import janko from '../assets/driver-2-alternative-3.glb?url';
 import zdenka from '../assets/mother-alternative.glb?url';
 import janka from '../assets/sister-rider.glb?url';
 import mirka from '../assets/other-sister.glb?url';
@@ -8,8 +8,8 @@ import jankaCartoon from '../assets/sister-rider-cartoon.glb?url';
 import mirkaCartoon from '../assets/other-sister-cartoon.glb?url';
 import patrik from '../assets/patrik.glb?url';
 import patrikCartoon from '../assets/patrik-cartoon.glb?url';
-import luky from '../assets/luky.glb?url';
-import lukyCartoon from '../assets/luky-cartoon.glb?url';
+import luky from '../assets/luky-alternative-3.glb?url';
+import lukyCartoon from '../assets/luky-alternative-3-cartoon.glb?url';
 import mato from '../assets/mato.glb?url';
 import matoCartoon from '../assets/mato-cartoon.glb?url';
 

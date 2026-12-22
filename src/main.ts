@@ -10,6 +10,7 @@ import { drivers, loadDriverPreference, saveDriverPreference, type DriverId } fr
 import { unlock } from './achievements';
 import { GameOptions } from './game-options';
 import { VersusMode, type VersusKind } from './versus/versus';
+import { SkydiveMode } from './skydive/skydive';
 import { secretGate } from './secret-gate';
 import { loadThemePreference, saveThemePreference, type Theme } from './theme';
 import { loadVehiclePreference, saveVehiclePreference, vehicles, type VehicleId } from './vehicle-specs';
@@ -191,6 +192,7 @@ let screen: Screen = 'welcome';
 let shot: Shot = 'home';
 let world: World;
 let versus: VersusMode | undefined;
+let skydive: SkydiveMode | undefined;
 const gameOptions = new GameOptions(() => world, changeDriver, changeReward, changeTheme, changeVehicle);
 let wasBoosting = false;
 let repaintUnderOptions = false;
@@ -376,7 +378,7 @@ function speakerPowered() {
 function syncSpeakerAudio() {
   audio.setSpeaker(
     speakerPowered(),
-    screen === 'paused' || gameOptions.dialog.open || document.hidden || !!versus?.active,
+    screen === 'paused' || gameOptions.dialog.open || document.hidden || !!versus?.active || !!skydive?.active,
   );
   syncFestiveMusic();
 }
@@ -476,6 +478,30 @@ function openVersus(kind: VersusKind = 'duel') {
 
 function closedVersus() {
   game.removeAttribute('data-versus');
+  clearInput();
+  lastFrame = 0;
+  paintBackdrop = repaintUnderOptions = true;
+  syncSpeakerAudio();
+  syncFightAudio();
+  refreshControlHints();
+}
+
+/** The skydive for Paťo and Mima. Like the race mode, the story waits where it is. */
+function openSkydive() {
+  if (!world) return;
+  skydive ??= new SkydiveMode(world, audio, game, closedSkydive);
+  if (gameOptions.dialog.open) gameOptions.dialog.close();
+  if (screen === 'riding' || screen === 'moat') togglePause();
+  clearInput();
+  audio.stopEngines();
+  game.toggleAttribute('data-skydive', true);
+  skydive.open();
+  syncSpeakerAudio();
+  syncFightAudio();
+}
+
+function closedSkydive() {
+  game.removeAttribute('data-skydive');
   clearInput();
   lastFrame = 0;
   paintBackdrop = repaintUnderOptions = true;
@@ -1755,6 +1781,11 @@ function frame(now: number) {
     requestAnimationFrame(frame);
     return;
   }
+  if (skydive?.active) {
+    skydive.frame(document.hidden ? 0 : dt);
+    requestAnimationFrame(frame);
+    return;
+  }
   updateGamepad();
   if (gameOptions.dialog.open) {
     if (repaintUnderOptions) {
@@ -1971,6 +2002,7 @@ pauseButton.addEventListener('click', pause);
 element('game-options-versus').addEventListener('click', () => openVersus('duel'));
 secretMenuButton.addEventListener('click', openGameOptions);
 element('game-options-solo').addEventListener('click', () => openVersus('solo'));
+element('game-options-skydive').addEventListener('click', openSkydive);
 element('fight-jump').addEventListener('click', fightJump);
 element('fight-swing').addEventListener('click', fightSwing);
 fightUlt.addEventListener('click', fightUltimate);
@@ -2005,7 +2037,7 @@ soundButton.addEventListener('click', () => {
   syncFightAudio();
 });
 window.addEventListener('keydown', (event) => {
-  if (versus?.active) return;
+  if (versus?.active || skydive?.active) return;
   if (event.code === 'Backquote' || event.key === '`') {
     event.preventDefault();
     if (!event.repeat) {

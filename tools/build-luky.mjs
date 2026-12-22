@@ -9,6 +9,9 @@
 // With --cartoon it writes assets/luky-cartoon.glb instead: the same rig and clips, but a yellow cartoon
 // head (big eyes, muzzle, sausage nose) that keeps his messy blond curls and beard, yellow skin and
 // three-fingered hands.
+// Add --v3 (also works with --cartoon) for luky-alternative-3: the smiling portrait, dark jeans
+// and both forearm tattoos from pictures/for-3d-generation.
+import { makePortrait } from './luky-portrait.mjs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { deflateSync, inflateSync } from 'node:zlib';
 import {
@@ -158,15 +161,18 @@ function encodePng(width, height, rgba) {
   ]);
 }
 
-const photo = decodePng(await readFile(new URL('../pictures/luky.png', import.meta.url)));
-function samplePhoto(px, py) {
-  const x = clamp(px, 0, photo.width - 1.001),
-    y = clamp(py, 0, photo.height - 1.001);
+const v3 = process.argv.includes('--v3');
+const readReference = async (name) =>
+  decodePng(await readFile(new URL(`../pictures/${v3 ? 'for-3d-generation/' : ''}${name}.png`, import.meta.url)));
+const photo = await readReference(v3 ? 'luky-face-detail' : 'luky');
+function samplePhoto(px, py, photoSource = photo) {
+  const x = clamp(px, 0, photoSource.width - 1.001),
+    y = clamp(py, 0, photoSource.height - 1.001);
   const x0 = Math.floor(x),
     y0 = Math.floor(y),
     fx = x - x0,
     fy = y - y0;
-  const at = (xx, yy, c) => photo.data[(yy * photo.width + xx) * 4 + c];
+  const at = (xx, yy, c) => photoSource.data[(yy * photoSource.width + xx) * 4 + c];
   return [0, 1, 2].map((c) =>
     lerp(lerp(at(x0, y0, c), at(x0 + 1, y0, c), fx), lerp(at(x0, y0 + 1, c), at(x0 + 1, y0 + 1, c), fx), fy),
   );
@@ -207,6 +213,7 @@ const KNUCKLE_Y = 0.794,
   HAND_Z = -0.014;
 // name, z offset across the palm, length
 const CARTOON = process.argv.includes('--cartoon');
+const portrait = v3 && !CARTOON;
 const CARTOON_YELLOW = [255, 214, 26];
 const FINGERS = [
   ['Index', 0.02, 0.074],
@@ -371,7 +378,7 @@ function tube(material, nodes, { columns = 24, segments = 6, forward = [0, 0, 1]
   return surface(material, rows, columns, (u, v) => {
     const { p, w } = evaluate(u, v);
     const c = typeof color === 'function' ? color(u, v, p) : color;
-    return { p: p.toArray(), c, uv: uv ? uv(u, v) : [0, 0], w };
+    return { p: p.toArray(), c, uv: uv ? uv(u, v, p) : [0, 0], w };
   });
 }
 /** Ellipsoid with optional rotation (Euler) and position-dependent colour/weights. */
@@ -406,8 +413,12 @@ function stroke(material, points, radius, color, w, columns = 6) {
 
 
 // ---------------------------------------------------------------- Materials
-const faceMaterial = new MeshStandardMaterial({ name: 'Face and hair (photo)', vertexColors: true, roughness: 0.7 });
+const faceMaterial = new MeshStandardMaterial({
+  name: 'Face and hair (photo)', vertexColors: true, roughness: portrait ? 0.95 : 0.7,
+});
 const skinMaterial = new MeshStandardMaterial({ name: 'Skin', vertexColors: true, roughness: 0.66, side: DoubleSide });
+const armMaterial = v3 ? skinMaterial.clone() : skinMaterial;
+if (v3) armMaterial.name = 'Forearms (owl and songbird)';
 const shirtMaterial = new MeshStandardMaterial({
   name: 'Black T-shirt',
   vertexColors: true,
@@ -415,13 +426,13 @@ const shirtMaterial = new MeshStandardMaterial({
   side: DoubleSide,
 });
 const trouserMaterial = new MeshStandardMaterial({
-  name: 'Charcoal trousers (atlas)',
+  name: v3 ? 'Indigo denim (atlas)' : 'Charcoal trousers (atlas)',
   vertexColors: true,
   roughness: 0.95,
   side: DoubleSide,
 });
 const seatMaterial = new MeshStandardMaterial({
-  name: 'Charcoal trouser seat',
+  name: v3 ? 'Indigo denim seat' : 'Charcoal trouser seat',
   vertexColors: true,
   roughness: 0.95,
   side: DoubleSide,
@@ -442,17 +453,17 @@ const white = new Color(1, 1, 1);
 const shirtTone = srgb(36, 35, 37);
 const shirtShade = srgb(22, 22, 23);
 const shirtFade = srgb(58, 56, 57);
-const trouserSrgb = [62, 61, 58];
+const trouserSrgb = v3 ? [44, 52, 72] : [62, 61, 58];
 const trouserTone = srgb(...trouserSrgb);
 const shoeTone = srgb(40, 41, 45);
 const soleTone = srgb(196, 192, 184);
-const laceTone = srgb(30, 30, 33);
+const laceTone = v3 ? srgb(67, 65, 66) : srgb(30, 30, 33);
 // Hair and beard: dirty blond with sun-bleached tips; the beard is darker and more ginger-brown.
-const hairBase = [170, 138, 100],
-  hairLight = [222, 196, 156],
-  hairDark = [112, 84, 56];
-const beardSrgb = [118, 86, 58],
-  beardDark = [78, 56, 38];
+const hairBase = v3 ? [90, 62, 48] : [170, 138, 100],
+  hairLight = v3 ? [142, 106, 83] : [222, 196, 156],
+  hairDark = v3 ? [42, 30, 26] : [112, 84, 56];
+const beardSrgb = v3 ? [92, 63, 48] : [118, 86, 58],
+  beardDark = v3 ? [47, 32, 27] : [78, 56, 38];
 
 // ---------------------------------------------------------------- Head
 const HEAD_ORIGIN = new Vector3(0, 1.636, 0.004);
@@ -478,6 +489,7 @@ const profile = [
 // Luky has a broad, full face: widen the cheeks and jaw a little.
 for (const row of profile) {
   if (row[0] < 0.03) row[1] *= 1 + 0.06 * smoothstep(0.03 - row[0], 0, 0.04);
+  if (v3) row[1] *= 1.09 + 0.1 * gaussian(row[0] + 0.062, 0.039);
 }
 if (CARTOON) {
   // A taller, rounder cartoon head: the cranium rises and everything widens a little.
@@ -642,7 +654,7 @@ function solveLinear(A, b) {
   return M.map((row, i) => row[n] / row[i]);
 }
 let photoCamera = null;
-for (let yaw = -0.45; yaw <= 0.45; yaw += 0.005) {
+for (let yaw = -0.45; !v3 && yaw <= 0.45; yaw += 0.005) {
   for (let pitch = -0.45; pitch <= 0.45; pitch += 0.005) {
     const q = new Quaternion().setFromEuler(new Euler(pitch, yaw, 0, 'YXZ'));
     const projected = markPoints.map((p) => p.clone().applyQuaternion(q));
@@ -669,13 +681,13 @@ for (let yaw = -0.45; yaw <= 0.45; yaw += 0.005) {
     if (!photoCamera || error < photoCamera.error) photoCamera = { yaw, pitch, q, a, b, tx, ty, error };
   }
 }
-const photoView = new Vector3(0, 0, 1).applyQuaternion(photoCamera.q.clone().invert());
+const photoView = !v3 && new Vector3(0, 0, 1).applyQuaternion(photoCamera.q.clone().invert());
 function toPhoto(local) {
   const P = local.clone().applyQuaternion(photoCamera.q);
   const { a, b, tx, ty } = photoCamera;
   return [tx + a * P.x - b * P.y, ty - b * P.x - a * P.y];
 }
-console.log(
+if (!v3) console.log(
   `Photo fit: yaw ${MathUtils.radToDeg(photoCamera.yaw).toFixed(1)}°, pitch ${MathUtils.radToDeg(
     photoCamera.pitch,
   ).toFixed(1)}°, roll ${MathUtils.radToDeg(Math.atan2(photoCamera.b, photoCamera.a)).toFixed(1)}°, rms ${Math.sqrt(
@@ -770,7 +782,7 @@ const skinMask = (px, py) =>
 // The photo is lit by strong sun from the upper left; fit a luminance plane over the skin and divide most of it out,
 // the game lighting adds its own shading.
 const lumOf = ([r, g, b]) => 0.3 * r + 0.59 * g + 0.11 * b;
-const plane = (() => {
+const plane = !v3 && (() => {
   const ATA = Array.from({ length: 3 }, () => [0, 0, 0]),
     ATb = [0, 0, 0];
   for (let py = 0; py < photo.height; py += 2) {
@@ -816,7 +828,8 @@ function hairline(angle) {
   const [a0, y0] = hairlinePoints[i - 1],
     [a1, y1] = hairlinePoints[i];
   // Strands hang lower over the forehead on his right.
-  return lerp(y0, y1, smoothstep(a, a0, a1)) - 0.01 * gaussian(wrapped + 0.4, 0.3);
+  const fringe = v3 ? 0.012 * gaussian(a, 0.95) : 0;
+  return lerp(y0, y1, smoothstep(a, a0, a1)) - 0.01 * gaussian(wrapped + 0.4, 0.3) + fringe;
 }
 /** Messy curly blond hair colour, from fine curl streaks and sun-bleached tips. */
 function curlColor(angle, y) {
@@ -832,32 +845,47 @@ function cartoonHeadColor(angle, y, local) {
   const muzzle = (local.x / 0.056) ** 2 + ((y + 0.052) / 0.036) ** 2;
   if (front > 0.2 && muzzle < 1) color = [226, 196, 120];
   // His beard: flat ginger-blond along the jaw and over the chin.
-  if (beardAmount(angle, y) > 0.5) color = [176, 128, 72];
-  const smileY = -0.05 + 0.008 * (local.x / 0.03) ** 2 + 0.003 * (local.x / 0.03);
-  if (front > 0.5 && Math.abs(local.x) < 0.03 && Math.abs(y - smileY) < 0.0028) color = [92, 46, 38];
-  // A thin blond moustache over the half-smile.
-  const tache = -0.037 + 0.006 * (local.x / 0.036) ** 2;
-  if (front > 0.45 && Math.abs(local.x) < 0.036 && Math.abs(y - tache) < 0.0045 - 0.002 * (local.x / 0.036) ** 2)
-    color = [196, 150, 88];
+  if (beardAmount(angle, y) > 0.5) color = v3 ? beardSrgb : [176, 128, 72];
+  if (v3 && front > 0.45) {
+    // Trace the brows from the centre panel, raised to clear the cartoon eyes.
+    const d = Math.abs(local.x);
+    if (y > 0.059 && y < 0.073 && d < 0.058) {
+      const px = 1086 + 2800 * local.x, py = 310 - 3000 * (y - 0.066);
+      const brow = [-4, 0, 4].reduce((sum, offset) => sum + lumOf(samplePhoto(px + offset, py)), 0) / 3;
+      if (brow < 120) color = hairDark;
+    }
+    // His open smile and the two halves of the moustache.
+    const t = d / 0.035;
+    if (t < 1 && y > -0.054 + 0.013 * t * t && y < -0.039 + 0.001 * t) {
+      color = t < 0.83 && y > -0.05 + 0.012 * t * t && y < -0.04 ? [255, 247, 224] : [75, 35, 29];
+    }
+    if (t < 1.1 && Math.abs(y + 0.033 + 0.006 * t ** 3) < 0.004 * Math.sin(t * 2.85)) color = hairBase;
+  } else if (!v3) {
+    const smileY = -0.05 + 0.008 * (local.x / 0.03) ** 2 + 0.003 * (local.x / 0.03);
+    if (front > 0.5 && Math.abs(local.x) < 0.03 && Math.abs(y - smileY) < 0.0028) color = [92, 46, 38];
+    const tache = -0.037 + 0.006 * (local.x / 0.036) ** 2;
+    if (front > 0.45 && Math.abs(local.x) < 0.036 && Math.abs(y - tache) < 0.0045 - 0.002 * (local.x / 0.036) ** 2)
+      color = [196, 150, 88];
+  }
   const line = hairline(angle);
   if (y > line) {
     const sweep = valueNoise(angle * 9 + y * 40, y * 30) > 0.55;
-    color = sweep ? [214, 172, 96] : [236, 200, 128];
+    color = v3 ? (sweep ? hairLight : hairBase) : (sweep ? [214, 172, 96] : [236, 200, 128]);
   }
   return color;
 }
 
-// --- Texture atlas: head in the top 1024×768 (cylindrical layout).
-const ATLAS_W = 1024,
-  ATLAS_H = 1024,
+// --- Texture atlas: head in the top 768 rows (cylindrical layout).
+const ATLAS_W = portrait ? 2048 : 1024,
+  ATLAS_H = portrait ? 1536 : v3 ? 2048 : 1024,
   HEAD_ROWS = 768;
 const atlas = new Uint8Array(ATLAS_W * ATLAS_H * 4);
 // Masked blur of the skin: lets plain skin around the face pick up the photo's local tone.
 const BLUR_R = 16;
-const blurMask = new Float32Array(photo.width * photo.height);
-const blurColor = new Float32Array(photo.width * photo.height * 3);
+const blurMask = !v3 && new Float32Array(photo.width * photo.height);
+const blurColor = !v3 && new Float32Array(photo.width * photo.height * 3);
 const lit = [];
-for (let py = 0; py < photo.height; py++) {
+for (let py = 0; !v3 && py < photo.height; py++) {
   for (let px = 0; px < photo.width; px++) {
     const m = skinMask(px, py);
     if (m <= 0) continue;
@@ -895,8 +923,10 @@ function boxBlur(data, channels) {
     }
   }
 }
-boxBlur(blurMask, 1);
-boxBlur(blurColor, 3);
+if (!v3) {
+  boxBlur(blurMask, 1);
+  boxBlur(blurColor, 3);
+}
 function blurredSkin(px, py) {
   const x = clamp(Math.round(px), 0, photo.width - 1),
     y = clamp(Math.round(py), 0, photo.height - 1),
@@ -909,7 +939,7 @@ lit.sort((a, b) => lumOf(a) - lumOf(b));
 const litSkin = lit.slice(Math.floor(lit.length * 0.35), Math.floor(lit.length * 0.9));
 const skinSrgb = CARTOON
   ? CARTOON_YELLOW
-  : [0, 1, 2].map((k) => litSkin.reduce((sum, c) => sum + c[k], 0) / litSkin.length);
+  : v3 ? [221, 170, 147] : [0, 1, 2].map((k) => litSkin.reduce((sum, c) => sum + c[k], 0) / litSkin.length);
 const skinColor = (dr = 0, dg = 0, db = 0) => srgb(skinSrgb[0] + dr, skinSrgb[1] + dg, skinSrgb[2] + db);
 const earTone = skinColor(-4, -14, -10);
 const neckTone = skinColor(-12, -8, -2);
@@ -917,21 +947,23 @@ const neckTone = skinColor(-12, -8, -2);
 const armTone = CARTOON ? srgb(...CARTOON_YELLOW) : srgb(214, 160, 134);
 console.log(`Skin tone from photo: rgb(${skinSrgb.map(Math.round).join(', ')})`);
 
-for (let row = 0; row < HEAD_ROWS; row++) {
+if (portrait) {
+  makePortrait({ surface, tube, hash, faceMaterial, white, sample: samplePhoto, atlas, width: ATLAS_W, height: ATLAS_H, rows: HEAD_ROWS });
+} else for (let row = 0; row < HEAD_ROWS; row++) {
   const v = (row + 0.5) / HEAD_ROWS;
   const y = lerp(HEAD_TOP, HEAD_BOTTOM, v);
   for (let col = 0; col < ATLAS_W; col++) {
     const u = (col + 0.5) / ATLAS_W;
     const angle = (u - 0.5) * TAU;
     const local = headLocal(angle, y);
-    const normal = headNormal(angle, y);
-    const facing = normal.dot(photoView);
-    const downward = smoothstep(-normal.y, 0.3, 0.65);
     if (CARTOON) {
       const o = (row * ATLAS_W + col) * 4;
       atlas.set([...cartoonHeadColor(angle, y, local).map((c) => clamp(Math.round(c), 0, 255)), 255], o);
       continue;
     }
+    const normal = headNormal(angle, y);
+    const facing = normal.dot(photoView);
+    const downward = smoothstep(-normal.y, 0.3, 0.65);
     const mottling = (valueNoise(u * 180, v * 90) - 0.5) * 9;
     let color = [skinSrgb[0] + mottling, skinSrgb[1] + mottling * 0.8, skinSrgb[2] + mottling * 0.8];
     // Blond-ginger stubble on the cheeks, painted where the photo does not reach.
@@ -982,10 +1014,13 @@ for (let row = 0; row < HEAD_ROWS; row++) {
     atlas[o + 3] = 255;
   }
 }
-// Trouser legs: bottom quarter of the atlas, left leg in the left half, right leg in the right half.
+// Trouser legs: 256 rows below the head, left leg in the left half, right leg in the right half.
 // Texels are painted at the exact 3D point of the leg tube.
-const LEG_ROWS = ATLAS_H - HEAD_ROWS;
-const legUv = (s, u, v) => [(s > 0 ? 0 : 0.5) + v * 0.5, (HEAD_ROWS + u * LEG_ROWS) / ATLAS_H];
+const LEG_ROWS = 256;
+const legUv = (s, u, v) => [
+  (s > 0 ? 0 : 0.5) + v * 0.5,
+  (HEAD_ROWS + (v3 ? clamp(u, 0.02, 0.98) : u) * LEG_ROWS) / ATLAS_H,
+];
 for (const s of [1, -1]) {
   const evaluate = tubeEvaluator(legNodes(s > 0 ? 'Left' : 'Right', s));
   for (let row = 0; row < LEG_ROWS; row++) {
@@ -996,6 +1031,10 @@ for (const s of [1, -1]) {
       atlas.set([...c, 255], o);
     }
   }
+}
+if (v3) {
+  paintForearm(1, await readReference('luky-tattoo-arm-1'));
+  paintForearm(-1, await readReference('luky-tattoo-arm-2'));
 }
 const atlasPng = encodePng(ATLAS_W, ATLAS_H, atlas);
 
@@ -1063,8 +1102,8 @@ function makeCurls(headWeights) {
     clumps++;
     // Each clump arcs one way, like a loose ringlet.
     tuft(angle, y, {
-      length,
-      radius: 0.0042 + 0.003 * rand(),
+      length: v3 ? length * 0.82 : length,
+      radius: (v3 ? 0.003 : 0.0042) + 0.003 * rand(),
       droop: 0.4 + 0.8 * (1 - top) + 0.4 * rand(),
       twist: (rand() < 0.5 ? -1 : 1) * (0.5 + 0.5 * rand()),
       lift: 0.35 + 0.4 * top * rand(),
@@ -1103,6 +1142,7 @@ function makeHead() {
     const start = hairline(angle) + 0.004;
     const y = lerp(start, HEAD_TOP, r);
     const p = headLocal(angle, y).addScaledVector(headNormal(angle, y), hairThickness(angle, y));
+    if (v3) p.y -= 0.006 * smoothstep(y, HEAD_TOP - 0.016, HEAD_TOP);
     return { p: headToWorld(p).toArray(), c: white, uv: headUv(angle, y), w: headWeights };
   });
   makeCurls(headWeights);
@@ -1161,6 +1201,13 @@ const torsoProfile = [
   [1.4, 0.212, 0.116, 0.116],
   [1.44, 0.208, 0.1, 0.106],
 ];
+if (v3) {
+  // The fitted tee ends at the waistband. Leave room for the thighs as they swing forward.
+  torsoProfile[0] = [0.944, 0.19, 0.135, 0.126];
+  torsoProfile[1] = [0.981, 0.188, 0.132, 0.123];
+  torsoProfile[6] = [1.4, 0.217, 0.12, 0.119];
+  torsoProfile[7] = [1.44, 0.215, 0.103, 0.108];
+}
 function torsoSection(y) {
   let i = torsoProfile.findIndex((row) => row[0] >= y);
   if (i < 1) i = i === 0 ? 1 : torsoProfile.length - 1;
@@ -1174,7 +1221,16 @@ const TORSO_SHAPE = 2.5,
 function sectionPoint(angle, y) {
   const [w, f, k] = torsoSection(y);
   const c = superCos(angle, TORSO_SHAPE);
-  return new Vector3(superSin(angle, TORSO_SHAPE) * w, y, (c >= 0 ? c * f : c * k) - 0.012);
+  const p = new Vector3(superSin(angle, TORSO_SHAPE) * w, y, (c >= 0 ? c * f : c * k) - 0.012);
+  if (v3) {
+    // Soft folds above the waistband, fading out towards the chest.
+    const fold = Math.sin(114 * y + 6 * angle + 1.8 * Math.sin(5 * angle + 22 * y));
+    const drape = Math.sin(16 * angle + 10 * y + Math.sin(3 * angle + 23 * y));
+    const scale = 1 + (0.023 * fold + 0.017 * drape) * gaussian(y - 1.03, 0.094);
+    p.x *= scale;
+    p.z *= scale;
+  }
+  return p;
 }
 const neckline = (angle) => {
   const front = ((1 + Math.cos(angle)) / 2) ** 2;
@@ -1230,7 +1286,7 @@ function shirtColor(p, extra = 0) {
 function makeShirt() {
   surface(shirtMaterial, 60, 76, (r, c) => {
     const p = shirtPoint((c - 0.5) * TAU, r);
-    const hem = p.y < 0.92 ? 0.3 : 0;
+    const hem = p.y < (v3 ? 0.967 : 0.92) ? 0.3 : 0;
     return { p: p.toArray(), c: shirtColor(p, hem), w: torsoWeights(p) };
   });
   // Hem fold and ribbed crew neck.
@@ -1265,9 +1321,82 @@ function makeNeck() {
       { p: [0, 1.575, -0.01], rx: 0.056, rz: 0.057, w: { Neck: 0.5, Head: 0.5 } },
       { p: [0, 1.615, -0.004], rx: 0.05, rz: 0.052, w: { Head: 1 } },
     ],
-    { columns: 24, segments: 5, color: neckTone },
+    {
+      columns: 24, segments: 5,
+      color: portrait ? (u, v, p) => neckTone.clone().multiplyScalar(1 - 0.27 * smoothstep(p.y, 1.54, 1.602)) : neckTone,
+    },
   );
   blob(skinMaterial, [0, 1.528, 0.031], [0.008, 0.012, 0.0075], { color: neckTone, w: { Neck: 1 } });
+}
+// Two 1024 x 512 strips below the head and jeans, side by side for the wider portrait atlas.
+// The long axis of each reference
+// runs from elbow to wrist. The seam sits on the uninked inside of the arm.
+function armOrigin(s) {
+  if (s > 0) return [0, 1024];
+  return portrait ? [1024, 1024] : [0, 1536];
+}
+function armUv(s, v, p) {
+  const [x, y] = armOrigin(s);
+  const along = clamp((1.15 - p.y) / (1.15 - 0.886), 0.01, 0.99);
+  return [(x + along * 1024) / ATLAS_W, (y + 2 + 508 * v) / ATLAS_H];
+}
+function paintForearm(s, source) {
+  const owl = s > 0;
+  const [left, start] = armOrigin(s);
+  // The songbird has warm feathers and leaves that overlap the skin tones.
+  // Preserve the interior from the original, including the highlights in the wings.
+  const bird = [
+    [158, 264], [248, 219], [314, 150], [457, 128], [590, 134], [693, 205],
+    [707, 268], [826, 245], [952, 238], [1081, 268], [1237, 333], [1332, 419],
+    [1405, 479], [1456, 525], [1292, 552], [1160, 582], [1357, 628], [1127, 646],
+    [819, 632], [643, 609], [555, 560], [510, 464], [390, 546], [283, 586],
+    [258, 640], [223, 498], [258, 415], [338, 386], [428, 341], [318, 261],
+  ];
+  // Top and bottom of the photographed arm at regular intervals along its length.
+  const bounds = owl
+    ? [[150, 580], [146, 611], [111, 636], [115, 634], [144, 628], [168, 607],
+       [175, 579], [166, 561], [167, 536], [171, 523], [133, 547]]
+    : [[56, 642], [79, 664], [43, 675], [45, 675], [66, 666], [120, 657],
+       [159, 652], [206, 648], [241, 638], [246, 633], [228, 645]];
+  const berryOutline = [
+    [1324, 579], [1437, 530], [1555, 561], [1568, 598], [1518, 631], [1444, 609], [1368, 615],
+  ];
+  const base = CARTOON ? CARTOON_YELLOW : [214, 160, 134];
+  for (let col = 0; col < 1024; col++) {
+    const u = (col + 0.5) / 1024;
+    const f = u * (bounds.length - 1);
+    const i = Math.floor(f);
+    const [top, bottom] = bounds[i].map((y, j) => lerp(y, bounds[i + 1][j], f - i));
+    const ends = smoothstep(u, 0.055, 0.067) * (1 - smoothstep(u, 0.89, 0.96));
+    for (let row = 0; row < 512; row++) {
+      const angle = ((row + 0.5 - 2) / 508 - 0.5) * TAU;
+      const offset = ((start + row) * ATLAS_W + left + col) * 4;
+      atlas.set(base, offset);
+      atlas[offset + 3] = 255;
+      const edge = ends * (1 - smoothstep(Math.abs(angle), 1.05, 1.24));
+      if (!edge) continue;
+      // Undo the foreshortening at the edges of the cylindrical forearm.
+      const t = 0.5 + 0.5 * Math.sin(angle * 1.25);
+      const x = u * source.width, y = lerp(top, bottom, t);
+      const [r, g, b] = samplePhoto(x, y, source);
+      // Warm bare skin changes with the theme. Keep cool pigments, dark lines,
+      // saturated reds and the owl's yellow eyes in their original colours.
+      const shade = smoothstep(t, 0.48, 0.95);
+      const ink = Math.max(
+        190 - r - 59 * shade, g - r + 51 - 10 * shade, b - g + 28 - 15 * shade, r - g - 65, g - b - 42,
+      );
+      const interior = owl ? 0 : smoothstep(polygonDistance(bird, x, y), -3, 5);
+      const berries = owl ? 0 : smoothstep(polygonDistance(berryOutline, x, y), -3, 5);
+      const cleanEdge = owl || t < 0.62 ? 1 : smoothstep(u, 0.087, 0.101);
+      const alpha = Math.max(interior, berries, smoothstep(ink, 4, 36)) * edge * cleanEdge;
+      const luma = lumOf([r, g, b]);
+      const rgb = [r, g, b];
+      for (let k = 0; k < 3; k++) {
+        const tint = rgb[k] + (rgb[k] - luma) * (CARTOON ? 0.42 : 0.16);
+        atlas[offset + k] = clamp(Math.round(lerp(base[k], tint, alpha)), 0, 255);
+      }
+    }
+  }
 }
 function armColor(p, s) {
   // Fair skin with fine blond arm hair and a little sun flush on the outer forearm.
@@ -1292,9 +1421,9 @@ function makeArm(side, s) {
   );
   // Bare arm from inside the sleeve to the wrist.
   tube(
-    skinMaterial,
+    armMaterial,
     [
-      { p: [s * 0.19, 1.41, -0.028], rx: 0.052, rz: 0.055, w: { [bone('UpperArm')]: 1 } },
+      { p: [s * 0.19, 1.41, -0.028], rx: v3 ? 0.027 : 0.052, rz: v3 ? 0.03 : 0.055, w: { [bone('UpperArm')]: 1 } },
       { p: [s * 0.205, 1.3, -0.034], rx: 0.05, rz: 0.055, w: { [bone('UpperArm')]: 1 } },
       { p: [s * 0.224, 1.2, -0.042], rx: 0.043, rz: 0.046, w: { [bone('UpperArm')]: 1 } },
       { p: [s * 0.236, 1.15, -0.046], rx: 0.042, rz: 0.043, w: { [bone('UpperArm')]: 0.5, [bone('LowerArm')]: 0.5 } },
@@ -1304,15 +1433,20 @@ function makeArm(side, s) {
       { p: [s * 0.262, 0.886, -0.02], rx: 0.027, rz: 0.032, w: { [bone('LowerArm')]: 0.5, [bone('Hand')]: 0.5 } },
       { p: [s * 0.264, 0.858, -0.016], rx: 0.022, rz: 0.036, w: { [bone('Hand')]: 1 } },
     ],
-    { columns: 26, segments: 6, color: (u, v, p) => armColor(p, s) },
+    v3
+      ? { columns: 48, segments: 6, roll: Math.PI - s * 0.24, color: white, uv: (u, v, p) => armUv(s, v, p) }
+      : { columns: 26, segments: 6, color: (u, v, p) => armColor(p, s) },
   );
   makeHand(side, s);
 }
 function makeHand(side, s) {
   const hand = { [`${side}Hand`]: 1 };
-  blob(skinMaterial, [s * 0.266, 0.836, HAND_Z + 0.002], [0.0175, 0.05, 0.042], { color: armTone, w: hand });
+  const palm = v3 ? [0.019, 0.053, 0.046] : [0.0175, 0.05, 0.042];
+  blob(skinMaterial, [s * 0.266, 0.836, HAND_Z + 0.002], palm, { color: armTone, w: hand });
   const fingers = CARTOON
-    ? FINGERS.filter(([name]) => name !== 'Ring').map(([name, z, length]) => [name, z * 1.25, length * 1.05])
+    ? FINGERS.filter(([name]) => name !== 'Ring').map(([name, z, length]) => [
+        name, v3 && name === 'Little' ? -0.024 : z * 1.25, length * 1.05,
+      ])
     : FINGERS;
   for (const [name, z, length] of fingers) {
     const f1 = `${side}${name}1`,
@@ -1379,13 +1513,20 @@ function trouserShade(p) {
   const knee = gaussian(p.y - 0.5, 0.06) * (0.5 + 0.5 * Math.sin(p.y * 260 + p.x * 40));
   const ankle = smoothstep(0.24 - p.y, 0, 0.12) * (0.5 + 0.5 * Math.sin(p.y * 180 + valueNoise(p.x * 60, p.z * 60) * 4));
   const thigh = smoothstep(p.y, 0.62, 0.86) * (0.5 + 0.5 * Math.sin(p.y * 90 + p.z * 70));
+  if (v3) {
+    const twill = 0.07 * Math.sin(580 * (p.x + p.z) + 390 * p.y);
+    const seam = smoothstep(Math.abs(p.x), 0.13, 0.15) * gaussian(p.z - 0.008, 0.005);
+    const wash = gaussian(Math.abs(p.x) - 0.095, 0.05) * gaussian(p.y - 0.65, 0.2) * smoothstep(p.z, 0, 0.07);
+    return 0.84 + twill + 2.5 * weave + 2 * mottle + 0.26 * wash - 0.32 * seam - 0.26 * knee - 0.21 * ankle - 0.12 * thigh;
+  }
   return 0.92 + weave + mottle - 0.14 * knee - 0.16 * ankle - 0.06 * thigh;
 }
 function trouserColor(p) {
   return trouserTone.clone().multiplyScalar(trouserShade(p));
 }
 function trouserSharp(p) {
-  return trouserSrgb.map((x) => clamp(Math.round(x * trouserShade(p)), 0, 255));
+  const shade = trouserShade(p);
+  return trouserSrgb.map((x) => clamp(Math.round(x * shade), 0, 255));
 }
 const pelvisProfile = [
   [1.0, 0.172, 0.112, 0.106],
@@ -1459,7 +1600,7 @@ function makeShoe(side, s) {
     [0.16, 0.04, 0.048, 0.03],
     [0.196, 0.036, 0.037, 0.025],
     [0.212, 0.035, 0.018, 0.017],
-    [0.216, 0.035, 0.002, 0.002],
+    [0.216, 0.035, v3 ? 0 : 0.002, v3 ? 0 : 0.002],
   ];
   tube(
     shoeMaterial,
@@ -1486,12 +1627,15 @@ function makeShoe(side, s) {
       [0.19, 0.044],
       [0.219, 0.022],
       [0.223, 0.004],
-    ].map(([z, rx]) => ({ p: [x, 0.013, z], rx: rx + 0.001, rz: 0.013, w: w(z) })),
+    ].map(([z, rx]) => {
+      const end = v3 && rx === 0.004;
+      return { p: [x, 0.013, z], rx: end ? 0 : rx + 0.001, rz: end ? 0 : 0.013, w: w(z) };
+    }),
     { columns: 28, segments: 5, forward: [0, 1, 0], shape: 5, color: soleTone },
   );
   for (let i = 0; i < 4; i++) {
-    const z = -0.004 + i * 0.022;
-    const y = lerp(0.128, 0.105, i / 3) + 0.001;
+    const z = v3 ? 0.064 + i * 0.014 : -0.004 + i * 0.022;
+    const y = v3 ? lerp(0.105, 0.084, i / 3) : lerp(0.128, 0.105, i / 3) + 0.001;
     stroke(
       trimMaterial,
       [
@@ -1508,7 +1652,7 @@ function makeShoe(side, s) {
 }
 
 // ---------------------------------------------------------------- Assemble
-makeHead();
+if (!portrait) makeHead();
 makeNeck();
 makeShirt();
 makeArm('Left', 1);
@@ -1534,6 +1678,7 @@ texture.flipY = false;
 texture.name = 'Driver face atlas';
 faceMaterial.map = texture;
 trouserMaterial.map = texture;
+if (v3) armMaterial.map = texture;
 
 const bones = boneLayout.map(([name]) => {
   const bone = new Bone();
@@ -1774,7 +1919,8 @@ texture.image = atlasImage;
 
 const binary = await new GLTFExporter().parseAsync(model, { binary: true, animations: [idle, walk, ride] });
 const glb = Buffer.from(binary);
-await writeFile(new URL(CARTOON ? '../assets/luky-cartoon.glb' : '../assets/luky.glb', import.meta.url), glb);
+const filename = `luky${v3 ? '-alternative-3' : ''}${CARTOON ? '-cartoon' : ''}.glb`;
+await writeFile(new URL(`../assets/${filename}`, import.meta.url), glb);
 const box = bodyGeometry.boundingBox;
 console.log(
   `Luky GLB written (${Math.round(glb.length / 1024)} KiB, ${bodyGeometry.getAttribute('position').count} vertices, ` +
