@@ -7,6 +7,7 @@ import {
   Group,
   Mesh,
   MeshStandardMaterial,
+  type Object3D,
   Quaternion,
   Vector3,
 } from 'three';
@@ -20,7 +21,63 @@ const front = 3.22;
 const entry = 2.44;
 const fenceLine = 5.45;
 
+/** The modelled house (assets/test-home.glb, tools/build-test-home.mjs), once loaded; else the one built here. */
+let homeModel: Object3D | null = null;
+
+/** Uses the modelled house for every home built from now on. Call before the scenery is built. */
+export function useHomeModel(model: Object3D) {
+  homeModel = model;
+}
+
+/**
+ * The model's street fence stands further out than the built house's (5.45 m from the middle). It is moved
+ * back so its fence lands on the same line, and the house keeps its distance from the road.
+ */
+const MODEL_FENCE = 8.6;
+
+const wintry = new Map<MeshStandardMaterial, MeshStandardMaterial>();
+/** The model's material for the winter look: snow on the roof, warm light in the windows. */
+function winterMaterial(material: MeshStandardMaterial) {
+  let winter = wintry.get(material);
+  if (winter) return winter;
+  winter = material.clone();
+  const white = new Color(0xf0f4f8);
+  if (['tiles', 'ridge', 'cap'].includes(material.name)) {
+    // The tiles are coloured per vertex: snow covers that colour, so drop it.
+    winter.vertexColors = false;
+    winter.color.copy(white);
+  }
+  else if (material.name === 'glass') {
+    winter.emissive.setHex(0xffb54d);
+    winter.emissiveIntensity = 0.95;
+  } else if (material.name === 'lamp') {
+    winter.emissive.setHex(0xffd58a);
+    winter.emissiveIntensity = 1.4;
+  }
+  wintry.set(material, winter);
+  return winter;
+}
+
+function modelledHome(model: Object3D, winter: boolean) {
+  const home = new Group();
+  home.name = 'home';
+  const copy = model.clone(true);
+  copy.position.z = fenceLine - MODEL_FENCE;
+  copy.traverse((part) => {
+    if (!(part instanceof Mesh)) return;
+    part.castShadow = part.receiveShadow = true;
+    if (winter && part.material instanceof MeshStandardMaterial) part.material = winterMaterial(part.material);
+  });
+  home.add(copy);
+  if (winter) {
+    // Christmas lights along the front eave.
+    for (let i = 0; i < 26; i++) bulb(home, i, -5.1 + i * 0.41, 2.88 - (i % 3) * 0.036, copy.position.z + 4.95);
+  }
+  return home;
+}
+
 export function detailedHome(winter: boolean, cartoon: boolean) {
+  if (homeModel) return modelledHome(homeModel, winter);
   const home = new Group();
   home.name = 'home';
   const wall = cartoon ? 0xd6c6a9 : 0xb9b09b;

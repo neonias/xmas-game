@@ -46,6 +46,8 @@ import unicornUrl from '../assets/unicorn.glb?url';
 import sisterCartoonUrl from '../assets/sister-cartoon.glb?url';
 import neighborCartoonUrl from '../assets/neighbor-alternative-cartoon.glb?url';
 import mayorModelUrl from '../assets/mayor.glb?url';
+import homeModelUrl from '../assets/test-home.glb?url';
+import { useHomeModel } from './home';
 import mayorCartoonUrl from '../assets/mayor-cartoon.glb?url';
 
 /** Janka at home and the neighbour, drawn for the cartoon theme; loaded when the theme is first used. */
@@ -1196,7 +1198,7 @@ export class World {
       assets.set(url, pending);
       return pending;
     };
-    const [scooter, driver, neighbor, sister, unicorn, mayor, cartoonPeople] = await Promise.all([
+    const [scooter, driver, neighbor, sister, unicorn, mayor, cartoonPeople, home] = await Promise.all([
       loadModel(loader, scooterUrl),
       makeDriver(preferredDriver, loadAsset, theme === 'cartoon').catch((error: unknown) => {
         if (preferredDriver === 'janko') throw error;
@@ -1208,7 +1210,13 @@ export class World {
       loadModel(loader, unicornUrl),
       loadModel(loader, mayorModelUrl),
       theme === 'cartoon' ? loadCartoonPeople(loader) : undefined,
+      // Our house; if it cannot be loaded, the house built in code stands in.
+      loadModel(loader, homeModelUrl).catch((error: unknown) => {
+        console.warn('Model domu sa nepodarilo načítať.', error);
+        return null;
+      }),
     ]);
+    if (home) useHomeModel(home.scene);
     const world = new World(renderer, scooter.scene, driver, neighbor, sister, mayor, loadAsset, theme, { unicorn }, cartoonPeople);
     try {
       world.selectVehicle(vehicle);
