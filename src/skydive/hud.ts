@@ -75,6 +75,7 @@ class Half {
   readonly ring: HoldRing;
   readonly cloud: HTMLElement;
   private readonly name: HTMLElement;
+  private readonly viewHint: HTMLElement;
 
   constructor(parent: HTMLElement, index: 0 | 1) {
     this.node = el('div', `sd-half sd-half-${index}`, parent);
@@ -85,11 +86,20 @@ class Half {
     this.altitude = el('strong', 'sd-altitude', gauge);
     el('small', '', gauge, 'výška');
     this.compass = el('div', 'sd-compass', this.node);
-    this.arrow = el('div', 'sd-arrow', this.compass, '▲');
+    this.arrow = el('div', 'sd-arrow', this.compass);
+    // An arrow with a shaft, so it is clear which way it points.
+    this.arrow.innerHTML =
+      '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 L34 19 L25 19 L25 37 L15 37 L15 19 L6 19 Z"/></svg>';
     this.distance = el('small', 'sd-distance', this.compass);
     this.prompt = el('div', 'sd-prompt', this.node);
+    this.viewHint = el('div', 'sd-view-hint', this.node);
     this.ring = new HoldRing(this.node);
     void this.name;
+  }
+
+  setViewHint(text: string) {
+    if (this.viewHint.textContent !== text) this.viewHint.textContent = text;
+    this.viewHint.hidden = !text;
   }
 
   update(height: number, danger: boolean, bearing: number | null, label: string, prompt: string) {

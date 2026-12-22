@@ -17,6 +17,7 @@ import {
   TorusGeometry,
   Vector3,
 } from 'three';
+import { detailedHome } from './home';
 import { bulb } from './lights';
 import type { ModelDog } from './dogs';
 
@@ -795,21 +796,10 @@ export function neighborHouse() {
 
 export type HouseKind = 'home' | 'hubert' | 'grandmother' | 'church' | 'hall' | 'village' | 'busstop' | 'pavilion';
 export function house(kind: HouseKind) {
+  if (kind === 'home') return detailedHome(winterArt, cartoonArt);
   const g = new Group();
   g.name = kind;
-  if (kind === 'home') {
-    box(g, mortar, 0, 0.32, 0, 10.45, 0.64, 6.6);
-    box(g, facade, 0, 1.92, 0, 10.3, 3.13, 6.45);
-    hipRoof(g, 11.44, 7.56, 3.49, 2.52, roofRed, 0.2);
-    box(g, 0x846b51, -0.65, 5.25, -0.72, 0.47, 1.34, 0.53);
-    windowUnit(g, -0.62, 2.02, 3.24, 2.02, 1.15, true);
-    windowUnit(g, 2.76, 2.02, 3.24, 1.94, 1.15, true);
-    box(g, 0xe9e5d9, -3.96, 1.53, 3.25, 0.84, 2.13, 0.14);
-    box(g, 0xa7a69b, -3.95, 1.69, 3.34, 0.36, 1.31, 0.019);
-    box(g, 0x9a9890, -3.96, 0.29, 3.67, 1.49, 0.33, 0.74);
-    fence(g, 10.95, 5.45, 'home');
-    box(g, 0xc6b5a0, -4.1, 0.035, 4.38, 1.4, 0.07, 2.5);
-  } else if (kind === 'hubert') {
+  if (kind === 'hubert') {
     const green = 0x76a65a,
       darkGreen = 0x3d5d3b;
     box(g, 0x6c7761, 0, 0.45, 0, 13.2, 0.9, 7.15);

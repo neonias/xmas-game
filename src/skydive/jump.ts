@@ -1,12 +1,20 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  ConeGeometry,
+  CylinderGeometry,
+  DoubleSide,
+  MeshBasicMaterial,
+  RingGeometry,
   Group,
   LineBasicMaterial,
   LineSegments,
   MathUtils,
   Mesh,
+  MeshStandardMaterial,
   PerspectiveCamera,
+  PlaneGeometry,
+  BackSide,
   Quaternion,
   Vector3,
 } from 'three';
@@ -21,6 +29,7 @@ import grannyBoy from '../../assets/audio/parachute-game/granny-boy-you-also-wen
 import grannyGirl from '../../assets/audio/parachute-game/granny-girl-you-also-went-for-butter.mp3';
 import grannyBag from '../../assets/audio/parachute-game/granny-full-bag-of-butter.mp3';
 import grannyHay from '../../assets/audio/parachute-game/granny-if-you-went-for-butter-with-me.mp3';
+import voucher from '../../assets/skydive/hurricane-duo-voucher.webp';
 import type { World } from '../world';
 import type { DeviceId, Devices } from '../versus/devices';
 import type { Canopy } from './canopy';
@@ -56,7 +65,7 @@ export type JumpOutcome = 'again' | 'exit';
 type Line = { key: number; speaker: Speaker; text: string; until: number };
 /** Something grandma says, with her recording if there is one. */
 type GrannyLine = { text: string; voice?: string; asked: number; wait: number };
-type Menu = { title: string; text?: string; items: { label: string; action: () => void }[]; focus: number };
+type Menu = { title: string; text?: string; items: { label: string; action: () => void }[]; focus: number; className?: string };
 
 /** The middle of the body over the feet, as in `Jumper`. */
 const CENTER = 1.0;
@@ -119,6 +128,42 @@ function instructor() {
   g.traverse((part) => {
     if (part instanceof Mesh) part.castShadow = true;
   });
+  return g;
+}
+
+/** A fat 3D arrow pointing along its +z, seen only by its own player (layer 2 + index). */
+function guideArrow(index: number) {
+  const g = new Group();
+  const paint = new MeshStandardMaterial({ color: 0xffd34d, emissive: 0xc98a00, emissiveIntensity: 0.6, roughness: 0.4 });
+  const edge = new MeshBasicMaterial({ color: 0x3a2a00, side: BackSide });
+  for (const [material, grow] of [[paint, 1], [edge, 1.18]] as const) {
+    const shaft = new Mesh(new CylinderGeometry(0.11 * grow, 0.11 * grow, 0.9, 12), material);
+    shaft.rotation.x = Math.PI / 2;
+    shaft.position.z = -0.15;
+    const head = new Mesh(new ConeGeometry(0.3 * grow, 0.55, 16), material);
+    head.rotation.x = Math.PI / 2;
+    head.position.z = 0.55;
+    g.add(shaft, head);
+  }
+  g.traverse((part) => part.layers.set(2 + index));
+  g.visible = false;
+  return g;
+}
+
+/** A big red ring with a cross over the target, seen only from the top view (layer 4). */
+function targetBeacon() {
+  const g = new Group();
+  const red = new MeshBasicMaterial({ color: 0xe0302a, side: DoubleSide, toneMapped: false });
+  const ring = new Mesh(new RingGeometry(0.78, 1, 48), red);
+  ring.rotation.x = -Math.PI / 2;
+  g.add(ring);
+  for (const turn of [Math.PI / 4, -Math.PI / 4]) {
+    const bar = new Mesh(new PlaneGeometry(1.4, 0.14), red);
+    bar.rotation.set(-Math.PI / 2, 0, turn);
+    g.add(bar);
+  }
+  g.position.y = 0.4;
+  g.traverse((part) => part.layers.set(4));
   return g;
 }
 
@@ -235,6 +280,16 @@ export class SkydiveJump {
   /** Grandma speaks one line at a time: the next waits until she has finished. */
   private grannyQueue: GrannyLine[] = [];
   private grannyBusyUntil = 0;
+  /** The 3D arrows to the goal, one per player, and the target marker for the top view. */
+  private readonly arrows = [guideArrow(0), guideArrow(1)];
+  private readonly beacon = targetBeacon();
+  /** The top view, per player: wanted, and how far the camera has got there (0–1). */
+  private topView = [false, false];
+  private topBlend = [0, 0];
+  private topHeight = [80, 80];
+  /** Which way is up on each player's screen, flat on the ground: for the HUD arrow. */
+  private readonly screenUp = [new Vector3(0, 0, 1), new Vector3(0, 0, 1)];
+  private readonly topCamera = new PerspectiveCamera();
   /** Steps per frame: more than one only for testing during development. */
   turbo = 1;
 
@@ -266,7 +321,7 @@ export class SkydiveJump {
     const models = await Promise.all([this.world.createDriver('patrik'), createMima(this.world.currentTheme === 'cartoon')]);
     this.jumpers = [new Jumper(0, models[0], jumperColors[0]), new Jumper(1, models[1], jumperColors[1])];
     const scene = this.scenery.scene;
-    scene.add(this.plane, this.grandma, ...this.streaks);
+    scene.add(this.plane, this.grandma, ...this.streaks, ...this.arrows, this.beacon);
     for (const jumper of this.jumpers) scene.add(jumper.root);
     this.plane.add(this.instructor);
     this.instructor.position.copy(this.plane.instructorSpot);
@@ -422,6 +477,10 @@ export class SkydiveJump {
       return;
     }
     dt = Math.min(dt, 0.05);
+    // Q on the keyboard or Y on a controller switches the top view on and off.
+    for (const i of [0, 1] as const) {
+      if (this.guiding(i) && devices.presses(this.devices[i]).ult) this.topView[i] = !this.topView[i];
+    }
     for (let k = 0; k < this.turbo && !this.menu; k++) {
       this.clock += dt;
       this.lastPt = this.pt;
@@ -514,6 +573,7 @@ export class SkydiveJump {
     p0.update(dt);
     p1.update(dt);
     for (const jumper of this.jumpers) jumper.updateCamera(dt);
+    this.guide(dt);
     this.updateDirector(dt);
     this.updateHud(prompts, center);
     this.sounds.ambience(
@@ -546,6 +606,47 @@ export class SkydiveJump {
     // The director camera leaves with them from where the cabin shot was.
     this.exitOffset.copy(this.director.position).sub(this.mid());
     this.go('exit');
+  }
+
+  /** Where player i is heading: the target, or the partner while the task is to get to them. */
+  private goal(i: 0 | 1) {
+    const partner = (this.phase === 'handover' && i !== this.victim) || (this.phase === 'collapse' && !this.caught);
+    return { partner, at: partner ? this.jumpers[this.other(i)].position.clone() : new Vector3() };
+  }
+
+  /** Whether the guide arrow and the top view are on offer for player i now. */
+  private guiding(i: 0 | 1) {
+    const jumper = this.jumpers[i];
+    return !['cabin', 'count', 'exit', 'results', 'hay'].includes(this.phase) && jumper.pose !== 'ride' && jumper.pose !== 'land' && !(this.phase === 'cut' && this.cutIndex === i);
+  }
+
+  /** The 3D arrows and the top view, after the jumpers have moved. */
+  private guide(dt: number) {
+    for (const i of [0, 1] as const) {
+      const jumper = this.jumpers[i];
+      const arrow = this.arrows[i];
+      const on = this.guiding(i);
+      if (!on) this.topView[i] = false;
+      this.topBlend[i] = MathUtils.damp(this.topBlend[i], this.topView[i] ? 1 : 0, 4, dt);
+      arrow.visible = on;
+      if (!on) continue;
+      const { at } = this.goal(i);
+      const flat = at.clone().sub(jumper.position).setY(0);
+      const distance = flat.length();
+      this.topHeight[i] = MathUtils.damp(this.topHeight[i], MathUtils.clamp(distance * 1.7 + 35, 60, 1200), 2, dt);
+      const falling = jumper.pose === 'freefall' || jumper.pose === 'flail';
+      const top = this.topBlend[i];
+      // Over the head (under the canopy) or over the back (free fall); bigger from the top view.
+      arrow.position.copy(jumper.position).add(new Vector3(0, (falling ? 1.5 : 2.4) + Math.sin(this.clock * 3) * 0.08, 0));
+      // From above it floats over the canopy, which would hide it.
+      arrow.position.y += top * 6;
+      arrow.scale.setScalar(MathUtils.lerp(1, this.topHeight[i] / 18, top));
+      // Along the ground to the goal, tipped down a little as it gets close.
+      const drop = Math.min(0.55, Math.atan2(Math.max(0, jumper.position.y - at.y), Math.max(1, distance)));
+      const direction = distance > 0.5 ? flat.normalize() : jumper.forward();
+      direction.y = -Math.tan(drop * (1 - top));
+      arrow.lookAt(arrow.position.clone().add(direction));
+    }
   }
 
   private mid() {
@@ -1240,9 +1341,29 @@ export class SkydiveJump {
       const divide = width - (this.split * width) / 2;
       for (const i of [0, 1] as const) {
         const view = this.views[i];
-        const own = this.jumpers[i].camera;
+        const jumper = this.jumpers[i];
+        const own = jumper.camera;
         view.position.copy(this.director.position).lerp(own.position, this.blend);
         view.quaternion.copy(this.director.quaternion).slerp(own.quaternion, this.blend);
+        // The top view: straight down over the jumper, their heading up the screen.
+        const top = this.topBlend[i];
+        const forward = jumper.forward();
+        if (top > 0.001) {
+          const topCamera = this.topCamera;
+          topCamera.position.copy(jumper.position).add(new Vector3(0, this.topHeight[i], 0));
+          topCamera.up.copy(forward);
+          topCamera.lookAt(jumper.position);
+          const k = MathUtils.smoothstep(top, 0, 1);
+          view.position.lerp(topCamera.position, k);
+          view.quaternion.slerp(topCamera.quaternion, k);
+        }
+        const look = new Vector3();
+        own.getWorldDirection(look).setY(0);
+        if (look.lengthSq() < 1e-6) look.copy(forward);
+        this.screenUp[i].copy(top > 0.5 ? forward : look.normalize());
+        view.layers.set(0);
+        view.layers.enable(2 + i);
+        if (top > 0.3) view.layers.enable(4);
         const x = i === 0 ? 0 : divide;
         const w = i === 0 ? divide : width - divide;
         if (w >= 1) views.push({ camera: view, x, w, focus: this.jumpers[i].position, index: i });
@@ -1259,6 +1380,7 @@ export class SkydiveJump {
       renderer.setViewport(view.x, 0, view.w, height);
       renderer.setScissor(view.x, 0, view.w, height);
       this.scenery.prepare(camera.position, view.focus);
+      if (view.index >= 0) this.beacon.scale.setScalar(Math.max(TARGET_RADIUS * 1.3, this.topHeight[view.index] / 9));
       renderer.render(this.scenery.scene, camera);
     }
     renderer.setScissorTest(false);
@@ -1309,19 +1431,18 @@ export class SkydiveJump {
     for (const i of [0, 1] as const) {
       const jumper = this.jumpers[i];
       // Mostly the target; the partner when the task is to get to them.
-      const partner =
-        (this.phase === 'handover' && i !== this.victim) || (this.phase === 'collapse' && !this.caught);
-      const goal = partner ? this.jumpers[this.other(i)].position : new Vector3();
-      const to = target.copy(goal).sub(jumper.position).setY(0);
+      const { partner, at } = this.goal(i);
+      const to = target.copy(at).sub(jumper.position).setY(0);
       const distance = to.length();
-      // The arrow is relative to where the camera looks.
-      const look = new Vector3();
-      jumper.camera.getWorldDirection(look);
+      // The arrow is relative to what is up on this player's screen.
+      const look = this.screenUp[i];
       const bearing = Math.atan2(look.x, look.z) - Math.atan2(to.x, to.z);
-      const showArrow = !['cabin', 'count', 'exit', 'results', 'hay'].includes(this.phase) && jumper.pose !== 'ride' && jumper.pose !== 'land';
+      const showArrow = this.guiding(i);
       const danger = this.phase === 'tooFast' || this.phase === 'decision' || (this.phase === 'cut' && this.cutIndex === i && this.rescueAt < 0);
       const label = partner ? `${i === 0 ? 'Mima' : 'Paťo'} ${Math.round(distance)} m` : `terč ${Math.round(distance)} m`;
       this.hud.halves[i].update(jumper.position.y - CENTER, danger, showArrow ? bearing : null, label, prompts[i]);
+      const key = this.devices[i] === 'keyboard' ? 'Q' : 'Y';
+      this.hud.halves[i].setViewHint(showArrow ? (this.topView[i] ? `${key}: späť za chrbát` : `${key}: pohľad zhora`) : '');
     }
   }
 
@@ -1360,7 +1481,7 @@ export class SkydiveJump {
       `<p>${story}</p><ul class="sd-stats">${rows.map((row) => `<li>${row}</li>`).join('')}</ul>` +
       (this.earned.length ? `<p class="sd-earned">🏆 ${this.earned.join('<br>🏆 ')}</p>` : '');
     this.phase = 'results';
-    this.openMenu({
+    const results: Menu = {
       title,
       text,
       focus: 0,
@@ -1368,6 +1489,18 @@ export class SkydiveJump {
         { label: 'Skočiť znova', action: () => this.done('again') },
         { label: 'Koniec', action: () => this.done('exit') },
       ],
+    };
+    // First the real present: the voucher for the wind tunnel.
+    this.sounds.ding();
+    this.openMenu({
+      title: '🎁 Paťo a Mima, toto je váš darček!',
+      className: 'sd-gift',
+      text:
+        `<p>Tento skok bol len zahrievačka. Ten skutočný na vás čaká v Hurricane Factory Tatralandia.</p>` +
+        `<div class="sd-gift-box"><img src="${voucher}" alt="Poukážka Hurricane Duo: vstup do veterného tunela pre 2 osoby"></div>` +
+        `<p class="sd-gift-note">Veselé Vianoce! 🎄</p>`,
+      focus: 0,
+      items: [{ label: 'Pokračovať na výsledky', action: () => this.openMenu(results) }],
     });
   }
 
@@ -1397,7 +1530,7 @@ export class SkydiveJump {
     this.menu = menu;
     this.menuNode?.remove();
     const node = document.createElement('section');
-    node.className = 'sd-panel';
+    node.className = `sd-panel ${menu.className ?? ''}`;
     const title = document.createElement('h2');
     title.textContent = menu.title;
     node.append(title);

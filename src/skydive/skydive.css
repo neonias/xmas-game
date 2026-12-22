@@ -158,10 +158,28 @@
   background: #0d1a16b3;
 }
 .sd-arrow {
-  font-size: 1.9rem;
-  line-height: 1;
-  color: #ffd34d;
-  text-shadow: 0 2px 3px #0008;
+  width: 40px;
+  height: 40px;
+}
+.sd-arrow svg {
+  width: 100%;
+  height: 100%;
+  fill: #ffd34d;
+  stroke: #3a2a00;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 2px 2px #0008);
+}
+.sd-view-hint {
+  position: absolute;
+  top: 52px;
+  left: 14px;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: #0d1a16b3;
+  color: var(--paper);
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 .sd-distance {
   color: var(--paper);
@@ -334,5 +352,49 @@
   from {
     scale: 0.6;
     opacity: 0;
+  }
+}
+
+/* The real present at the end: the wind-tunnel voucher. */
+.sd-panel.sd-gift {
+  width: min(900px, calc(100vw - 28px));
+  background: radial-gradient(circle at 50% 0%, #3a2350f5, #16293af7 70%);
+  animation: sd-gift-in 0.6s ease-out;
+}
+.sd-gift .sd-panel-text {
+  color: var(--paper);
+  font-size: 1.05rem;
+}
+.sd-gift-box {
+  margin: 12px auto;
+  max-width: 820px;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 0 0 4px #f5cb79, 0 14px 40px #0009;
+  animation: sd-gift-open 1.1s 0.2s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.sd-gift-box img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(100dvh - 300px);
+  object-fit: contain;
+  background: #fff;
+}
+.sd-gift-note {
+  color: var(--gold);
+  font-weight: 800;
+}
+@keyframes sd-gift-in {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+@keyframes sd-gift-open {
+  from {
+    opacity: 0;
+    scale: 0.3;
+    rotate: -8deg;
   }
 }

@@ -4,24 +4,33 @@ import { Driver } from '../driver';
 import { loadModel } from '../packed-asset';
 
 // A glob, not plain imports: if Mima's model is missing, Mirka stands in instead of breaking the build.
-const files = import.meta.glob<string>('../../assets/{mima,mima-cartoon,other-sister,other-sister-cartoon}.glb', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-});
+const files = import.meta.glob<string>(
+  '../../assets/{other-sister-alternative,other-sister-alternative-cartoon,other-sister,other-sister-cartoon}.glb',
+  {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  },
+);
 const file = (name: string) => files[`../../assets/${name}.glb`];
 
+/**
+ * Mima's model: other-sister-alternative (tools/build-other-sister.mjs --mima, her face from the reference
+ * sheet), else Mirka.
+ */
 function mimaUrl(cartoon: boolean) {
-  const own = (cartoon && file('mima-cartoon')) || file('mima');
+  const own =
+    (cartoon && file('other-sister-alternative-cartoon')) ||
+    file('other-sister-alternative');
   if (own) return own;
-  console.warn('Model assets/mima.glb chýba, Mimu zatiaľ hrá Mirka.');
+  console.warn('Model assets/other-sister-alternative.glb chýba, Mimu zatiaľ hrá Mirka.');
   return (cartoon && file('other-sister-cartoon')) || file('other-sister');
 }
 
 let loader: GLTFLoader | undefined;
 
 /**
- * A new model of Mima (assets/mima.glb, made by tools/build-mima.mjs). She is only in the skydive, so she
+ * A new model of Mima (see `mimaUrl`). She is only in the skydive, so she
  * is not one of the story's drivers; she has their skeleton and clips, so the same poses work.
  */
 export async function createMima(cartoon: boolean) {

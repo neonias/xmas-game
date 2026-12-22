@@ -80,6 +80,8 @@ Darček k poukážke do veterného tunela. Samostatný režim pre dvoch hráčov
 
 ## Stav implementácie (2026-12-22)
 - Hotové: celý priebeh od kabíny po oba konce (záchrana babkou, kopa sena), rozdelená obrazovka, HUD, bubliny, kruhové tlačidlo na podržanie, zvuky, úspechy, model Mimy (`tools/build-mima.mjs` → `assets/mima.glb`, `assets/mima-cartoon.glb`).
-- Mima nie je medzi postavami príbehu (`DriverId`); model sa načítava len pre zoskok (`src/skydive/mima-model.ts`). Jej úspechy sa ukladajú pod kľúčom `mima`.
+- Mima nie je medzi postavami príbehu (`DriverId`); model sa načítava len pre zoskok (`src/skydive/mima-model.ts`): `assets/other-sister-alternative.glb` (`tools/build-other-sister.mjs --mima`). Jej úspechy sa ukladajú pod kľúčom `mima`.
+- Navádzanie: 3D šípka nad skokanom (vidí ju len jej hráč), šípka v HUD a pohľad zhora (Q / Y) s veľkou značkou terča.
+- Na konci obrazovka s darčekom: poukážka Hurricane Duo (`assets/skydive/hurricane-duo-voucher.webp`, originál v `pictures/hurricane-duo-voucher.png`).
 - Výška sa rozdeľuje podľa zostávajúcich fáz (`descent` v `src/skydive/jump.ts`), takže skok trvá vždy približne 2 minúty, aj keď hráči niečo nestihnú.
 - Overené v prehliadači bez skutočného ovládača (simulovaný gamepad). Treba ešte vyskúšať so skutočným Xbox ovládačom a doladiť obtiažnosť.
