@@ -14,6 +14,13 @@ import { box, drum, helmet, oval, rod } from '../art';
 import { unlock } from '../achievements';
 import type { DriverId } from '../driver-options';
 import { createMima } from './mima-model';
+import grannyHurry from '../../assets/audio/parachute-game/granny-butter-kaufland.mp3';
+import grannyOldDays from '../../assets/audio/parachute-game/granny-in-my-times-we-walked-on-foot.mp3';
+import grannyBump from '../../assets/audio/parachute-game/granny-prednost-zlava.mp3';
+import grannyBoy from '../../assets/audio/parachute-game/granny-boy-you-also-went-for-butter.mp3';
+import grannyGirl from '../../assets/audio/parachute-game/granny-girl-you-also-went-for-butter.mp3';
+import grannyBag from '../../assets/audio/parachute-game/granny-full-bag-of-butter.mp3';
+import grannyHay from '../../assets/audio/parachute-game/granny-if-you-went-for-butter-with-me.mp3';
 import type { World } from '../world';
 import type { DeviceId, Devices } from '../versus/devices';
 import type { Canopy } from './canopy';
@@ -47,6 +54,8 @@ type Phase =
 export type JumpOutcome = 'again' | 'exit';
 
 type Line = { key: number; speaker: Speaker; text: string; until: number };
+/** Something grandma says, with her recording if there is one. */
+type GrannyLine = { text: string; voice?: string; asked: number; wait: number };
 type Menu = { title: string; text?: string; items: { label: string; action: () => void }[]; focus: number };
 
 /** The middle of the body over the feet, as in `Jumper`. */
@@ -212,6 +221,8 @@ export class SkydiveJump {
   private rescueFrom = new Vector3();
   private rescueSpot = new Vector3(9, 0, 13);
   private rescueAngle = 0;
+  private rescueStep = -1;
+  private rescueReply = 0;
   private grandmaLanded = false;
   private landedAt = -1;
   private landDistance: number | null = null;
@@ -221,6 +232,9 @@ export class SkydiveJump {
   private readonly exitOffset = new Vector3();
   private readonly directorLook = new Vector3();
   private earned: string[] = [];
+  /** Grandma speaks one line at a time: the next waits until she has finished. */
+  private grannyQueue: GrannyLine[] = [];
+  private grannyBusyUntil = 0;
   /** Steps per frame: more than one only for testing during development. */
   turbo = 1;
 
@@ -267,6 +281,35 @@ export class SkydiveJump {
     const canvas = renderer.domElement;
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     this.sounds.start();
+    this.sounds.load([grannyHurry, grannyOldDays, grannyBump, grannyBoy, grannyGirl, grannyBag, grannyHay]);
+  }
+
+  /**
+   * Grandma says a line: her recording plays and the bubble stays for as long as it lasts. Lines asked
+   * for while she is still talking wait their turn; one that waited too long is dropped.
+   */
+  private granny(text: string, voice?: string, { wait = 8, now = false } = {}) {
+    if (now) this.grannyBusyUntil = 0;
+    const line = { text, voice, asked: this.clock, wait };
+    if (now) this.grannyQueue.unshift(line);
+    else this.grannyQueue.push(line);
+    this.speakGranny();
+  }
+
+  private speakGranny() {
+    if (this.clock < this.grannyBusyUntil) return;
+    this.grannyQueue = this.grannyQueue.filter((line) => this.clock - line.asked < line.wait);
+    const line = this.grannyQueue.shift();
+    if (!line) return;
+    const length = line.voice ? this.sounds.play(line.voice) : 0;
+    const seconds = length > 0 ? length + 0.3 : 3.6;
+    this.say('grandma', line.text, seconds);
+    this.grannyBusyUntil = this.clock + seconds;
+  }
+
+  /** Whether grandma has said everything she was asked to. */
+  private get grannyDone() {
+    return this.grannyQueue.length === 0 && this.clock >= this.grannyBusyUntil;
   }
 
   // ——— Helpers ———
@@ -384,6 +427,7 @@ export class SkydiveJump {
       this.lastPt = this.pt;
       this.pt += dt;
       this.lines = this.lines.filter((line) => line.until > this.clock);
+      this.speakGranny();
       this.step(dt);
     }
     this.render();
@@ -798,7 +842,8 @@ export class SkydiveJump {
       }
       if (distance < 75 && !grandma.userData[`shout${this.grandmaTarget}`]) {
         grandma.userData[`shout${this.grandmaTarget}`] = true;
-        this.say('grandma', this.grandmaPassed.some(Boolean) ? lines.grandmaOldDays : lines.grandmaHurry, 3.8);
+        if (this.grandmaPassed.some(Boolean)) this.granny(lines.grandmaOldDays, grannyOldDays);
+        else this.granny(lines.grandmaHurry, grannyHurry);
       }
       // Past her target: on to the other one.
       if (this.grandmaCommitted && to.dot(this.grandmaVelocity) < 0 && distance > 6) {
@@ -826,7 +871,8 @@ export class SkydiveJump {
         jumper.dizzy = 1.6;
         jumper.velocity.addScaledVector(jumper.position.clone().sub(body).setY(0).normalize(), 8);
         this.sounds.bump();
-        this.say('grandma', lines.grandmaBump(jumper.index), 3.4);
+        // A bump cuts her short: this she says at once.
+        this.granny(lines.grandmaBump(jumper.index), grannyBump, { now: true });
       }
     }
   }
@@ -1018,12 +1064,24 @@ export class SkydiveJump {
     } else {
       const t = this.clock - this.rescueAt;
       const cross = (x: number) => t - dt < x && t >= x;
-      if (cross(0.4)) this.say('grandma', lines.rescueButter(c), 3.4);
-      if (cross(3.9)) this.say('grandma', lines.rescueHold, 3.4);
-      if (cross(7.4)) this.say(c, lines.rescueAngel, 3);
-      if (cross(10.4)) this.say('grandma', lines.rescueRetired, 3.4);
-      // A slow spiral down to the meadow next to the target.
-      const span = 13;
+      if (cross(0.4)) {
+        this.grannyQueue = [];
+        this.granny(lines.rescueButter(c), JUMPERS[c].male ? grannyBoy : grannyGirl);
+        this.granny(lines.rescueHold, grannyBag, { wait: Infinity });
+        this.rescueStep = 0;
+      }
+      // The rescued one thanks her once she has finished, and she answers.
+      if (this.rescueStep === 0 && t > 1 && this.grannyDone) {
+        this.rescueStep = 1;
+        this.say(c, lines.rescueAngel, 3);
+        this.rescueReply = this.clock + 3;
+      }
+      if (this.rescueStep === 1 && this.clock >= this.rescueReply) {
+        this.rescueStep = 2;
+        this.granny(lines.rescueRetired);
+      }
+      // A slow spiral down to the meadow next to the target, long enough for the whole conversation.
+      const span = 19;
       const u = Math.min(1, t / span);
       const radius0 = MathUtils.clamp(this.rescueFrom.clone().sub(this.rescueSpot).setY(0).length(), 10, 45);
       const radius = MathUtils.lerp(radius0, 0, u);
@@ -1037,7 +1095,7 @@ export class SkydiveJump {
       );
       const move = this.grandma.position.clone().sub(before).setY(0);
       if (move.lengthSq() > 1e-6) this.grandma.rotation.y = Math.atan2(move.x, move.z);
-      this.grandma.shout = t > 0.4 && t < 3.6 ? 1 : MathUtils.damp(this.grandma.shout, 0, 3, dt);
+      this.grandma.shout = this.clock < this.grannyBusyUntil ? 0.6 : MathUtils.damp(this.grandma.shout, 0, 3, dt);
       this.grandma.updateMatrixWorld(true);
       if (u < 1) {
         falling.position.copy(this.grandma.localToWorld(this.grandma.pillion.clone().add(new Vector3(0, CENTER, 0))));
@@ -1051,7 +1109,7 @@ export class SkydiveJump {
     }
     if (this.grandma.visible) this.grandma.lookAt2(stay.position);
 
-    const done = this.landedAt >= 0 && this.grandmaLanded;
+    const done = this.landedAt >= 0 && this.grandmaLanded && this.rescueStep === 2 && this.grannyDone;
     if (done && this.clock - this.landedAt > 3.5 && !this.finished) this.showResults();
   }
 
@@ -1120,17 +1178,18 @@ export class SkydiveJump {
     if (this.at(8.6)) {
       this.grandma.visible = true;
       this.grandma.bag.visible = true;
-      this.grandma.position.copy(HAYSTACK).add(new Vector3(-45, 7, 14));
-      this.grandmaVelocity.set(16, 0, -2);
+      // Behind the haystack as the camera sees it, across the picture while she talks.
+      this.grandma.position.copy(HAYSTACK).add(new Vector3(-26, 5, -7));
+      this.grandmaVelocity.set(6.5, 0, 0.4);
     }
     if (this.pt > 8.6) {
       this.grandma.position.addScaledVector(this.grandmaVelocity, dt);
       this.grandma.rotation.y = Math.atan2(this.grandmaVelocity.x, this.grandmaVelocity.z);
       this.grandma.lookAt2(HAYSTACK);
-      this.grandma.shout = this.pt > 9.2 && this.pt < 12.5 ? 1 : 0;
+      this.grandma.shout = this.clock < this.grannyBusyUntil ? 1 : 0;
     }
-    if (this.at(9.3)) this.say('grandma', lines.hayGrandma, 4.2);
-    if (this.pt > 15 && !this.finished) this.showResults();
+    if (this.at(9.3)) this.granny(lines.hayGrandma, grannyHay);
+    if (this.pt > 12 && this.grannyDone && !this.finished) this.showResults();
   }
 
   // ——— Cameras and drawing ———

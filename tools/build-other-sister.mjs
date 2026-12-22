@@ -8,6 +8,8 @@
 // The figure is designed in driver-2's coordinate frame and scaled uniformly by BODY_SCALE at the end.
 // The photo is read from pictures/other-sister-small.png: a full-resolution 640×960 crop of
 // pictures/other-sister.png at (1440, 720) around the face and hair.
+// node tools/build-other-sister.mjs --mima [--cartoon] builds other-sister-alternative
+// using the full Mima reference sheet and the longer, split skirt from the boat photo.
 import { readFile, writeFile } from 'node:fs/promises';
 import { deflateSync, inflateSync } from 'node:zlib';
 import {
@@ -158,7 +160,9 @@ function encodePng(width, height, rgba) {
   ]);
 }
 
-const photo = decodePng(await readFile(new URL('../pictures/other-sister-small.png', import.meta.url)));
+const MIMA = process.argv.includes('--mima');
+const source = MIMA ? 'for-3d-generation/mima.png' : 'other-sister-small.png';
+const photo = decodePng(await readFile(new URL('../pictures/' + source, import.meta.url)));
 function samplePhoto(px, py) {
   const x = clamp(px, 0, photo.width - 1.001),
     y = clamp(py, 0, photo.height - 1.001);
@@ -430,7 +434,7 @@ const white = new Color(1, 1, 1);
 // ---------------------------------------------------------------- Colours (sampled from the photo)
 // The photo was taken at night under warm lantern light. Photo samples are white-balanced with this gain
 // (estimated from the cream dress and her skin) before they go into the face texture.
-const WHITE_BALANCE = [1.1, 1.32, 1.85];
+const WHITE_BALANCE = MIMA ? [1, 1, 1] : [1.1, 1.32, 1.85];
 const shoeTone = srgb(30, 29, 31);
 const soleTone = srgb(52, 48, 46);
 const buttonTone = srgb(96, 52, 44);
@@ -444,7 +448,11 @@ const DRESS = {
   leaf: [118, 108, 62],
 };
 // Auburn hair: darker roots, copper lengths and lighter strands where the light catches it.
-const HAIR = {
+const HAIR = MIMA ? {
+  root: [72, 50, 36],
+  copper: [118, 82, 56],
+  light: [168, 124, 86],
+} : {
   root: [74, 36, 26],
   copper: [118, 58, 36],
   light: [152, 82, 50],
@@ -480,6 +488,13 @@ function cartoonHeadColor(angle, y, local) {
   const muzzle = (local.x / 0.056) ** 2 + ((y + 0.052) / 0.036) ** 2;
   if (CARTOON_MALE && front > 0.2 && muzzle < 1) color = [214, 188, 128];
   const smileY = -0.05 + 0.012 * (local.x / 0.03) ** 2;
+  if (MIMA) {
+    const smile = 1 - (local.x / 0.034) ** 2;
+    if (front > 0.5 && smile > 0 && Math.abs(y - smileY) < 0.011 * Math.sqrt(smile)) {
+      color = Math.abs(y - smileY - 0.001) < 0.0075 * smile ? [255, 253, 245] : [149, 49, 54];
+    }
+    return y > hairline(angle) ? scalpHair(angle, y) : color;
+  }
   if (front > 0.5 && Math.abs(local.x) < 0.03 && Math.abs(y - smileY) < 0.0028) color = [92, 46, 38];
   if (y > hairline(angle)) color = valueNoise(angle * 3 + y * 20, 1) > 0.55 ? [142, 68, 40] : [114, 54, 32];
   return color;
@@ -502,6 +517,9 @@ const profile = [
   [0.131, 0.01, -0.019, 0.01],
   [0.132, 0.002, -0.003, 0.002],
 ].map(([y, ...rest]) => [y < 0 ? y * 1.1 : y, ...rest]);
+if (MIMA) {
+  for (const section of profile) section[1] += 0.005 * gaussian(section[0] + 0.073, 0.03);
+}
 if (CARTOON) {
   // A taller, rounder cartoon head: the cranium rises and everything widens a little.
   for (const row of profile) {
@@ -572,9 +590,10 @@ function faceRelief(x, y) {
   const fold = segmentDistance(side, y, [0.02, -0.02], [0.036, -0.044]);
   r -= 0.002 * gaussian(fold, 0.003);
   r += 0.005 * gauss2(x, y - (L.mouth[1] + 0.002), 0.032, 0.022);
-  r += 0.005 * gauss2(x, y - (L.mouth[1] + 0.008), 0.022, 0.006);
-  r += 0.005 * gauss2(x, y - (L.mouth[1] - 0.009), 0.019, 0.006);
-  r -= 0.0025 * gauss2(x, y - L.mouth[1], 0.026, 0.004);
+  const lip = MIMA ? 0.002 : 0.005;
+  r += lip * gauss2(x, y - (L.mouth[1] + 0.008), 0.022, 0.006);
+  r += lip * gauss2(x, y - (L.mouth[1] - 0.009), 0.019, 0.006);
+  if (!MIMA) r -= 0.0025 * gauss2(x, y - L.mouth[1], 0.026, 0.004);
   r -= 0.0015 * gauss2(x, y - (L.mouth[1] - 0.02), 0.016, 0.004);
   r += 0.007 * gauss2(x, y - (L.chin[1] + 0.013), 0.018, 0.014);
   return r;
@@ -646,8 +665,16 @@ function fitSimilarity(points, pixels) {
 }
 
 // --- Fit an orthographic photo camera (yaw, pitch, roll, scale, offset) to the face landmarks.
-// Landmarks in pictures/other-sister-small.png pixels; her head is tilted (rolled) towards her left shoulder.
-const photoMarks = [
+// Pixel coordinates in the lower-right portrait of the Mima sheet or the original face crop.
+const photoMarks = MIMA ? [
+  [[-L.eye[0], L.eye[1]], [885, 853]],
+  [[L.eye[0], L.eye[1]], [992, 848]],
+  [[L.tip[0], L.tip[1]], [940, 906]],
+  [[0, L.mouth[1]], [945, 961]],
+  [[-L.corner[0], L.corner[1]], [897, 955]],
+  [[L.corner[0], L.corner[1]], [996, 950]],
+  [[0, L.chin[1]], [945, 1034]],
+] : [
   [[-L.eye[0], L.eye[1]], [161.7, 348.3]],
   [[L.eye[0], L.eye[1]], [290, 318.3]],
   [[L.tip[0], L.tip[1]], [225, 415]],
@@ -684,7 +711,30 @@ console.log(
 );
 
 // Face area of the photo, bounded by her hairline and the hair falling beside her cheeks (photo pixels).
-const faceOutline = [
+const faceOutline = MIMA ? [
+  [846, 774],
+  [864, 736],
+  [904, 716],
+  [944, 713],
+  [984, 720],
+  [1012, 744],
+  [1027, 784],
+  [1037, 834],
+  [1045, 884],
+  [1044, 934],
+  [1036, 974],
+  [1021, 1004],
+  [998, 1023],
+  [970, 1035],
+  [945, 1038],
+  [916, 1033],
+  [886, 1019],
+  [862, 995],
+  [847, 960],
+  [839, 914],
+  [835, 864],
+  [838, 814],
+] : [
   [110, 190],
   [120, 150],
   [150, 135],
@@ -727,8 +777,7 @@ const skinMask = (px, py) => smoothstep(polygonDistance(faceOutline, px, py), 4,
 const lumOf = ([r, g, b]) => 0.3 * r + 0.59 * g + 0.11 * b;
 const balanced = (px, py) => samplePhoto(px, py).map((c, k) => c * WHITE_BALANCE[k]);
 
-// --- Texture atlas: head in the top 1024×768 (cylindrical layout); the rest stays white for the hair locks,
-// which share the face material and take their colour from vertex colours.
+// --- Texture atlas: head in the top 1024×768 and space below for strand detail.
 const ATLAS_W = 1024,
   ATLAS_H = 1024,
   HEAD_ROWS = 768;
@@ -812,7 +861,7 @@ const plane = (() => {
     }
   }
   const [a, b, c] = solveLinear(ATA, ATb);
-  return { a, b, c, mean: a + b * 235 + c * 360 };
+  return { a, b, c, mean: MIMA ? a + b * 940 + c * 884 : a + b * 235 + c * 360 };
 })();
 const lightGain = (px, py) => clamp((plane.mean / (plane.a + plane.b * px + plane.c * py)) ** 0.6, 0.8, 1.3);
 const photoColor = (px, py) => balanced(px, py).map((x) => x * lightGain(px, py));
@@ -836,14 +885,14 @@ function hairline(angle) {
     [a1, y1] = hairlinePoints[i];
   return lerp(y0, y1, smoothstep(a, a0, a1));
 }
-const PARTING = -0.08;
+const PARTING = MIMA ? -0.19 : -0.08;
 function scalpHair(angle, y) {
   // Strands run from the parting (slightly to her right) down and back.
   const away = Math.abs(angle - PARTING);
   const sweep = away * 1.4 - y * 6;
   const streak = valueNoise(angle * 70, sweep * 12) * 0.55 + valueNoise(angle * 190, sweep * 30) * 0.45;
   const parting = 1 - 0.35 * gaussian(angle - PARTING, 0.025) * smoothstep(y, 0.09, 0.125);
-  return hairSrgb(0.15 + 0.45 * streak, (0.88 + 0.22 * streak) * parting);
+  return hairSrgb(MIMA ? 0.04 + 0.19 * streak : 0.15 + 0.45 * streak, (0.88 + 0.22 * streak) * parting);
 }
 for (let row = 0; row < HEAD_ROWS; row++) {
   const v = (row + 0.5) / HEAD_ROWS;
@@ -872,12 +921,23 @@ for (let row = 0; row < HEAD_ROWS; row++) {
     const coverage = smoothstep(y - line, -0.004, 0.008);
     if (coverage > 0) color = color.map((c, i) => lerp(c, scalpHair(angle, y)[i], coverage));
     const inside = polygonDistance(faceOutline, px, py);
-    const photoWeight = smoothstep(facing, 0.3, 0.6) * smoothstep(inside, 0, 8) * (1 - 0.85 * downward);
+    const photoWeight = smoothstep(facing, 0.3, 0.6) * smoothstep(inside, 0, 8) * (1 - (MIMA ? 0.15 : 0.85) * downward);
     if (photoWeight > 0) {
       const sample = photoColor(px, py);
       color = color.map((c, i) => lerp(c, sample[i], photoWeight));
     }
     atlas.set([...color.map((c) => clamp(Math.round(c), 0, 255)), 255], (row * ATLAS_W + col) * 4);
+  }
+}
+// Fine strands in the lower quarter of the atlas follow the curvature of each lock.
+if (MIMA) {
+  for (let y = HEAD_ROWS + 4; y < ATLAS_H; y++) {
+    for (let x = 0; x < ATLAS_W; x++) {
+      const strand = y + 1.7 * Math.sin(x * 0.014 + y * 0.06);
+      const light = 172 + 55 * valueNoise(strand * 0.62, x / 150) + 28 * valueNoise(strand * 0.16, x / 280);
+      const i = (y * ATLAS_W + x) * 4;
+      atlas.fill(Math.round(light), i, i + 3);
+    }
   }
 }
 const atlasPng = encodePng(ATLAS_W, ATLAS_H, atlas);
@@ -895,7 +955,7 @@ if (process.env.DEBUG_DIR) await writeFile(`${process.env.DEBUG_DIR}/atlas.png`,
 // ---------------------------------------------------------------- Dress pattern (a seamless tile)
 // Ditsy print from the photo: small burgundy five-petal flowers with thin brown stems and olive leaves
 // on a cream ground. One tile covers DRESS_TILE metres of fabric.
-const DRESS_TILE = 0.11,
+const DRESS_TILE = MIMA ? 0.089 : 0.11,
   TILE_PX = 256;
 const dressTile = (() => {
   const shapes = [];
@@ -905,7 +965,7 @@ const dressTile = (() => {
       const i = gy * 4 + gx;
       const cx = (gx + 0.5 + (rand(i, 1) - 0.5) * 0.6 + (gy % 2) * 0.5) * 64,
         cy = (gy + 0.5 + (rand(i, 2) - 0.5) * 0.6) * 64;
-      const r = 8 + rand(i, 3) * 4;
+      const r = (MIMA ? 10 : 8) + rand(i, 3) * 4;
       shapes.push({ kind: 'flower', cx, cy, r, turn: rand(i, 4) * TAU });
       // A stem curling away from the flower with two leaves.
       const dir = rand(i, 5) * TAU;
@@ -919,7 +979,7 @@ const dressTile = (() => {
         const k = Math.round(t * 5);
         const [lx, ly] = pts[k];
         const a = dir + (t < 0.6 ? 1.2 : -1.1);
-        shapes.push({ kind: 'leaf', cx: lx + Math.cos(a) * 4, cy: ly + Math.sin(a) * 4, a, len: 5.5, wid: 2.2 });
+        shapes.push({ kind: 'leaf', cx: lx + Math.cos(a) * 4, cy: ly + Math.sin(a) * 4, a, len: MIMA ? 8 : 5.5, wid: MIMA ? 3.8 : 2.2 });
       }
     }
   }
@@ -1007,6 +1067,7 @@ function sectionPoint(angle, y) {
 }
 const neckline = (angle) => {
   const front = ((1 + Math.cos(angle)) / 2) ** 2;
+  if (MIMA) return new Vector3(Math.sin(angle) * 0.043, 1.53 - 0.022 * front, -0.017 + Math.cos(angle) * 0.045);
   return new Vector3(Math.sin(angle) * 0.066, 1.52 - 0.026 * front, -0.02 + Math.cos(angle) * (0.062 + 0.01 * front));
 };
 /** Torso surface: r in [0, 1] from the hips to the base of the neck. */
@@ -1046,12 +1107,16 @@ function torsoWeights(p) {
   if (neck > 0) w = mixWeights(w, { Neck: 1 }, neck);
   return w;
 }
-const BODICE_REPEATS = 9;
+const BODICE_REPEATS = MIMA ? 11 : 9;
 function makeTorso() {
   // Dress bodice from the hips up to its top edge, then bare skin up to the neck.
   surface(dressMaterial, 48, 96, (t, c) => {
     const angle = (c - 0.5) * TAU;
     const p = torsoPoint(angle, t * torsoR(bodiceTop(angle)));
+    if (MIMA && Math.cos(angle) > 0) {
+      const gather = gaussian(p.x, 0.075) * gaussian(p.y - 1.254, 0.048);
+      p.z += gather * (0.003 * Math.cos(390 * p.y - Math.abs(p.x) * 60) - 0.004 * gaussian(p.x, 0.009));
+    }
     return { p: p.toArray(), c: white, uv: dressUv(angle, p.y, BODICE_REPEATS), w: torsoWeights(p) };
   });
   surface(skinMaterial, 24, 96, (t, c) => {
@@ -1084,7 +1149,7 @@ function makeTorso() {
     });
     tube(
       dressMaterial,
-      points.map((p) => ({ p: p.toArray(), rx: 0.0055, rz: 0.0022, w: torsoWeights(p) })),
+      points.map((p) => ({ p: p.toArray(), rx: MIMA ? 0.007 : 0.0055, rz: 0.0022, w: torsoWeights(p) })),
       { columns: 8, segments: 3, forward: [0, 1, 0], color: white, uv: () => [0.02, 0.02] },
     );
   }
@@ -1210,9 +1275,15 @@ function makeHand(side, s) {
 }
 
 // ---------------------------------------------------------------- Skirt, legs and shoes
-const HEM_Y = 0.47,
+const HEM_Y = MIMA ? 0.35 : 0.47,
   SKIRT_TOP = 1.0,
-  SKIRT_REPEATS = 11;
+  SKIRT_REPEATS = MIMA ? 13 : 11;
+// Position the seam over her left thigh and gradually part the two edges towards the hem.
+function skirtAngle(c, y) {
+  if (!MIMA) return (c - 0.5) * TAU;
+  const gap = 0.19 * smoothstep(0.76 - y, 0, 0.76 - HEM_Y);
+  return 0.48 + gap + c * (TAU - 2 * gap);
+}
 /** Skirt cross-section below the bodice: half-width, front, back. Gently A-line to just below the knee
  * (the photo's dress is a little longer; this length stays clean when she sits astride the scooter). */
 function skirtSection(y) {
@@ -1223,7 +1294,9 @@ function skirtSection(y) {
 function skirtPoint(angle, y) {
   if (y >= 0.895) return sectionPoint(angle, y).multiply(new Vector3(1.012, 1, 1.012)).add(new Vector3(0, 0, -0.0002));
   const [w, f, k] = skirtSection(y);
-  const folds = 1 + 0.03 * Math.sin(angle * 13 + 0.5) * smoothstep(0.85 - y, 0, 0.35);
+  const folds = 1 + smoothstep(0.85 - y, 0, 0.35) * (MIMA
+    ? 0.05 + 0.052 * Math.sin(angle * 13 + y * 2) + 0.022 * Math.sin(angle * 21 - y * 3)
+    : 0.03 * Math.sin(angle * 13 + 0.5));
   const c = superCos(angle, 2.3);
   return new Vector3(superSin(angle, 2.3) * w * folds, y, (c >= 0 ? c * f : c * k) * folds - 0.012);
 }
@@ -1235,8 +1308,12 @@ function skirtWeights(angle, p) {
   const legness = lerp(smoothstep(0.9 - p.y, 0, 0.2), smoothstep(0.97 - p.y, 0, 0.07), front);
   if (legness <= 0) return body;
   // Left half follows the left leg, right half the right one; the middle is shared.
-  const left = smoothstep(Math.sin(angle), -0.45, 0.45);
-  const lower = smoothstep(0.56 - p.y, 0, 0.08) * lerp(0.85, 0.15, front);
+  const blend = MIMA ? 0.4 : 0.45;
+  const left = smoothstep(Math.sin(angle), -blend, blend);
+  const knee = MIMA
+    ? smoothstep(0.63 - p.y, 0, 0.19) * lerp(0.88, 0.13, front)
+    : smoothstep(0.56 - p.y, 0, 0.08) * lerp(0.85, 0.15, front);
+  const lower = MIMA ? lerp(knee, 1, smoothstep(0.5 - p.y, 0, 0.15)) : knee;
   const leg = (side) => mixWeights({ [`${side}UpperLeg`]: 1 }, { [`${side}LowerLeg`]: 1 }, lower);
   return mixWeights(body, mixWeights(leg('Right'), leg('Left'), left), legness);
 }
@@ -1285,15 +1362,19 @@ function makeSkirtAndLegs() {
   });
   surface(dressMaterial, 56, 112, (r, c) => {
     const y = lerp(SKIRT_TOP, HEM_Y, r);
-    const angle = (c - 0.5) * TAU;
+    const angle = skirtAngle(c, y);
     const p = skirtPoint(angle, y);
-    return { p: p.toArray(), c: white.clone().multiplyScalar(r > 0.985 ? 0.9 : 1), uv: dressUv(angle, y, SKIRT_REPEATS), w: skirtWeights(angle, p) };
-  });
+    // Reserve more of the print across the centre panels, which stretch during a stride.
+    const printAngle = MIMA
+      ? angle + smoothstep(0.86 - y, 0, 0.44) * (0.24 * Math.sin(2 * angle) + 0.08 * Math.sin(4 * angle))
+      : angle;
+    return { p: p.toArray(), c: white.clone().multiplyScalar(r > 0.985 ? 0.9 : 1), uv: dressUv(printAngle, y, SKIRT_REPEATS), w: skirtWeights(angle, p) };
+  }, { wrap: !MIMA });
   // Rolled hem.
   tube(
     dressMaterial,
     Array.from({ length: 113 }, (_, i) => {
-      const angle = (i / 112 - 0.5) * TAU;
+      const angle = skirtAngle(i / 112, HEM_Y + 0.002);
       const p = skirtPoint(angle, HEM_Y + 0.002);
       return { p: p.toArray(), rx: 0.003, rz: 0.003, w: skirtWeights(angle, p) };
     }),
@@ -1332,7 +1413,7 @@ function makeShoe(side, s) {
   ];
   tube(
     shoeMaterial,
-    shoeNodes.map(([z, y, rx, ry]) => ({ p: [x, y, z], rx, rz: ry, w: w(z) })),
+    shoeNodes.map(([z, y, rx, ry]) => ({ p: [x, y, z], rx: MIMA && rx <= 0.004 ? 0 : rx, rz: ry, w: w(z) })),
     {
       columns: 26,
       segments: 5,
@@ -1355,7 +1436,7 @@ function makeShoe(side, s) {
       [0.185, 0.035],
       [0.21, 0.018],
       [0.214, 0.004],
-    ].map(([z, rx]) => ({ p: [x, 0.008, z], rx: rx + 0.001, rz: 0.008, w: w(z) })),
+    ].map(([z, rx]) => ({ p: [x, 0.008, z], rx: MIMA && rx === 0.004 ? 0 : rx + 0.001, rz: 0.008, w: w(z) })),
     { columns: 26, segments: 5, forward: [0, 1, 0], shape: 5, color: soleTone },
   );
 }
@@ -1443,22 +1524,68 @@ function lock(points, normals, seed, width = 0.026, colorRange = [0, 1]) {
     return {
       p: p.toArray(),
       n: normal.toArray(),
-      rx: i === n - 1 ? 0.004 : rx,
-      rz: 0.0055 * (1 - 0.4 * t),
+      rx: MIMA ? rx * smoothstep(t, 0, 0.14) * (1 - smoothstep(t, 0.87, 1)) : i === n - 1 ? 0.004 : rx,
+      rz: MIMA ? 0.005 * (1 - smoothstep(t, 0.75, 1)) : 0.0055 * (1 - 0.4 * t),
       w: hairWeights(p),
     };
   });
-  const streak = 0.92 + 0.16 * hash(seed, 2);
+  const streak = MIMA ? 1.04 + 0.26 * hash(seed, 2) : 0.92 + 0.16 * hash(seed, 2);
   tube(faceMaterial, nodes, {
     columns: 10,
     segments: 4,
     shape: 2.6,
-    uv: () => HAIR_UV,
+    uv: MIMA ? (u, v) => [0.02 + 0.96 * u, 0.875 + 0.078 * Math.sin(TAU * v) + 0.06 * (hash(seed, 9) - 0.5)] : () => HAIR_UV,
     color: (u, v) => {
       const fine = 0.9 + 0.2 * valueNoise(v * 16 + seed * 5, u * 3);
       return srgb(...hairSrgb(lerp(colorRange[0], colorRange[1], u), streak * fine));
     },
   });
+}
+function makeMimaHair(lay) {
+  // Keep the lengths clear of the jaw and let them drape over the shoulders.
+  const strand = (x, y, z, nx, nz) => [new Vector3(x, y, z), new Vector3(nx, 0, nz).normalize()];
+  const crown = (a, y, lift) => onHead(a, CARTOON ? 0.02 + (y - 0.02) * 1.32 : y, lift);
+  for (let i = 0; i < 19; i++) {
+    const f = i / 9 - 1;
+    const a = Math.PI - f * 1.72;
+    const ta = Math.PI - f * 0.71;
+    const end = 1.184 + 0.036 * f ** 2 + 0.034 * hash(i, 5);
+    lay([
+      crown(Math.PI - f * 0.48, 0.13, 0.004),
+      crown(a, 0.103, 0.011),
+      crown(a, 0.05, 0.014),
+      onHead(a, 0.002, 0.017),
+      strand(0.091 * f, 1.57, -0.097 + 0.094 * f ** 2, f, -1),
+      strand(0.106 * f, 1.501, -0.11 + 0.042 * f ** 2, f * 0.6, -1),
+      onTorso(ta, 1.412, 0.022),
+      onTorso(ta, 1.325, 0.018),
+      onTorso(ta, end + 0.048, 0.019),
+      onTorso(ta + 0.04 * Math.sin(i), end, 0.015),
+    ], 0.002 * (i % 3), i, 0.021);
+  }
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 12; k++) {
+      const f = k / 11;
+      const a = s * (0.32 + f * 0.49);
+      const seed = 40 + 15 * s + k;
+      const end = 1.194 + 0.072 * hash(seed, 8);
+      const wave = 0.055 * Math.sin(seed * 3.8);
+      lay([
+        crown(PARTING - s * 0.24, 0.11 + 0.019 * f, 0.002),
+        crown(PARTING + s * 0.17, 0.11 + 0.019 * f, 0.011),
+        crown(PARTING + s * (0.63 + 0.93 * f), 0.099 + 0.019 * f, 0.012),
+        crown(s * (0.91 + 0.61 * f), 0.07, 0.012),
+        onHead(s * (1.09 + 0.54 * f), 0.027, 0.012),
+        strand(s * (0.071 + 0.017 * f), 1.601, 0.062 - 0.058 * f, s, 0.48 - f),
+        strand(s * (0.076 + 0.022 * f), 1.537, 0.069 - 0.037 * f, s, 1 - f),
+        strand(s * (0.078 + 0.041 * f), 1.47, 0.09 - 0.028 * f, s * 0.5, 1),
+        onTorso(a, 1.402, 0.016),
+        onTorso(a + wave, 1.316, 0.02),
+        onTorso(a + wave, end + 0.045, 0.024),
+        onTorso(a + 0.06 * s - wave, end, 0.026),
+      ], 0.002 * (k % 4), seed, 0.012 + hash(seed, 4) * 0.006);
+    }
+  }
 }
 function makeHair() {
   const lay = (path, lift, seed, width, range) =>
@@ -1469,6 +1596,7 @@ function makeHair() {
       width,
       range,
     );
+  if (MIMA) return makeMimaHair(lay);
   // Back curtain: from the crown straight down the back of the head to below the shoulder blades' tops.
   const BACK = 15;
   for (let i = 0; i < BACK; i++) {
@@ -1806,7 +1934,8 @@ dressTexture.image = tileImage;
 
 const binary = await new GLTFExporter().parseAsync(model, { binary: true, animations: [idle, walk, ride] });
 const glb = Buffer.from(binary);
-await writeFile(new URL(CARTOON ? '../assets/other-sister-cartoon.glb' : '../assets/other-sister.glb', import.meta.url), glb);
+const name = 'other-sister' + (MIMA ? '-alternative' : '') + (CARTOON ? '-cartoon' : '');
+await writeFile(new URL('../assets/' + name + '.glb', import.meta.url), glb);
 const box = bodyGeometry.boundingBox;
 console.log(
   `Other sister GLB written (${Math.round(glb.length / 1024)} KiB, ${bodyGeometry.getAttribute('position').count} vertices, ` +

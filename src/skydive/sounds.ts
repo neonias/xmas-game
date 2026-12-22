@@ -1,5 +1,9 @@
-/** The skydive's own sounds, all made in code: wind, the plane, canopies opening, geese and grandma. */
+import { assetUrl } from '../packed-asset';
+
+/** The skydive's own sounds: wind, the plane, canopies and geese made in code, and grandma's recorded voice. */
 export class SkydiveSounds {
+  private readonly recordings = new Map<string, AudioBuffer | Promise<void>>();
+  private voice: AudioBufferSourceNode | null = null;
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
   private windGain: GainNode | null = null;
@@ -57,6 +61,55 @@ export class SkydiveSounds {
       this.loops.push(osc);
     }
     this.loops.push(wind);
+  }
+
+  /** Decodes recordings ahead, so `play` can start them at once. */
+  load(urls: readonly string[]) {
+    const ctx = this.context;
+    if (!ctx) return;
+    for (const url of urls) {
+      if (this.recordings.has(url)) continue;
+      const pending = assetUrl(url)
+        .then((src) => fetch(src))
+        .then((response) => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response.arrayBuffer();
+        })
+        .then((bytes) => ctx.decodeAudioData(bytes))
+        .then((buffer) => {
+          this.recordings.set(url, buffer);
+        })
+        .catch((error: unknown) => {
+          this.recordings.delete(url);
+          console.warn('Nahrávku sa nepodarilo načítať.', error);
+        });
+      this.recordings.set(url, pending);
+    }
+  }
+
+  /** Plays a loaded recording, stopping the one before. Returns its length in seconds, or 0 if it is not loaded. */
+  play(url: string) {
+    const ctx = this.context;
+    const buffer = this.recordings.get(url);
+    if (!ctx || !this.master || !(buffer instanceof AudioBuffer)) return 0;
+    this.stopVoice();
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.value = 1.25;
+    source.connect(gain).connect(this.master);
+    source.start();
+    this.voice = source;
+    return buffer.duration;
+  }
+
+  stopVoice() {
+    try {
+      this.voice?.stop();
+    } catch {
+      // Already stopped.
+    }
+    this.voice = null;
   }
 
   setMuted(muted: boolean) {
@@ -151,6 +204,7 @@ export class SkydiveSounds {
   }
 
   dispose() {
+    this.stopVoice();
     for (const loop of this.loops) {
       try {
         loop.stop();
