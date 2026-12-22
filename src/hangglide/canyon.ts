@@ -15,6 +15,7 @@ import {
   MathUtils,
   Mesh,
   MeshBasicMaterial,
+  TorusGeometry,
   MeshStandardMaterial,
   PlaneGeometry,
   PointLight,
@@ -25,6 +26,7 @@ import {
 import { box, canvasMaterial, drum, house, oval, rod, signMaterial, tree, withWinterArt } from '../art';
 import { sky } from '../world';
 import { haystack } from '../skydive/scenery';
+import { Avalanche, CableCar, LaundryLine, rocketPickup, Sleigh, Snowmen } from './events';
 import {
   baseY,
   CAVE_END,
@@ -39,13 +41,21 @@ import {
   MARKS,
   OPEN_TO,
   point,
+  RIDGE,
+  RIDGE_U,
+  ridgeRise,
+  ridgeTop,
   rimY,
+  SPLIT_FROM,
+  SPLIT_TO,
   S_MAX,
   S_MIN,
   TARGET,
   TARGET_RADIUS,
   TARGET_S,
 } from './course';
+
+const xyz = (v: Vector3) => [v.x, v.y, v.z] as [number, number, number];
 
 function random(seed: number) {
   let s = seed;
@@ -56,9 +66,18 @@ function random(seed: number) {
 }
 
 /** Something to fly round: it spans s ± `rs`, u ± `ru` and the heights `h0`–`h1` over `baseY(s)`. */
-export type Obstacle = { s: number; u: number; rs: number; ru: number; h0: number; h1: number; kind: 'rock' | 'ice' | 'cave' };
-/** A Christmas bauble on a rope across the canyon, to collect. */
-export type Bauble = { s: number; u: number; h: number; mesh: Mesh; taken: boolean };
+export type Obstacle = { s: number; u: number; rs: number; ru: number; h0: number; h1: number; kind: 'rock' | 'ice' | 'cave' | 'laundry' };
+/** A Christmas bauble (points) or a firework rocket (nitro) on a rope, to collect. */
+export type Pickup = { s: number; u: number; h: number; mesh: Group | Mesh; taken: boolean; kind: 'bauble' | 'rocket' };
+/** A wreath on a rope or a hoop on a pole: flying through it scores, more for a smaller one. */
+export type Ring = { s: number; u: number; h: number; r: number; points: number; kind: 'wreath' | 'hoop'; passed: [boolean, boolean]; mesh: Group };
+
+/** The ring sizes: radius and points. */
+const RINGS: [number, number][] = [
+  [3, 5],
+  [2, 10],
+  [1.3, 20],
+];
 
 const SNOW = new Color(0xeef3f8);
 const ICE = new Color(0xc9dfeb);
@@ -81,48 +100,50 @@ function targetMaterial() {
   });
 }
 
-/** A bat: a small dark body and two wings that flap. */
+/** A bat: a dark body, wide wings that flap, and glowing eyes, so it shows in the dark. */
 function bat() {
   const g = new Group();
-  const dark = new MeshStandardMaterial({ color: 0x1c1a20, roughness: 0.8 });
+  const dark = new MeshStandardMaterial({ color: 0x5a4668, roughness: 0.8, emissive: 0x2c1a3a, emissiveIntensity: 1 });
   oval(g, dark, 0, 0, 0, 0.14, 0.12, 0.22);
-  oval(g, dark, 0, 0.06, 0.2, 0.08, 0.08, 0.08);
+  oval(g, dark, 0, 0.06, 0.2, 0.09, 0.09, 0.09);
   for (const side of [-1, 1]) {
     const wing = new Group();
     wing.position.set(side * 0.1, 0.02, 0);
-    const skin = new Mesh(new PlaneGeometry(0.7, 0.38), new MeshStandardMaterial({ color: 0x2a2530, side: DoubleSide }));
+    const skin = new Mesh(
+      new PlaneGeometry(0.8, 0.42),
+      new MeshStandardMaterial({ color: 0x6a5278, side: DoubleSide, emissive: 0x30203e, emissiveIntensity: 1 }),
+    );
     skin.rotation.x = -Math.PI / 2;
-    skin.position.x = side * 0.35;
+    skin.position.x = side * 0.4;
     wing.add(skin);
     g.add(wing);
     g.userData[side < 0 ? 'left' : 'right'] = wing;
-    // Ears.
-    oval(g, dark, side * 0.04, 0.14, 0.22, 0.02, 0.05, 0.02);
+    oval(g, dark, side * 0.05, 0.15, 0.22, 0.025, 0.06, 0.02);
+    // Eyes that glow in the dark.
+    oval(g, new MeshStandardMaterial({ color: 0xffe36a, emissive: 0xffb020, emissiveIntensity: 4 }), side * 0.035, 0.09, 0.28, 0.024, 0.024, 0.015);
   }
-  // Tiny eyes that catch the lamps.
-  for (const side of [-1, 1]) oval(g, new MeshStandardMaterial({ color: 0xffe36a, emissive: 0xffd040, emissiveIntensity: 1.5 }), side * 0.03, 0.08, 0.27, 0.012, 0.012, 0.01);
-  g.scale.setScalar(1.6);
+  g.scale.setScalar(3.2);
   return g;
 }
 
-/** A group of bats crossing the cave when the gliders come near. */
+/** A flock of bats that flies at the gliders out of the dark, into their lamps, when they come near. */
 export class BatSwarm extends Group {
   readonly bats: Group[] = [];
   private readonly offsets: Vector3[] = [];
   private time = 0;
-  /** 0 waiting, then the seconds since they took off. */
+  /** -1 waiting, then the seconds since they took off. */
   flying = -1;
 
   constructor(
     readonly at: number,
-    private readonly fromSide: number,
+    private readonly drift: number,
     rnd: () => number,
   ) {
     super();
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 14; i++) {
       const b = bat();
       this.bats.push(b);
-      this.offsets.push(new Vector3((rnd() - 0.5) * 5, (rnd() - 0.5) * 5, (rnd() - 0.5) * 8));
+      this.offsets.push(new Vector3((rnd() - 0.5) * 13, (rnd() - 0.5) * 11, rnd() * 22));
       this.add(b);
     }
     this.visible = false;
@@ -131,22 +152,26 @@ export class BatSwarm extends Group {
   /** Where bat k is: (s, u, h). */
   place(k: number) {
     const t = Math.max(0, this.flying);
-    const across = this.fromSide * MathUtils.lerp(-11, 11, Math.min(1, t / 3.4));
     const o = this.offsets[k];
-    return new Vector3(this.at + o.z - t * 3, across + o.x + Math.sin(t * 5 + k) * 0.8, o.y + Math.sin(t * 3 + k * 2) * 1.2);
+    return new Vector3(this.at + o.z - t * 7, o.x + this.drift * t * 1.2 + Math.sin(t * 5 + k) * 0.9, o.y + Math.sin(t * 3 + k * 2) * 1.2);
+  }
+
+  /** A new bat like these, to cling to a glider. */
+  static one() {
+    return bat();
   }
 
   update(dt: number, nearest: number) {
     this.time += dt;
-    if (this.flying < 0 && this.at - nearest < 75) this.flying = 0;
+    if (this.flying < 0 && this.at - nearest < 95) this.flying = 0;
     if (this.flying < 0) return;
     this.flying += dt;
-    this.visible = this.flying < 4.5;
+    this.visible = this.flying < 6;
     for (const [k, b] of this.bats.entries()) {
       const p = this.place(k);
       point(p.x, p.y, baseY(p.x) + p.z, b.position);
-      b.rotation.y = headingAt(p.x) + (this.fromSide > 0 ? -Math.PI / 2 : Math.PI / 2);
-      const flap = Math.sin(this.time * 22 + k) * 0.9;
+      b.rotation.y = headingAt(p.x) + Math.PI;
+      const flap = Math.sin(this.time * 20 + k) * 0.9;
       (b.userData.left as Group).rotation.z = -flap;
       (b.userData.right as Group).rotation.z = flap;
     }
@@ -162,7 +187,13 @@ export class CanyonScenery {
   readonly sun = new DirectionalLight(0xfff0d8, 2.4);
   readonly hemi = new HemisphereLight(0xdfeaf5, 0x8b8f99, 1.7);
   readonly obstacles: Obstacle[] = [];
-  readonly baubles: Bauble[] = [];
+  readonly pickups: Pickup[] = [];
+  readonly rings: Ring[] = [];
+  readonly cableCar = new CableCar();
+  readonly laundry = new LaundryLine();
+  readonly avalanche = new Avalanche();
+  readonly snowmen = new Snowmen();
+  readonly sleigh = new Sleigh();
   readonly swarms: BatSwarm[] = [];
   /** Head lamps for the cave, one per glider. */
   readonly lamps = [new PointLight(0xfff1d0, 0, 45, 1.2), new PointLight(0xfff1d0, 0, 45, 1.2)];
@@ -196,7 +227,10 @@ export class CanyonScenery {
     this.scene.add(this.canyon(), this.caveRoof());
     this.addHill();
     this.addRimTrees();
-    this.addBaubles();
+    this.scene.add(this.ridge(), this.cableCar, this.laundry, this.avalanche, this.snowmen, this.sleigh);
+    const band = this.laundry;
+    this.obstacles.push({ s: band.s, u: 0, rs: 1.2, ru: 200, h0: band.h0, h1: band.h1, kind: 'laundry' });
+    this.addCollectibles();
     this.addCanyonObstacles();
     this.addCave();
     this.haySpot = point(TARGET_S + 4, 17, 0);
@@ -422,33 +456,153 @@ export class CanyonScenery {
     this.scene.add(g);
   }
 
-  /** Ropes across the canyon with big Christmas baubles to fly through. */
-  private addBaubles() {
-    const colors = [0xd23a2e, 0xf2b33d, 0x2f7fd0, 0x3aa05a, 0xc04fc0];
-    const rnd = random(29);
-    let n = 0;
-    for (let s = 45; s < MARKS.obstacles - 20; s += 34) {
-      const h = (rnd() - 0.4) * 12;
-      const w = halfWidth(s);
-      const y = baseY(s) + h;
-      const rope = new Group();
-      this.scene.add(rope);
-      const a = point(s, -w - 2, y + 3.2),
-        b = point(s, w + 2, y + 3.2);
-      rod(rope, 0xb9a27a, [a.x, a.y, a.z], [b.x, b.y, b.z], 0.05);
-      for (const u of [-w * 0.55, -w * 0.05 + (rnd() - 0.5) * 6, w * 0.5]) {
-        const ball = new Mesh(
-          new SphereGeometry(1.1, 18, 14),
-          new MeshStandardMaterial({ color: colors[n++ % colors.length], roughness: 0.25, metalness: 0.35, emissive: 0x221100 }),
-        );
-        point(s, u, y, ball.position);
-        rod(rope, 0xb9a27a, [ball.position.x, y + 3.2, ball.position.z], [ball.position.x, y + 1.1, ball.position.z], 0.025);
-        drum(rope, 0xd8c27a, ball.position.x, y + 1.15, ball.position.z, 0.22, 0.25);
-        ball.castShadow = true;
-        this.scene.add(ball);
-        this.baubles.push({ s, u, h, mesh: ball, taken: false });
+  /** The rocky ridge that splits the canyon into the old way (left) and Harry's branch (right). */
+  private ridge() {
+    const rows: { u: number; y: number; c: Color }[][] = [];
+    const step = 5;
+    for (let s = SPLIT_FROM; s <= SPLIT_TO; s += step) {
+      const f = floorY(s);
+      const top = Math.max(f, ridgeTop(s));
+      const height = top - f;
+      const half = RIDGE + 3;
+      rows.push([
+        { u: -half - 2, y: f - 0.5, c: SNOW },
+        { u: -half + wobble(s, 31) * 0.4, y: f + height * 0.35, c: ROCK[2] },
+        { u: -RIDGE * 0.9 + wobble(s, 32) * 0.3, y: f + height * 0.75, c: ROCK[1] },
+        { u: -RIDGE * 0.45, y: top, c: SNOW },
+        { u: 0, y: top + Math.min(3, height * 0.1), c: SNOW },
+        { u: RIDGE * 0.45, y: top, c: SNOW },
+        { u: RIDGE * 0.9 + wobble(s, 33) * 0.3, y: f + height * 0.75, c: ROCK[1] },
+        { u: half + wobble(s, 34) * 0.4, y: f + height * 0.35, c: ROCK[2] },
+        { u: half + 2, y: f - 0.5, c: SNOW },
+      ].map((p) => ({ ...p, u: p.u + RIDGE_U })));
+    }
+    const n = rows[0].length;
+    const positions = new Float32Array(rows.length * n * 3);
+    const colors = new Float32Array(rows.length * n * 3);
+    const v = new Vector3();
+    for (const [i, row] of rows.entries()) {
+      for (const [j, p] of row.entries()) {
+        point(SPLIT_FROM + i * step, p.u, p.y, v);
+        positions.set([v.x, v.y, v.z], (i * n + j) * 3);
+        colors.set([p.c.r, p.c.g, p.c.b], (i * n + j) * 3);
       }
     }
+    const index: number[] = [];
+    for (let i = 0; i < rows.length - 1; i++) {
+      for (let j = 0; j < n - 1; j++) {
+        const a = i * n + j;
+        index.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+      }
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new BufferAttribute(colors, 3));
+    geometry.setIndex(index);
+    geometry.computeVertexNormals();
+    const mesh = new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, side: DoubleSide }));
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  /** Where a rope can hang across at s: the whole canyon, or one branch where the ridge stands. */
+  private span(s: number, branch: -1 | 0 | 1): [number, number] {
+    const w = halfWidth(s);
+    if (branch === 0 || ridgeRise(s) <= 0) return [-w, w];
+    return branch < 0 ? [-w, RIDGE_U - RIDGE - 2] : [RIDGE_U + RIDGE + 2, w];
+  }
+
+  /** A rope across at height y, between u0 and u1. */
+  private rope(s: number, u0: number, u1: number, y: number) {
+    const rope = new Group();
+    rod(rope, 0xb9a27a, xyz(point(s, u0 - 2, y)), xyz(point(s, u1 + 2, y)), 0.05);
+    this.scene.add(rope);
+    return rope;
+  }
+
+  /** A row of baubles hanging from a rope across at s. */
+  private baubleRow(s: number, branch: -1 | 0 | 1, rnd: () => number) {
+    const colors = [0xd23a2e, 0xf2b33d, 0x2f7fd0, 0x3aa05a, 0xc04fc0];
+    const [u0, u1] = this.span(s, branch);
+    const h = (rnd() - 0.4) * 12;
+    const y = baseY(s) + h;
+    const rope = this.rope(s, u0, u1, y + 3.2);
+    for (let k = 0; k < 3; k++) {
+      const u = MathUtils.lerp(u0, u1, 0.2 + k * 0.3) + (rnd() - 0.5) * 4;
+      const ball = new Mesh(
+        new SphereGeometry(1.1, 18, 14),
+        new MeshStandardMaterial({ color: colors[Math.floor(rnd() * colors.length)], roughness: 0.25, metalness: 0.35, emissive: 0x221100 }),
+      );
+      point(s, u, y, ball.position);
+      rod(rope, 0xb9a27a, [ball.position.x, y + 3.2, ball.position.z], [ball.position.x, y + 1.1, ball.position.z], 0.025);
+      drum(rope, 0xd8c27a, ball.position.x, y + 1.15, ball.position.z, 0.22, 0.25);
+      ball.castShadow = true;
+      this.scene.add(ball);
+      this.pickups.push({ s, u, h, mesh: ball, taken: false, kind: 'bauble' });
+    }
+  }
+
+  /** A firework rocket on a string, for nitro. */
+  private rocket(s: number, u: number, h: number) {
+    const mesh = rocketPickup();
+    point(s, u, baseY(s) + h, mesh.position);
+    const top = mesh.position.y + 6;
+    const rope = new Group();
+    rod(rope, 0xb9a27a, [mesh.position.x, top, mesh.position.z], [mesh.position.x, mesh.position.y + 1.5, mesh.position.z], 0.02);
+    this.scene.add(rope, mesh);
+    this.pickups.push({ s, u, h, mesh, taken: false, kind: 'rocket' });
+  }
+
+  /** A wreath on a rope (`hoop` false) or a golden hoop on a pole, size 0 big … 2 small. */
+  private ring(s: number, u: number, h: number, size: number, hoop: boolean) {
+    const [r, points] = RINGS[size];
+    const g = new Group();
+    point(s, u, baseY(s) + h, g.position);
+    g.rotation.y = headingAt(s);
+    if (hoop) {
+      const gold = new MeshStandardMaterial({ color: 0xf2c94c, roughness: 0.25, metalness: 0.7, emissive: 0x3a2800 });
+      g.add(new Mesh(new TorusGeometry(r, 0.14, 8, 40), gold));
+      const pole = floorY(s) - g.position.y;
+      rod(g, 0xd9b24a, [0, -r, 0], [0, pole, 0], 0.12);
+    } else {
+      const green = new MeshStandardMaterial({ color: 0x2f6b3a, roughness: 0.9 });
+      g.add(new Mesh(new TorusGeometry(r, 0.3, 8, 36), green));
+      // Little red berries and a bow at the top.
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2;
+        oval(g, k % 2 ? 0xd23a2e : 0xf2c94c, Math.cos(a) * r, Math.sin(a) * r, 0.25, 0.13, 0.13, 0.13);
+      }
+      for (const side of [-1, 1]) oval(g, 0xd23a2e, side * 0.28, r + 0.1, 0.2, 0.3, 0.17, 0.08).rotation.z = side * 0.5;
+      rod(g, 0xb9a27a, [0, r + 0.2, 0], [0, r + 4.5, 0], 0.03);
+    }
+    g.traverse((part) => {
+      if (part instanceof Mesh) part.castShadow = true;
+    });
+    this.scene.add(g);
+    this.rings.push({ s, u, h, r, points, kind: hoop ? 'hoop' : 'wreath', passed: [false, false], mesh: g });
+  }
+
+  /** Baubles, wreaths and rockets along the way, and the hoops in Harry's branch. */
+  private addCollectibles() {
+    const rnd = random(29);
+    const height = () => (rnd() - 0.45) * 12;
+    // Before the split: baubles, wreaths, rockets round the cable car and the laundry.
+    for (const s of [45, 80, 115, 150, 190, 230, 350, 390, 430, 530]) this.baubleRow(s, 0, rnd);
+    for (const s of [65, 135, 210, 270, 370, 455, 515]) this.ring(s, (rnd() - 0.5) * 30, height(), Math.floor(rnd() * 3), false);
+    this.rocket(100, -8, 2);
+    this.rocket(100, 8, 2);
+    this.rocket(330, 0, -6);
+    // The old way, on the left.
+    for (let s = SPLIT_FROM + 90; s < SPLIT_TO - 60; s += 60) this.baubleRow(s, -1, rnd);
+    for (let s = SPLIT_FROM + 120; s < SPLIT_TO - 60; s += 120) this.ring(s, -26 + (rnd() - 0.5) * 30, height(), Math.floor(rnd() * 3), false);
+    this.rocket(SPLIT_FROM + 300, -26, 0);
+    // Harry's branch, on the right: hoops all the way, and rockets for the chase.
+    for (let s = SPLIT_FROM + 100; s < SPLIT_TO - 50; s += 38) this.ring(s, 44 + (rnd() - 0.5) * 24, height(), Math.floor(rnd() * 3), true);
+    for (const s of [SPLIT_FROM + 80, SPLIT_FROM + 210, SPLIT_FROM + 340, SPLIT_FROM + 470]) this.rocket(s, 44 + (rnd() - 0.5) * 16, height());
+    // After the split, round grandma, and before the cave.
+    for (const s of [1200, 1330, 1800, 1880, 1960, 2040]) this.baubleRow(s, 0, rnd);
+    for (const s of [1240, 1840, 1920, 2010]) this.ring(s, (rnd() - 0.5) * 30, height(), Math.floor(rnd() * 3), false);
+    this.rocket(1860, 0, 4);
   }
 
   /** Rock spurs from the walls and an icy arch with icicles. */
@@ -457,7 +611,8 @@ export class CanyonScenery {
     const rock = new MeshStandardMaterial({ color: 0x7a6e62, roughness: 0.95, flatShading: true });
     const ice = new MeshStandardMaterial({ color: 0xcfe9f5, roughness: 0.15, metalness: 0.05, transparent: true, opacity: 0.88 });
     let side = 1;
-    for (let s = MARKS.obstacles + 30; s < MARKS.breakdown - 20; s += 42) {
+    for (let s = MARKS.obstacles + 20; s < MARKS.breakdown - 15; s += 42) {
+      if (Math.abs(s - MARKS.avalanche) < 30) continue;
       const kind = Math.floor((s - MARKS.obstacles) / 42) % 3;
       const w = halfWidth(s);
       const base = baseY(s);
@@ -547,7 +702,7 @@ export class CanyonScenery {
       }
     }
     for (const [k, s] of [CAVE_START + 110, CAVE_START + 215, CAVE_START + 300].entries()) {
-      const swarm = new BatSwarm(s, k % 2 ? -1 : 1, rnd);
+      const swarm = new BatSwarm(s, k % 2 ? -0.6 : 0.6, rnd);
       this.swarms.push(swarm);
       this.scene.add(swarm);
     }
@@ -624,12 +779,16 @@ export class CanyonScenery {
 
   update(dt: number, nearest: number) {
     for (const swarm of this.swarms) swarm.update(dt, nearest);
-    for (const bauble of this.baubles) {
-      if (bauble.taken) {
-        bauble.mesh.scale.multiplyScalar(Math.exp(-6 * dt));
-        bauble.mesh.position.y += dt * 4;
-        bauble.mesh.visible = bauble.mesh.scale.x > 0.05;
-      } else bauble.mesh.rotation.y += dt;
+    this.cableCar.update(dt, nearest);
+    this.laundry.update(dt);
+    this.avalanche.update(dt, nearest);
+    this.sleigh.update(dt, nearest);
+    for (const pickup of this.pickups) {
+      if (pickup.taken) {
+        pickup.mesh.scale.multiplyScalar(Math.exp(-6 * dt));
+        pickup.mesh.position.y += dt * 4;
+        pickup.mesh.visible = pickup.mesh.scale.x > 0.05;
+      } else pickup.mesh.rotation.y += dt;
     }
   }
 
@@ -646,7 +805,7 @@ export class CanyonScenery {
     this.fog.far = MathUtils.lerp(3800, 120, dark);
     (this.scene.background as Color).copy(this.fog.color);
     this.sky.visible = dark < 0.4;
-    for (const lamp of this.lamps) lamp.intensity = dark * 7;
+    for (const lamp of this.lamps) lamp.intensity = dark * 10.5;
     this.exitGlow.visible = inCave(cameraS) && cameraS < CAVE_END - 8;
   }
 }

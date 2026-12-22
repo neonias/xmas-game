@@ -11,6 +11,8 @@ export class SkydiveSounds {
   private planeGain: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private loops: AudioScheduledSourceNode[] = [];
+  /** Until when (audio time) a recording plays: the wind keeps down meanwhile. */
+  private voiceUntil = 0;
   muted = false;
 
   start() {
@@ -100,6 +102,7 @@ export class SkydiveSounds {
     source.connect(gain).connect(this.master);
     source.start();
     this.voice = source;
+    this.voiceUntil = ctx.currentTime + buffer.duration;
     return buffer.duration;
   }
 
@@ -110,6 +113,7 @@ export class SkydiveSounds {
       // Already stopped.
     }
     this.voice = null;
+    this.voiceUntil = 0;
   }
 
   setMuted(muted: boolean) {
@@ -121,7 +125,9 @@ export class SkydiveSounds {
   ambience(speed: number, plane: number) {
     if (!this.context || !this.windGain || !this.windFilter || !this.planeGain) return;
     const now = this.context.currentTime;
-    this.windGain.gain.setTargetAtTime(0.05 + speed * 0.45, now, 0.15);
+    // Quieter while someone speaks from a recording, so they can be heard.
+    const duck = now < this.voiceUntil ? 0.3 : 1;
+    this.windGain.gain.setTargetAtTime((0.05 + speed * 0.45) * duck, now, duck < 1 ? 0.08 : 0.4);
     this.windFilter.frequency.setTargetAtTime(250 + speed * 900, now, 0.15);
     this.planeGain.gain.setTargetAtTime(plane * 0.6, now, 0.2);
   }
@@ -196,6 +202,18 @@ export class SkydiveSounds {
   /** The cord being cut. */
   snip() {
     this.burst(0.12, 4000, 2000, 0.5, 'highpass');
+  }
+
+  /** Bats squeaking. */
+  screech() {
+    for (let k = 0; k < 4; k++) this.tone('square', 3200 - k * 150, 2300, 0.07, 0.05, k * 0.09);
+    this.burst(0.5, 1800, 600, 0.25, 'bandpass');
+  }
+
+  /** A firework rocket firing. */
+  hiss() {
+    this.burst(1.4, 5000, 1200, 0.5, 'highpass');
+    this.tone('sawtooth', 220, 660, 0.6, 0.06);
   }
 
   /** Landing in the hay. */

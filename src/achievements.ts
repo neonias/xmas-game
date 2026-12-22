@@ -44,6 +44,8 @@ export const achievements: Achievement[] = [
   { id: 'glide-sacrifice', group: 'Rogalo', icon: '🪁', verb: ['Pustil', 'Pustila'], rest: 'sa pri lete na rogale, aby druhý doletel domov', hint: 'Pri lete na rogale sa pusti, aby druhý pristál bezpečne.' },
   { id: 'glide-hay', group: 'Rogalo', icon: '🌾', verb: ['Pristál', 'Pristála'], rest: 'v kope sena pri dome', hint: 'Pri lete na rogale sa nepustí nikto.' },
   { id: 'glide-bullseye', group: 'Rogalo', icon: '🏠', verb: ['Pristál', 'Pristála'], rest: 'presne pred domom', hint: 'Pristaň s rogalom do stredu terča pred domom.' },
+  { id: 'glide-firebolt', group: 'Rogalo', icon: '🧹', verb: ['Chytil', 'Chytila'], rest: 'Ohnivú strelu skôr ako Harry', hint: 'V Harryho vetve chyť Ohnivú strelu skôr ako on.' },
+  { id: 'glide-winner', group: 'Rogalo', icon: '🏆', verb: won, rest: 'súboj o body pri lete na rogale', hint: 'Získaj pri lete na rogale viac bodov ako druhý.' },
   { id: 'glide-cave', group: 'Rogalo', icon: '🦇', verb: ['Preletel', 'Preletela'], rest: 'jaskyňou bez jediného nárazu', hint: 'Prejdi na rogale jaskyňou bez nárazu.' },
 ];
 

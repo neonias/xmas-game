@@ -10,27 +10,39 @@ import { MathUtils, Vector3 } from 'three';
 export const HILL = 260;
 /** Where they stand on the hill before the run, and the edge they take off from (s = 0). */
 export const STAND_S = -30;
-export const CAVE_START = 1330;
-export const CAVE_END = 1700;
+export const CAVE_START = 2230;
+export const CAVE_END = 2600;
 /** The canyon opens into the valley between these two. */
-export const OPEN_FROM = 1980;
-export const OPEN_TO = 2170;
+export const OPEN_FROM = 2880;
+export const OPEN_TO = 3070;
 /** The target in front of the home, on the valley floor (y = 0). */
-export const TARGET_S = 2420;
+export const TARGET_S = 3320;
+/**
+ * Where a ridge splits the canyon in two: the old way on the left, Harry's branch on the right. Both are
+ * as long, and they meet again at the end.
+ */
+export const SPLIT_FROM = 560;
+export const SPLIT_TO = 1150;
+/** Half the width of the ridge between the two branches, and where its middle is (right of the path). */
+export const RIDGE = 9;
+export const RIDGE_U = 16;
 export const TARGET_RADIUS = 9;
 /** Where the scenery starts and ends. */
 export const S_MIN = -170;
-export const S_MAX = 2900;
+export const S_MAX = 3800;
 
 /** Where each part of the flight begins (the phases follow these, not the clock). */
 export const MARKS = {
-  obstacles: 250,
-  breakdown: 560,
-  grandma: 930,
-  approach: 1205,
+  cableCar: 300,
+  laundry: 480,
+  avalanche: 1260,
+  obstacles: 1160,
+  breakdown: 1360,
+  approach: 2105,
   wind: CAVE_END + 15,
-  snap: 1880,
-  low: 2050,
+  sleigh: 2690,
+  snap: 2780,
+  low: 2950,
 };
 
 const smooth = MathUtils.smoothstep;
@@ -43,8 +55,25 @@ function slope(s: number) {
 /** How far the path swings to the side here. */
 function swing(s: number) {
   if (s <= 0) return 0;
-  const amount = smooth(s, 0, 160) * (1 - smooth(s, 1880, 2160)) * (1 - 0.65 * caveShare(s, 60));
+  const amount = smooth(s, 0, 160) * (1 - smooth(s, OPEN_FROM - 100, OPEN_TO - 10)) * (1 - 0.65 * caveShare(s, 60)) * (1 - 0.7 * splitShare(s));
   return amount * (38 * Math.sin(s / 230) + 12 * Math.sin(s / 83));
+}
+
+/** 1 where the ridge stands to its full height, 0 where there is none. */
+export function ridgeRise(s: number) {
+  return smooth(s, SPLIT_FROM + 20, SPLIT_FROM + 80) * (1 - smooth(s, SPLIT_TO - 70, SPLIT_TO - 10));
+}
+
+/** 1 where the canyon is wide enough for two branches. */
+export function splitShare(s: number) {
+  return smooth(s, SPLIT_FROM - 60, SPLIT_FROM + 20) * (1 - smooth(s, SPLIT_TO - 20, SPLIT_TO + 50));
+}
+
+/** The top of the ridge between the branches, or -Infinity where there is none. */
+export function ridgeTop(s: number) {
+  const rise = ridgeRise(s);
+  if (rise <= 0) return -Infinity;
+  return MathUtils.lerp(floorY(s), rimY(s) + 3, rise);
 }
 
 /** 1 inside the cave, falling to 0 over `edge` metres outside it. */
@@ -88,6 +117,7 @@ export function halfWidth(s: number) {
   // Narrowing towards the cave, and the cave itself.
   w = MathUtils.lerp(w, 17, smooth(s, CAVE_START - 140, CAVE_START - 20) * (1 - smooth(s, CAVE_END, CAVE_END + 70)));
   w = MathUtils.lerp(w, 12, caveShare(s, 20));
+  w = MathUtils.lerp(w, 64, splitShare(s));
   return MathUtils.lerp(w, 280, smooth(s, OPEN_FROM, OPEN_TO));
 }
 

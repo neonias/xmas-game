@@ -15,6 +15,8 @@ const speakerNames: Record<Exclude<Speaker, 0 | 1>, string> = {
   instructor: 'Inštruktor',
   grandma: 'Babka',
   altimeter: 'Výškomer',
+  harry: 'Harry',
+  devil: 'Čertík',
 };
 
 export function speakerName(speaker: Speaker) {
@@ -76,6 +78,8 @@ class Half {
   readonly cloud: HTMLElement;
   private readonly name: HTMLElement;
   private readonly viewHint: HTMLElement;
+  private readonly score: HTMLElement;
+  private readonly pops: HTMLElement;
 
   constructor(parent: HTMLElement, index: 0 | 1, private readonly scale: number) {
     this.node = el('div', `sd-half sd-half-${index}`, parent);
@@ -94,7 +98,23 @@ class Half {
     this.prompt = el('div', 'sd-prompt', this.node);
     this.viewHint = el('div', 'sd-view-hint', this.node);
     this.ring = new HoldRing(this.node);
+    this.score = el('div', 'sd-score', this.node);
+    this.score.hidden = true;
+    this.pops = el('div', 'sd-pops', this.node);
     void this.name;
+  }
+
+  /** The points and the rockets left, under the name; empty hides it. */
+  setScore(text: string) {
+    if (this.score.textContent !== text) this.score.textContent = text;
+    this.score.hidden = !text;
+  }
+
+  /** A short "+3" or "−1" that floats up and fades. */
+  pop(text: string, good: boolean) {
+    const node = el('div', `sd-pop ${good ? 'good' : 'bad'}`, this.pops, text);
+    node.style.left = `${45 + Math.random() * 10}%`;
+    setTimeout(() => node.remove(), 1400);
   }
 
   setViewHint(text: string) {

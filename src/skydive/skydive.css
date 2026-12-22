@@ -348,6 +348,102 @@
 .sd-bubble-grandma {
   --player: #9b3fb5;
 }
+.sd-bubble-harry {
+  --player: #b8862b;
+}
+.sd-bubble-devil {
+  --player: #c8281e;
+}
+
+/* The hang-glider flight's points, rockets and the "+3" that float up. */
+.sd-score {
+  position: absolute;
+  top: 48px;
+  left: 14px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: #0d1a16cc;
+  color: #fff3bd;
+  font-weight: 800;
+  font-size: 1.15rem;
+  white-space: pre;
+}
+.sd-pops {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.sd-pop {
+  position: absolute;
+  top: 42%;
+  transform: translateX(-50%);
+  font-size: 2rem;
+  font-weight: 900;
+  text-shadow: 0 2px 4px #000a;
+  animation: sd-pop-up 1.4s ease-out forwards;
+}
+.sd-pop.good {
+  color: #ffe36a;
+}
+.sd-pop.bad {
+  color: #ff6a5a;
+}
+@keyframes sd-pop-up {
+  from {
+    opacity: 1;
+    translate: 0 0;
+  }
+  to {
+    opacity: 0;
+    translate: 0 -90px;
+  }
+}
+
+/* The podium at the end of the hang-glider flight: the score table along the bottom. */
+.sd-panel.sd-podium {
+  top: auto;
+  bottom: 14px;
+  transform: translateX(-50%);
+  width: min(760px, calc(100vw - 28px));
+  padding: 12px 18px;
+  background: #16293ae6;
+}
+.sd-podium h2 {
+  margin-bottom: 6px;
+}
+.sd-podium .sd-panel-text {
+  margin-bottom: 10px;
+}
+.sd-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--paper);
+  font-size: 0.95rem;
+}
+.sd-table th,
+.sd-table td {
+  padding: 3px 8px;
+  text-align: right;
+}
+.sd-table th:first-child,
+.sd-table td:first-child {
+  text-align: left;
+  color: var(--muted);
+}
+.sd-table thead th {
+  color: #fff;
+  border-bottom: 1px solid #e8c87e88;
+}
+.sd-table tfoot td {
+  border-top: 1px solid #e8c87e88;
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: var(--gold);
+}
+.sd-table .winner {
+  color: var(--gold);
+}
 @keyframes sd-pop {
   from {
     scale: 0.6;
@@ -397,4 +493,7 @@
     scale: 0.3;
     rotate: -8deg;
   }
+}
+.sd-gift .sd-panel-actions:has(.action + .action) {
+  grid-template-columns: 1fr 1fr;
 }

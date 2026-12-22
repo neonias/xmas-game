@@ -92,3 +92,99 @@ Alternatíva k zoskoku s padákom, aby sa dali porovnať. Samostatný režim pre
 - Fázy sa spúšťajú podľa toho, kde na trase sú (nie podľa času), takže jaskyňa a dom sú vždy na svojom mieste.
 - Pri poruche Paťo letí k Mime a Mima podrží A / E, keď je pri nej. Po chvíli sa k sebe priblížia aj sami.
 - Overené v prehliadači bez skutočného ovládača (simulovaný gamepad a klávesnica) od kopca po výsledky. Treba vyskúšať so skutočným Xbox ovládačom a doladiť obtiažnosť (prekážky, rýchlosť, pristátie).
+
+# Etapa C: body, nitro, udalosti, Harry a stupeň víťazov (plán 2026-12-22)
+
+## 1. Opravy
+- **Pristátie:** brzda teraz spomalí aj let, aj klesanie, takže tesne nad zemou klesá len asi 0,08 m/s a pristátie sa naťahuje. Nová oprava:
+  - klesanie nikdy pod 1,2 m/s;
+  - brzda len zjemní dosadnutie, nepredĺži ho;
+  - pod 1,5 m nad zemou alebo za terčom hneď pristane;
+  - najviac 8 s od začiatku pristávania, potom pristane sám.
+- **Zvuk vetra:** celkovo o tretinu tichší. Kým hrá nahrávka (babka, Harry), stíši sa na 30 % a potom sa plynulo vráti. Platí aj pre zoskok, lebo zvuky sú spoločné.
+- **Netopiere:** teraz sú malé, čierne, v tme a letia naprieč, takže nie je ich vidieť. Nové:
+  - väčšie a viac ich (12–15 v kŕdli), so svietiacimi očami;
+  - letia oproti hráčom do svetla čeloviek;
+  - pištia a trepocú krídlami;
+  - pri zrážke jeden na chvíľu visí na rogale.
+- **Čelovka:** o polovicu jasnejšia.
+- **Hláška o anjelovi** po záchrane babkou je preč.
+
+## 2. Body
+| Za čo | Body |
+|---|---|
+| Ozdoba | +3 |
+| Veniec (veľký / stredný / malý) | +5 / +10 / +20 |
+| Kruh na tyči v Harryho vetve (veľký / stredný / malý) | +5 / +10 / +20 |
+| Darček zo sobieho záprahu | +5 |
+| Chytená Ohnivá strela | +150 |
+| Pristátie v terči | +10 (mimo terča 0) |
+| Hrdinstvo: kto sa pri rozhodnutí pustí | +15 |
+| Náraz (skala, cencúľ, stena, stalaktit, netopier, guľa, prádlo, lavína, babka) | −1 |
+
+- **HUD:** skóre pri mene hráča a pri zisku „+3“ alebo „−1“, ktoré vyletí nahor.
+- Vence visia v kaňone ako ozdoby, kruhy stoja na tyčiach. Sú vidieť z diaľky a otočené proti letu.
+
+## 3. Nitro a rachejtle
+- **Ovládanie:** RT na ovládači, medzerník alebo Shift na klávesnici (hra ich už pozná ako nitro).
+- **Účinok:** 1,5 s prudký výpad dopredu, za rogalom iskrivá stopa, obraz sa na chvíľu roztiahne do šírky a ozve sa syčanie.
+- **Rachejtle:** na začiatku má každý 1, najviac 3. Rachejtle visia v kaňone a v Harryho vetve ich je viac. HUD ukazuje počet.
+- Bežne sa môže hráč vzdialiť od druhého najviac o 16 m dopredu alebo dozadu. V Harryho vetve sa to povolí až na 60 m, aby sa dalo dobehnúť Ohnivú strelu.
+
+## 4. Nová trasa (predĺži sa asi o 800 m, teda asi o 40 s letu)
+| Úsek (m) | Čo tam je |
+|---|---|
+| 0–150 | vzlet, prvé ozdoby, vence a rachejtle; nápoveda k nitru |
+| 150–400 | **lanovka** cez kaňon: kabínka sa pohybuje a treba sa jej vyhnúť; v nej sedí čertík a hádže pod seba pokazené donuty (zásah −1) |
+| 400–550 | **šnúra s prádlom** cez kaňon; kto do nej narazí, letí chvíľu s ponožkou alebo s babkinými pančuchami na rogale |
+| 550–1150 | **rozvetvenie:** kaňon sa rozšíri a v strede vyrastie skalný hrebeň až po okraj. Vľavo je pôvodná cesta, vpravo Harryho vetva. Na konci sa hrebeň skončí a vetvy sa spoja. |
+| 1150–1350 | **lavína:** hrudy snehu padajú zo steny, za nimi biely prašan, cez ktorý chvíľu nevidno |
+| 1350–1750 | porucha a podprsenka (bez zmien) |
+| 1750–2000 | babka na metle (bez zastavenia) |
+| 2000–2100 | **sobí záprah** preletí cez kaňon a púšťa darčeky |
+| 2100–… | nálet do jaskyne, jaskyňa, bočný vietor, porucha ramienka, rozhodnutie, pristátie (bez zmien) |
+
+- **Snehuliaci s guľami:** stoja na okraji pôvodnej vetvy v úseku rozvetvenia, aby aj tam bolo čo robiť. Gule letia k hráčovi s malým predstihom, takže sa dá uhnúť.
+
+## 5. Harry a Ohnivá strela
+- **Modely:** Harry je `broom-rider.glb` (animácia „Ride“) na metle `flying-broom.glb` (má miesto na sedenie aj úchyt). Ohnivá strela je druhá kópia `flying-broom.glb` bez jazdca, so zlatou žiarou a iskrami.
+- **Výber vetvy:** Harry sa vznáša pri vchode do pravej vetvy a kričí: „Hej, chytíte Ohnivú strelu skôr ako ja? #flex“. Kto je pri hrebeni vpravo, letí do jeho vetvy. Rozhoduje to každý hráč sám.
+- **Pretek** začne, keď odbočí aspoň jeden:
+  - Ohnivá strela letí kus pred nimi a kľučkuje do strán aj hore a dole. Je o niečo rýchlejšia, než sa dá letieť bez nitra.
+  - Harry letí za ňou a dobehne ju tesne pred koncom vetvy, ak ho nikto nepredbehne.
+  - Kto sa k nej priblíži na 2 m skôr ako Harry, chytí ju (+150). Bez dobrého nitra to nepôjde.
+- **Kruhy na tyčiach** (ako v metlobale) sú po celej vetve. Body sú ako za vence.
+- **Hlášky:**
+  - Harry, keď vyhrá: „Ohnivá strela je moja! #flex #chytač“
+  - Harry, keď prehrá: „Čože?! Na muklov ste celkom dobrí!“
+  - Paťo alebo Mima, keď chytí strelu: „Mám ju!“
+- Ak nikto neodbočí, Harry ostane pri vchode a sklamane volá „Strachopudi!“.
+
+## 6. Koniec: stupeň víťazov
+- **Prechod:** po pristátí a babkinej záchrane (alebo po kope sena) obraz zbelie a hra sa prenesie na dvor pred domom.
+- **Stupeň víťazov:**
+  - víťaz stojí hore a teší sa (ruky hore, poskakuje);
+  - porazený stojí nižšie, pozerá na víťaza a povie, aký je úžasný („Mima, si úžasná!“ alebo „Paťo, si úžasný!“);
+  - pri remíze stoja hore obaja.
+- **Diváci:** pred stupňom stoja Janko, Janka, Mato a Luky a tlieskajú. Psy Raya, Ela a Penny poskakujú a vrtia chvostami (ak má model chvost ako kosť, inak len poskakujú).
+- **Tabuľka bodov** je pod stupňom, dobre viditeľná: ozdoby, vence, kruhy, Ohnivá strela, darčeky, pristátie, nárazy a spolu, pre oboch hráčov.
+- **Tlačidlo „Pokračovať k odmene“:** zobrazí poukážku Hurricane Duo s hláškou „Víťaz je síce len jeden, ale darček je pre vás oboch!“.
+- **Potom:** „Letieť znova“ a „Koniec“.
+- **Nové úspechy:**
+  - Chytač: chytil(a) Ohnivú strelu pred Harrym;
+  - Víťaz letu: vyhral(a) súboj o body.
+
+## 7. Poradie práce a odhad
+1. Opravy (bod 1): okolo 1 h.
+2. Body, HUD, nitro, rachejtle a vence: 2 h.
+3. Udalosti (lanovka, prádlo, lavína, snehuliaci, sobí záprah) a nová trasa: 2–3 h.
+4. Rozvetvenie, Harry, Ohnivá strela a kruhy: 2–3 h.
+5. Stupeň víťazov, diváci, tabuľka a odmena: 2 h.
+
+Spolu asi 9–11 h. Ak by nebol čas, najprv 1, 2 a 5 (hra je potom hrateľná so súbojom o body), potom 4, nakoniec 3.
+
+## Stav etapy C (2026-12-23)
+- Hotové všetkých 5 bodov: opravy, body s HUD, nitro a rachejtle, nová trasa s lanovkou (čertík a donuty), prádlom, lavínou, snehuliakmi a sobím záprahom, rozvetvenie s Harrym a Ohnivou strelou, stupeň víťazov s divákmi, tabuľkou a odmenou.
+- Nový kód: `src/hangglide/events.ts` (udalosti), `src/hangglide/harry.ts` (Harry a Ohnivá strela). Body, nitro, pretek a stupeň víťazov sú vo `flight.ts`.
+- Hrebeň medzi vetvami stojí vpravo od stredu: kto neriadi, ostane na pôvodnej ceste, do Harryho vetvy sa treba zámerne stočiť doprava.
+- Ohnivá strela letí najviac tak rýchlo ako rogalo, ktoré sa naplno spúšťa dole. Chytiť sa dá len rachejtľou, keď je strela blízko (asi 15 m) a v rovnakom smere.

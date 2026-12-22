@@ -1,4 +1,8 @@
-import { Euler, MathUtils, type Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three';
+import { Euler, Group, MathUtils, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera, PlaneGeometry, Quaternion, Sprite, Vector3 } from 'three';
+import { aimArm } from '../arm-pose';
+import { box, canvasMaterial } from '../art';
+import type { Driver } from '../driver';
+import { loadDog, type ModelDog } from '../dogs';
 import { unlock } from '../achievements';
 import type { DriverId } from '../driver-options';
 import type { World } from '../world';
@@ -19,7 +23,9 @@ import { WindStreaks } from '../skydive/jump';
 import { g, JUMPERS, type Speaker } from '../skydive/lines';
 import { createMima } from '../skydive/mima-model';
 import type { SkydiveSounds } from '../skydive/sounds';
-import { CanyonScenery, type Obstacle } from './canyon';
+import { BatSwarm, CanyonScenery, type Obstacle } from './canyon';
+import { stuckSock } from './events';
+import { BroomRider, Firebolt, glow, loadBrooms } from './harry';
 import {
   baseY,
   bounds,
@@ -31,7 +37,14 @@ import {
   HILL,
   MARKS,
   point,
+  RIDGE,
+  RIDGE_U,
+  ridgeRise,
+  ridgeTop,
   right,
+  SPLIT_FROM,
+  SPLIT_TO,
+  splitShare,
   STAND_S,
   TARGET,
   TARGET_RADIUS,
@@ -57,16 +70,27 @@ type Phase =
   | 'decision'
   | 'cut'
   | 'hay'
+  | 'podium'
   | 'results';
 
 type Line = { key: number; speaker: Speaker; text: string; until: number };
 type GrannyLine = { text: string; voice?: string; asked: number; wait: number };
-type Menu = { title: string; text?: string; items: { label: string; action: () => void }[]; focus: number; className?: string };
-type Control = { steer: number; push: number; hold: boolean; press: boolean };
+/** `live`: the scene keeps moving behind it (the podium). */
+type Menu = { title: string; text?: string; items: { label: string; action: () => void }[]; focus: number; className?: string; live?: boolean };
+type Control = { steer: number; push: number; hold: boolean; press: boolean; nitro: boolean };
 /** Where a glider is on the course: d ahead of the shared progress, u to the right, h over `baseY`. */
 type Place = { d: number; u: number; h: number; vu: number; vd: number; kick: number; bumpAt: number };
 /** Something let go of: it keeps flying on its own for a while. */
 type Loose = { object: Object3D; velocity: Vector3; spin: number; age: number };
+
+/** Points by what they were for. */
+type Points = { baubles: number; rings: number; hoops: number; firebolt: number; gifts: number; landing: number; hero: number; hits: number };
+const noPoints = (): Points => ({ baubles: 0, rings: 0, hoops: 0, firebolt: 0, gifts: 0, landing: 0, hero: 0, hits: 0 });
+const total = (p: Points) => Object.values(p).reduce((sum, value) => sum + value, 0);
+/** How long a firework rocket pushes, and how hard (metres a second ahead). */
+const NITRO_TIME = 1.5;
+const NITRO_PUSH = 20;
+const MAX_ROCKETS = 3;
 
 const CENTER = 1.0;
 /** Cruising speed along the course. */
@@ -147,7 +171,6 @@ export class GlideFlight {
   private readonly rescueSpot = new Vector3();
   private rescueAngle = 0;
   private rescueStep = -1;
-  private rescueReply = 0;
   private grandmaLanded = false;
   private readonly grandmaVelocity = new Vector3();
   private beepAt = 0;
@@ -157,6 +180,37 @@ export class GlideFlight {
   private readonly camPos = [new Vector3(), new Vector3()];
   private readonly camLook = [new Vector3(), new Vector3()];
   private readonly screenUp = [new Vector3(0, 0, 1), new Vector3(0, 0, 1)];
+  private readonly points: [Points, Points] = [noPoints(), noPoints()];
+  private rockets = [1, 1];
+  private nitroUntil = [0, 0];
+  private nitroWas = [false, false];
+  private nitroFov = [0, 0];
+  private readonly flames = [new Sprite(glow()), new Sprite(glow())];
+  /** Which way each took round the ridge: -1 the old way, 1 Harry's branch, 0 not yet. */
+  private side = [0, 0];
+  private readonly lastS = [0, 0];
+  /** A sock or a bat stuck on a glider for a while. */
+  private stuck: ({ object: Object3D; until: number } | null)[] = [null, null];
+  private harry: BroomRider | null = null;
+  private firebolt: Firebolt | null = null;
+  private race = {
+    state: 'waiting' as 'waiting' | 'race' | 'idle' | 'done',
+    start: 0,
+    t: 0,
+    bolt: { d: 30, u: 30, h: 4 },
+    rider: { d: -12, u: 24, h: 3 },
+    /** Who caught the Firebolt: a player, 2 for Harry, -1 nobody yet. */
+    winner: -1,
+    /** A dodge to the side when someone fires a rocket at it. */
+    jink: 0,
+  };
+  /** One-off lines and events already done. */
+  private readonly once = new Set<string>();
+  private timers: { at: number; run: () => void }[] = [];
+  private crowd: { people: Driver[]; dogs: ModelDog[] } | null = null;
+  private podium: Group | null = null;
+  private winner: 0 | 1 | null = null;
+  private landStart = 0;
   /** Steps per frame: more than one only for testing during development. */
   turbo = 1;
 
@@ -197,11 +251,82 @@ export class GlideFlight {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1));
     const canvas = renderer.domElement;
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    for (const [i, flame] of this.flames.entries()) {
+      flame.position.set(0, 1.45, -2.1);
+      flame.visible = false;
+      this.jumpers[i].root.add(flame);
+    }
+    // Harry and the Firebolt; the flight goes on without them if they do not load.
+    try {
+      const { harry, firebolt } = await loadBrooms();
+      this.harry = harry;
+      this.firebolt = firebolt;
+      scene.add(harry, firebolt);
+    } catch (error) {
+      console.warn('Harry sa nepodarilo načítať.', error);
+    }
+    // The crowd for the podium loads meanwhile.
+    void this.loadCrowd();
     this.sounds.start();
     this.sounds.load([grannyHurry, grannyAbove, grannyBump, grannyBoy, grannyGirl, grannyBag, grannyHay]);
   }
 
+  private async loadCrowd() {
+    const cartoon = this.world.currentTheme === 'cartoon';
+    try {
+      const people = await Promise.all((['janko', 'janka', 'mato', 'luky'] as const).map((id) => this.world.createDriver(id)));
+      const dogs = (await Promise.all((['raya', 'ela', 'penny'] as const).map((id) => loadDog(id, cartoon).catch(() => null)))).filter(
+        (dog): dog is ModelDog => !!dog,
+      );
+      for (const person of people) {
+        person.setHelmet(false);
+        person.setRucksack(false);
+        person.traverse((part) => (part.castShadow = true));
+      }
+      this.crowd = { people, dogs };
+    } catch (error) {
+      console.warn('Divákov sa nepodarilo načítať.', error);
+    }
+  }
+
   // ——— Helpers ———
+
+  /** Points for player i, with a "+3" on their screen. */
+  private score(i: 0 | 1, kind: keyof Points, value: number) {
+    this.points[i][kind] += value;
+    this.hud.halves[i].pop(value > 0 ? `+${value}` : `−${-value}`, value > 0);
+  }
+
+  /** Runs `run` in `seconds`. */
+  private later(seconds: number, run: () => void) {
+    this.timers.push({ at: this.clock + seconds, run });
+  }
+
+  /** True the first time it is asked for `key`. */
+  private first(key: string) {
+    if (this.once.has(key)) return false;
+    this.once.add(key);
+    return true;
+  }
+
+  private nitroKey(i: 0 | 1) {
+    return this.devices[i] === 'keyboard' ? 'medzerník' : 'RT';
+  }
+
+  /** Something stuck on glider i for a while: a sock, a bat. */
+  private stick(i: 0 | 1, object: Object3D, seconds: number) {
+    this.stuck[i]?.object.removeFromParent();
+    const jumper = this.jumpers[i];
+    const wing = this.wings[i];
+    if (wing) {
+      object.position.set((Math.random() - 0.5) * 3, 0.5, -0.6);
+      wing.add(object);
+    } else {
+      object.position.set(0, 2.2, 0);
+      jumper.root.add(object);
+    }
+    this.stuck[i] = { object, until: this.clock + seconds };
+  }
 
   private key(i: 0 | 1) {
     return this.devices[i] === 'keyboard' ? 'E' : 'A';
@@ -238,6 +363,7 @@ export class GlideFlight {
       push: raw.throttle && !this.devices_.holding(device, 'confirm') ? 1 : raw.brake ? -1 : 0,
       hold: this.devices_.holding(device, 'confirm'),
       press: this.devices_.presses(device).confirm,
+      nitro: raw.nitro,
     };
   }
 
@@ -280,11 +406,14 @@ export class GlideFlight {
     this.devices_ = devices;
     if (this.menu) {
       this.navigateMenu(devices);
-      this.render();
-      return;
+      if (this.disposed) return;
+      if (!this.menu?.live) {
+        this.render();
+        return;
+      }
     }
     for (const device of this.devices) {
-      if (devices.presses(device).pause) {
+      if (!this.menu && devices.presses(device).pause) {
         this.pause();
         return;
       }
@@ -294,7 +423,7 @@ export class GlideFlight {
       return;
     }
     dt = Math.min(dt, 0.05);
-    for (let k = 0; k < this.turbo && !this.menu; k++) {
+    for (let k = 0; k < this.turbo && (!this.menu || this.menu.live); k++) {
       this.clock += dt;
       this.lastPt = this.pt;
       this.pt += dt;
@@ -306,6 +435,9 @@ export class GlideFlight {
   }
 
   private step(dt: number) {
+    const due = this.timers.filter((timer) => timer.at <= this.clock);
+    this.timers = this.timers.filter((timer) => timer.at > this.clock);
+    for (const timer of due) timer.run();
     const prompts: [string, string] = ['', ''];
     let center = '';
     this.hud.centerRing.hide();
@@ -340,11 +472,15 @@ export class GlideFlight {
       case 'hay':
         this.hay(dt);
         break;
+      case 'podium':
+        this.podiumStep(dt);
+        break;
       case 'results':
         break;
     }
 
     this.split = Math.abs(this.split - this.splitTarget) < 0.01 ? this.splitTarget : MathUtils.damp(this.split, this.splitTarget, 3.2, dt);
+    if (this.phase !== 'podium') this.effects(dt);
     // Loose things fly off.
     for (const item of this.loose) {
       item.age += dt;
@@ -366,13 +502,151 @@ export class GlideFlight {
     for (const [i, jumper] of this.jumpers.entries()) {
       const flying = this.speed > 1 && !['hay', 'results'].includes(this.phase);
       const inside = caveShare(this.sOf(i as 0 | 1), 20);
-      this.streaks[i].update(dt, jumper.position, tangent(this.sOf(i as 0 | 1)).multiplyScalar(-SPEED * 0.6), flying ? 0.45 - inside * 0.33 : 0);
+      const boost = this.clock < this.nitroUntil[i] ? 0.5 : 0;
+      this.streaks[i].update(dt, jumper.position, tangent(this.sOf(i as 0 | 1)).multiplyScalar(-SPEED * (0.6 + boost)), flying ? 0.45 - inside * 0.33 + boost : 0);
       this.scenery.lamps[i].position.copy(jumper.position).add(new Vector3(0, 1.2, 0)).addScaledVector(tangent(this.sOf(i as 0 | 1)), 2);
     }
     for (const i of [0, 1] as const) this.chase(i, dt);
     this.updateDirector(dt);
     this.updateHud(prompts, center);
-    this.sounds.ambience(Math.min(1, this.speed / SPEED) * 0.75 + Math.abs(this.wind) * 0.04, 0);
+    this.sounds.ambience(Math.min(1, this.speed / SPEED) * 0.45 + Math.abs(this.wind) * 0.03 + (this.nitroFov[0] + this.nitroFov[1]) * 0.01, 0);
+  }
+
+  /** Nitro flames, things stuck on the gliders, the snowmen's aim, and the lines for the events. */
+  private effects(dt: number) {
+    const sc = this.scenery;
+    for (const i of [0, 1] as const) {
+      const boosting = this.clock < this.nitroUntil[i];
+      const flame = this.flames[i];
+      flame.visible = boosting && !!this.wings[i];
+      flame.scale.setScalar(1.6 + Math.sin(this.clock * 40 + i) * 0.4);
+      this.nitroFov[i] = MathUtils.damp(this.nitroFov[i], boosting ? 14 : 0, 5, dt);
+      const stuck = this.stuck[i];
+      if (stuck) {
+        stuck.object.rotation.z = Math.sin(this.clock * 18) * 0.4;
+        if (this.clock > stuck.until) {
+          stuck.object.removeFromParent();
+          this.stuck[i] = null;
+        }
+      }
+    }
+    // The snowmen throw at whoever takes the old way.
+    const targets = ([0, 1] as const)
+      .filter((i) => this.side[i] < 0 && splitShare(this.sOf(i)) > 0.5 && this.wings[i])
+      .map((i) => ({
+        at: this.jumpers[i].position,
+        velocity: tangent(this.sOf(i)).multiplyScalar(this.speed + this.places[i].vd).addScaledVector(right(this.sOf(i)), this.places[i].vu),
+      }));
+    sc.snowmen.update(dt, targets);
+    if (targets.length && this.first('snowmen')) this.later(1.2, () => this.say(targets[0] === undefined ? 0 : this.side[0] < 0 ? 0 : 1, 'Snehuliaci hádžu gule! Uhýbaj!', 2.8));
+    const nearest = Math.max(this.sOf(0), this.sOf(1));
+    if (sc.cableCar.started && this.first('devil')) {
+      this.say('devil', 'Kto chce donut? Trochu pokazený, ale z pekla čerstvý!', 4);
+      this.later(4.2, () => this.say(0, 'Donut z lanovky? To je teda novinka!', 2.8));
+    }
+    if (sc.laundry.s - nearest < 75 && this.first('laundry')) this.say(1, 'Pozor, šnúra s prádlom! Hore alebo dole!', 2.8);
+    if (sc.avalanche.running >= 0 && this.first('avalanche')) this.say(1, 'Lavína! Leť, Paťo, leť!', 2.8);
+    if (sc.sleigh.s - nearest < 140 && this.first('sleigh')) this.say(1, 'Sobí záprah! Chytaj darčeky!', 3);
+    for (const [k, swarm] of sc.swarms.entries()) if (swarm.flying >= 0 && this.first(`screech${k}`)) this.sounds.screech();
+    if (this.harry && this.firebolt) this.harryRace(dt);
+  }
+
+  // ——— Harry and the Firebolt ———
+
+  private placeBroom(object: Object3D, d: number, u: number, h: number, back = false) {
+    const s = this.progress + d;
+    point(s, u, baseY(s) + h, object.position);
+    object.rotation.y = headingAt(s) + (back ? Math.PI : 0);
+  }
+
+  private harryRace(dt: number) {
+    const harry = this.harry!,
+      bolt = this.firebolt!;
+    const race = this.race;
+    harry.update(dt);
+    bolt.update(dt);
+    const S = this.progress;
+    const nearest = Math.max(this.sOf(0), this.sOf(1));
+    const gate = SPLIT_FROM + 30;
+    if (S > SPLIT_TO + 80) {
+      harry.visible = bolt.visible = false;
+      return;
+    }
+    if (race.state === 'waiting') {
+      // At the way into his branch, facing the gliders, the Firebolt circling by him.
+      const hs = gate;
+      point(hs, 40, baseY(hs) + 3 + Math.sin(this.clock * 2) * 0.3, harry.position);
+      harry.rotation.y = headingAt(hs) + Math.PI;
+      point(hs + 2, 46 + Math.sin(this.clock * 1.5) * 2, baseY(hs) + 5 + Math.cos(this.clock * 1.5) * 1.5, bolt.position);
+      bolt.rotation.y = this.clock * 2;
+      if (hs - nearest < 140 && this.first('harry')) this.say('harry', 'Hej, chytíte Ohnivú strelu skôr ako ja? #flex', 4.5);
+      if (Math.min(this.sOf(0), this.sOf(1)) > SPLIT_FROM + 60 || nearest > gate + 10) {
+        const racing = this.side.some((side) => side > 0);
+        race.state = racing ? 'race' : 'idle';
+        race.start = S;
+        race.t = 0;
+        race.bolt = { d: hs + 2 - S + 40, u: 46, h: 5 };
+        race.rider = { d: hs - S, u: 40, h: 3 };
+        if (!racing) this.say('harry', 'Strachopudi! Tak si ju chytím sám.', 3);
+        else this.say('harry', 'Tak poďme! Kto prvý, ten chytač!', 3);
+      }
+      return;
+    }
+    race.t += dt;
+    const t = race.t;
+    const b = race.bolt,
+      r = race.rider;
+    if (race.state === 'race') {
+      // The Firebolt keeps away from whoever is closest behind it: only a rocket gets there.
+      const chasers = ([0, 1] as const).filter((i) => this.side[i] > 0);
+      const lead = Math.max(...chasers.map((i) => this.places[i].d));
+      const gap = b.d - lead;
+      // At most as fast as a glider pushed down: only a rocket closes the gap.
+      b.d = Math.min(b.d + MathUtils.clamp((15 - gap) * 1.6 + 1.5, -2, 7) * dt, 75);
+      // A rocket fired at it makes it dodge to one side.
+      if (chasers.some((i) => this.nitroUntil[i] - this.clock > NITRO_TIME - dt * 1.5) && Math.abs(race.jink) < 1) {
+        race.jink = (b.u > 44 ? -1 : 1) * 7;
+      }
+      race.jink *= Math.exp(-0.9 * dt);
+      b.u = MathUtils.clamp(44 + 9 * Math.sin(t * 1.1) + 3 * Math.sin(t * 2.7) + race.jink, 30, 58);
+      // Up and down round the chasers' height, so it is a matter of aim and a well-timed rocket.
+      const chaseH = Math.max(...chasers.map((i) => this.places[i].h));
+      b.h = MathUtils.damp(b.h, chaseH + 1.5 * Math.sin(t * 1.7), 2, dt);
+      // Harry closes in and gets it just before the branch ends, unless someone is quicker.
+      const k = MathUtils.clamp((S - race.start) / (SPLIT_TO - 90 - race.start), 0, 1);
+      r.d = MathUtils.lerp(r.d, MathUtils.lerp(-12, b.d - 1, k ** 1.4), 1 - Math.exp(-2 * dt));
+      r.u = MathUtils.damp(r.u, b.u, 1.5, dt);
+      r.h = MathUtils.damp(r.h, b.h, 1.5, dt);
+      const at = point(S + b.d, b.u, baseY(S + b.d) + b.h);
+      for (const i of chasers) {
+        if (this.jumpers[i].position.distanceTo(at) < 3) {
+          race.state = 'done';
+          race.winner = i;
+          this.score(i, 'firebolt', 150);
+          this.sounds.ding();
+          this.say(i, 'Mám ju! Ohnivá strela je moja!', 3);
+          this.later(1.5, () => this.say('harry', 'Čože?! Na muklov ste celkom dobrí!', 3.2));
+          bolt.visible = false;
+          return;
+        }
+      }
+      if (k >= 1) {
+        race.state = 'done';
+        race.winner = 2;
+        this.say('harry', 'Ohnivá strela je moja! #flex #chytač', 3.5);
+        bolt.visible = false;
+      }
+    } else {
+      // Nobody raced, or it is over: Harry flies off down his branch (with the Firebolt, if nobody caught it).
+      b.d += (this.speed * 0.3 + 6) * dt;
+      b.u = 44 + 8 * Math.sin(t);
+      r.d += (this.speed * 0.3 + 5) * dt;
+      r.u = MathUtils.damp(r.u, 44, 1, dt);
+      r.h = MathUtils.damp(r.h, 6, 1, dt);
+      if (race.state === 'idle' && r.d > b.d - 2) bolt.visible = false;
+    }
+    this.placeBroom(harry, r.d, r.u, r.h);
+    if (bolt.visible) this.placeBroom(bolt, b.d, b.u, b.h);
   }
 
   // ——— The hill ———
@@ -393,7 +667,7 @@ export class GlideFlight {
     if (this.at(0.8)) this.say(0, lines.brakes, 3);
     if (this.at(3.6)) this.say(1, lines.pray, 3.8);
     let center = '';
-    if (this.pt > 4) {
+    if (this.pt > 1) {
       for (const i of [0, 1] as const) {
         const holding = this.input(i).hold;
         this.holds[i] = MathUtils.clamp(this.holds[i] + (holding ? dt / 1.2 : -dt * 1.5), 0, 1);
@@ -466,18 +740,41 @@ export class GlideFlight {
     p.vu = MathUtils.damp(p.vu, steer * 9 + this.wind, 3, dt);
     p.u += (p.vu + p.kick) * dt;
     p.kick *= Math.exp(-3 * dt);
-    p.vd = MathUtils.damp(p.vd, push * 6, 2.5, dt);
+    // A firework rocket: a press fires one, if there is one left.
+    if (control) {
+      if (control.nitro && !this.nitroWas[i] && this.rockets[i] > 0 && this.clock > this.nitroUntil[i]) {
+        this.rockets[i]--;
+        this.nitroUntil[i] = this.clock + NITRO_TIME;
+        this.sounds.hiss();
+      }
+      this.nitroWas[i] = control.nitro;
+    }
+    const boosting = this.clock < this.nitroUntil[i];
+    p.vd = MathUtils.damp(p.vd, boosting ? NITRO_PUSH : push * 6, boosting ? 6 : 2.5, dt);
     p.d += p.vd * dt;
-    if (Math.abs(push) < 0.1) p.d *= Math.exp(-0.12 * dt);
+    if (Math.abs(push) < 0.1 && !boosting) p.d *= Math.exp(-0.12 * dt);
     if (control) {
       p.h += (push > 0 ? -push * 4.5 : -push * 3.4) * dt;
       if (Math.abs(push) < 0.1) p.h = MathUtils.damp(p.h, 0, settle, dt);
     } else if (auto) p.h = MathUtils.damp(p.h, auto.h, 0.9, dt);
     p.h -= sink * dt;
-    p.d = MathUtils.clamp(p.d, -16, 16);
+    // Ahead or behind the other one by at most 16 m; in Harry's branch further ahead, for the chase.
+    const sNow = this.sOf(i);
+    const ahead = this.side[i] > 0 && splitShare(sNow) > 0 ? 60 : 16;
+    if (p.d > ahead) p.d = Math.max(ahead, p.d - 8 * dt);
+    p.d = Math.max(-16, p.d);
     // The walls, the floor and the cave's ceiling.
     const s = this.sOf(i);
     const b = bounds(s);
+    // Which way round the ridge, chosen where it begins.
+    if (ridgeRise(s) > 0.15 && this.side[i] === 0) this.side[i] = p.u >= RIDGE_U ? 1 : -1;
+    if (s > SPLIT_TO + 60) this.side[i] = 0;
+    if (ridgeTop(s) > baseY(s) + p.h - 1.5 && Math.abs(p.u - RIDGE_U) < RIDGE + 4.6) {
+      const way = this.side[i] || (p.u >= RIDGE_U ? 1 : -1);
+      if (Math.abs(p.vu) > 3) this.bump(i, false);
+      p.u = RIDGE_U + way * (RIDGE + 4.6);
+      p.vu = 0;
+    }
     if (Math.abs(p.u) > b.u) {
       const hard = Math.abs(p.vu) > 3;
       p.u = Math.sign(p.u) * b.u;
@@ -489,7 +786,7 @@ export class GlideFlight {
       if (ceilingY(s) < Infinity && p.h > b.high + 0.3) this.bump(i, true);
       p.h = b.high;
     }
-    this.placeGlider(i, steer, push);
+    this.placeGlider(i, steer, boosting ? 1 : push);
     jumper.dizzy = Math.max(0, jumper.dizzy);
   }
 
@@ -512,6 +809,7 @@ export class GlideFlight {
     this.jumpers[i].dizzy = 0.6;
     this.sounds.bump();
     this.hits[i]++;
+    this.score(i, 'hits', -1);
     if (cave) {
       this.caveHits[i]++;
       this.say(i, lines.echo, 2.4);
@@ -575,12 +873,22 @@ export class GlideFlight {
     const opts: [{ scale?: number; sink?: number }, { scale?: number; sink?: number }] = [{}, {}];
 
     if (phase === 'warmup') {
-      for (const i of [0, 1] as const) prompts[i] = `${this.arrows(i)} zatáčanie · ↑ dole a rýchlejšie · ↓ hore a pomalšie · zbieraj ozdoby`;
+      for (const i of [0, 1] as const) {
+        const s = this.sOf(i);
+        prompts[i] =
+          s > SPLIT_FROM - 120 && s < SPLIT_FROM + 30
+            ? 'Vpravo za skalou je Harryho vetva: pretek o Ohnivú strelu! Vľavo pôvodná cesta.'
+            : this.side[i] > 0 && splitShare(s) > 0.5
+              ? `Chyť Ohnivú strelu! Dolet k nej s rachejtľou (${this.nitroKey(i)}). Kruhy 5–20 bodov.`
+              : this.side[i] < 0 && splitShare(s) > 0.5
+                ? 'Snehuliaci hádžu gule! Uhýbaj sa.'
+                : `${this.arrows(i)} zatáčanie · ↑ dole · ↓ hore · ${this.nitroKey(i)}: rachejtľa · ozdoby +3, vence 5–20 bodov`;
+      }
       if (S >= MARKS.obstacles) this.go('obstacles');
     }
 
     if (phase === 'obstacles') {
-      for (const i of [0, 1] as const) prompts[i] = 'Pozor na skaly a cencúle! Leť okolo, pod nimi alebo nad nimi.';
+      for (const i of [0, 1] as const) prompts[i] = 'Pozor na skaly, cencúle a lavínu! Každý náraz −1.';
       if (this.at(0.4)) this.say(1, lines.obstacles, 2.2);
       if (S >= MARKS.breakdown) {
         this.gliders[0].torn = true;
@@ -733,17 +1041,20 @@ export class GlideFlight {
     a.h += (b.h - (mover === 0 ? 2.5 : -2.5) - a.h) * k;
   }
 
-  /** Keeps the two wings from going through each other. */
+  /**
+   * Keeps the two wings from going through each other: they move apart up and down, never sideways,
+   * so one cannot push the other off its way.
+   */
   private keepApart() {
     const [a, b] = this.places;
     const ds = Math.abs(a.d - b.d),
-      dh = Math.abs(a.h - b.h);
-    const du = b.u - a.u;
-    if (ds < 4.5 && dh < 2.2 && Math.abs(du) < 7) {
-      const push = (7 - Math.abs(du)) / 2;
-      const dir = du >= 0 ? 1 : -1;
-      a.u -= dir * push * 0.5;
-      b.u += dir * push * 0.5;
+      du = Math.abs(a.u - b.u);
+    const dh = b.h - a.h;
+    if (ds < 4.5 && du < 7 && Math.abs(dh) < 2.4) {
+      const push = (2.4 - Math.abs(dh)) / 2;
+      const dir = dh >= 0 ? 1 : -1;
+      a.h -= dir * push;
+      b.h += dir * push;
     }
   }
 
@@ -765,31 +1076,81 @@ export class GlideFlight {
         }
       }
       for (const [k, swarm] of this.scenery.swarms.entries()) {
-        if (swarm.flying < 0 || swarm.flying > 4.5) continue;
+        if (swarm.flying < 0 || swarm.flying > 6) continue;
         const id = `${i}:bats${k}`;
         if (this.struck.has(id)) continue;
         for (let b = 0; b < swarm.bats.length; b++) {
           const at = swarm.place(b);
-          if (Math.abs(at.x - s) < 1.6 && Math.abs(at.y - p.u) < 1.8 && Math.abs(at.z - p.h) < 1.6) {
+          if (Math.abs(at.x - s) < 1.8 && Math.abs(at.y - p.u) < 2.0 && Math.abs(at.z - p.h) < 1.8) {
             this.struck.add(id);
             this.jumpers[i].dizzy = 1;
             this.sounds.bump();
+            this.sounds.screech();
             this.hits[i]++;
             this.caveHits[i]++;
+            this.score(i, 'hits', -1);
             this.say(i, lines.echo, 2.4);
+            // One of them hangs on for a moment.
+            const clinger = BatSwarm.one();
+            clinger.rotation.x = Math.PI;
+            this.stick(i, clinger, 2.5);
             break;
           }
         }
       }
-      for (const bauble of this.scenery.baubles) {
-        if (bauble.taken || Math.abs(bauble.s - s) > 1.8) continue;
-        if (Math.abs(bauble.u - p.u) < 2.3 && Math.abs(baseY(bauble.s) + bauble.h - y) < 2.2) {
-          bauble.taken = true;
+      for (const pickup of this.scenery.pickups) {
+        if (pickup.taken || Math.abs(pickup.s - s) > 1.8) continue;
+        if (Math.abs(pickup.u - p.u) < 2.3 && Math.abs(baseY(pickup.s) + pickup.h - y) < 2.2) {
+          pickup.taken = true;
+          if (pickup.kind === 'rocket') {
+            this.sounds.ding();
+            if (this.rockets[i] < MAX_ROCKETS) {
+              this.rockets[i]++;
+              this.hud.halves[i].pop('🚀 +1', true);
+            }
+            if (this.first(`rocket${i}`)) this.say(i, `Rachejtľa! ${this.nitroKey(i)} a letím!`, 2.4);
+            continue;
+          }
           this.collected[i]++;
+          this.score(i, 'baubles', 3);
           this.sounds.ding();
-          if (this.collected[i] % 2 === 1) this.say(i, lines.baubleTaken[(this.collected[i] >> 1) % lines.baubleTaken.length], 2);
+          if (this.collected[i] % 3 === 1) this.say(i, lines.baubleTaken[(this.collected[i] >> 1) % lines.baubleTaken.length], 2);
         }
       }
+      // Through a wreath or a hoop: crossing its plane inside the ring.
+      for (const ring of this.scenery.rings) {
+        if (ring.passed[i] || !(this.lastS[i] < ring.s && s >= ring.s)) continue;
+        const ringY = baseY(ring.s) + ring.h;
+        if (Math.hypot(p.u - ring.u, y - ringY) < ring.r * 0.95) {
+          ring.passed[i] = true;
+          this.score(i, ring.kind === 'hoop' ? 'hoops' : 'rings', ring.points);
+          this.sounds.ding();
+          if (ring.points >= 20) this.say(i, ring.kind === 'hoop' ? 'Metlobal, ja ti dám!' : 'Malý veniec, veľké body!', 2.2);
+        }
+      }
+      // Donuts, snowballs, the avalanche, the cable car's cabin.
+      const at = this.jumpers[i].position;
+      for (const hazard of [...this.scenery.cableCar.hazards(), ...this.scenery.avalanche.hazards(), ...this.scenery.snowmen.hazards()]) {
+        const id = `${i}:${hazard.id}`;
+        if (this.struck.has(id) || hazard.at.distanceTo(at) > hazard.r + 1.4) continue;
+        this.struck.add(id);
+        this.jumpers[i].dizzy = 0.9;
+        this.places[i].kick = (Math.random() < 0.5 ? -1 : 1) * 4;
+        this.sounds.bump();
+        this.hits[i]++;
+        this.score(i, 'hits', -1);
+        const say = { donut: 'Au! Aspoň že s polevou!', snowball: 'Guľa za golierom! Brrr!', snow: 'Sneh mám aj v uchu!', cabin: 'Prepáčte, pán čertík!' }[hazard.kind];
+        this.say(i, say, 2.4);
+      }
+      // Presents from the sleigh.
+      for (const gift of this.scenery.sleigh.catches()) {
+        if (gift.at.distanceTo(at) > gift.r + 1.6) continue;
+        gift.take();
+        this.score(i, 'gifts', 5);
+        this.sounds.ding();
+        if (this.first(`gift${i}`)) this.say(i, 'Darček! Už viem, čo si dám pod stromček!', 2.6);
+      }
+      this.lastS[i] = s;
     }
   }
 
@@ -799,7 +1160,11 @@ export class GlideFlight {
     p.kick = (p.u >= o.u ? 1 : -1) * 7;
     this.sounds.bump();
     this.hits[i]++;
-    if (o.kind === 'cave') {
+    this.score(i, 'hits', -1);
+    if (o.kind === 'laundry') {
+      this.stick(i, stuckSock(), 6);
+      this.say(i, 'Ponožka! Fuj, nie je moja!', 2.6);
+    } else if (o.kind === 'cave') {
       this.caveHits[i]++;
       this.say(i, lines.echo, 2.4);
     } else {
@@ -862,6 +1227,7 @@ export class GlideFlight {
       if (body.distanceTo(jumper.position) < 2.6) {
         this.grandmaHitBy[jumper.index] = true;
         this.grandmaHits[jumper.index]++;
+        this.score(jumper.index, 'hits', -1);
         jumper.dizzy = 1.4;
         const p = this.places[jumper.index];
         p.kick = (p.u >= ga.u ? 1 : -1) * 8;
@@ -900,7 +1266,7 @@ export class GlideFlight {
     const y = MathUtils.lerp(this.togetherY, goal, MathUtils.smoothstep(done, 0, 1));
     const mima = this.places[1];
     const control = this.input(1);
-    this.fly(1, dt, { ...control, push: 0, steer: control.steer * 0.6 });
+    this.fly(1, dt, { ...control, push: 0, steer: control.steer * 0.6, nitro: false });
     mima.h = y - baseY(this.sOf(1));
     this.placeGlider(1, control.steer * 0.6, 0);
     this.hangPato();
@@ -961,6 +1327,8 @@ export class GlideFlight {
   private cut(index: 0 | 1) {
     this.cutIndex = index;
     this.sounds.snip();
+    this.score(index, 'hero', 15);
+    this.landStart = this.clock;
     const stay = this.other(index);
     const falling = this.jumpers[index];
     if (index === 1) {
@@ -989,21 +1357,32 @@ export class GlideFlight {
       stay = this.jumpers[s];
     if (this.landedAt < 0) {
       const control = this.input(s);
-      const low = this.landY - CENTER < 6;
+      const height = this.landY - CENTER;
+      const low = height < 6;
       if (low) {
         this.flaring = MathUtils.damp(this.flaring, control.hold ? 1 : 0, 6, dt);
         this.hud.halves[s].ring.show(this.key(s), 'Brzdi!', this.flaring);
         prompts[s] = `Tesne nad zemou podrž ${this.key(s)}!`;
-      } else prompts[s] = `Leť k terču pred domom! ${this.arrows(s)} zatáčanie`;
-      this.speed = MathUtils.damp(this.speed, 12 * (1 - 0.6 * this.flaring), 2, dt);
+      } else prompts[s] = `Leť k terču pred domom! ${this.arrows(s)} zatáčanie · v terči +10`;
+      this.speed = MathUtils.damp(this.speed, 12 * (1 - 0.35 * this.flaring), 2, dt);
       this.progress += this.speed * dt;
-      const sink = this.landSink * (1 + 0.35 * control.push) * (1 - 0.6 * this.flaring) * (this.speed / 12);
+      // Always down at a steady pace: the flare only softens the last metres, it never holds them up.
+      let sink = Math.max(1.2, this.landSink * (1 + 0.35 * control.push));
+      if (height < 2.5 && this.flaring > 0.3) sink = Math.max(0.8, sink * 0.6);
       this.landY = Math.max(CENTER, this.landY - sink * dt);
-      this.fly(s, dt, { ...control, push: 0 });
+      this.fly(s, dt, { ...control, push: 0, nitro: false });
       this.places[s].h = this.landY - baseY(this.sOf(s));
       this.placeGlider(s, control.steer, control.push);
       stay.flare = this.flaring;
-      if (this.landY <= CENTER + 0.01) this.touchDown(s);
+      const overTarget = Math.hypot(this.sOf(s) - TARGET_S, this.places[s].u) < TARGET_RADIUS;
+      const past = this.sOf(s) > TARGET_S + 25;
+      if (
+        this.landY <= CENTER + 0.01 ||
+        (height < 1.5 && (overTarget || this.flaring > 0.5 || past)) ||
+        this.clock - this.landStart > 22
+      ) {
+        this.touchDown(s);
+      }
     }
 
     if (this.rescueAt < 0) {
@@ -1045,15 +1424,7 @@ export class GlideFlight {
         this.granny(lines.rescueHold, grannyBag, { wait: Infinity });
         this.rescueStep = 0;
       }
-      if (this.rescueStep === 0 && t > 1 && this.grannyDone) {
-        this.rescueStep = 1;
-        this.say(c, lines.rescueAngel, 3);
-        this.rescueReply = this.clock + 3;
-      }
-      if (this.rescueStep === 1 && this.clock >= this.rescueReply) {
-        this.rescueStep = 2;
-        this.granny(lines.rescueRetired);
-      }
+      if (this.rescueStep === 0 && t > 1 && this.grannyDone) this.rescueStep = 2;
       const span = 17;
       const u = Math.min(1, t / span);
       const radius0 = MathUtils.clamp(this.rescueFrom.clone().sub(this.rescueSpot).setY(0).length(), 10, 40);
@@ -1078,7 +1449,7 @@ export class GlideFlight {
     }
     if (this.grandma.visible) this.grandma.lookAt2(stay.position);
     const done = this.landedAt >= 0 && this.grandmaLanded && this.rescueStep === 2 && this.grannyDone;
-    if (done && this.clock - this.landedAt > 3.5 && !this.finished) this.showResults();
+    if (done && this.clock - this.landedAt > 3.5 && !this.finished) this.startPodium();
   }
 
   private touchDown(i: 0 | 1) {
@@ -1098,8 +1469,10 @@ export class GlideFlight {
     }
     this.sounds.bump();
     const p = this.places[i];
+    jumper.position.y = CENTER;
     const distance = Math.hypot(this.sOf(i) - TARGET_S, p.u);
     this.landDistance = distance;
+    if (distance <= TARGET_RADIUS) this.score(i, 'landing', 10);
     this.say(i, distance < 2.5 ? lines.landBullseye : distance < TARGET_RADIUS * 1.6 ? lines.landClose : lines.landFar, 4);
     if (distance < 2.5) this.sounds.ding();
   }
@@ -1165,7 +1538,7 @@ export class GlideFlight {
       this.grandma.shout = this.clock < this.grannyBusyUntil ? 1 : 0;
     }
     if (this.at(9.3)) this.granny(lines.hayGrandma, grannyHay);
-    if (this.pt > 12 && this.grannyDone && !this.finished) this.showResults();
+    if (this.pt > 12 && this.grannyDone && !this.finished) this.startPodium();
   }
 
   // ——— Cameras and drawing ———
@@ -1213,6 +1586,10 @@ export class GlideFlight {
 
   private updateDirector(dt: number) {
     const k = 1 - Math.exp(-3 * dt);
+    if (this.phase === 'podium') {
+      if (this.podium) this.director.lookAt(this.directorLook);
+      return;
+    }
     if (this.phase === 'hill' || (this.phase === 'run' && this.pt < 1.2)) {
       point(STAND_S - 13, 3, HILL + 4.4, this.director.position);
       point(STAND_S + 40, 0, HILL - 9, this.directorLook);
@@ -1273,7 +1650,7 @@ export class GlideFlight {
     for (const view of views) {
       const camera = view.camera;
       camera.aspect = view.w / height;
-      camera.fov = camera.aspect < 0.8 ? 78 : 68;
+      camera.fov = (camera.aspect < 0.8 ? 78 : 68) + (view.index >= 0 ? this.nitroFov[view.index] : 0);
       camera.near = 0.1;
       camera.updateProjectionMatrix();
       renderer.setViewport(view.x, 0, view.w, height);
@@ -1283,12 +1660,15 @@ export class GlideFlight {
     }
     renderer.setScissorTest(false);
     this.placeBubbles(views, height);
-    for (const half of this.hud.halves) half.cloud.style.opacity = '0';
+    // The avalanche's powder.
+    for (const [i, half] of this.hud.halves.entries()) half.cloud.style.opacity = String(this.scenery.avalanche.powder(this.sOf(i as 0 | 1)) * 0.85);
   }
 
   private anchor(speaker: Speaker): Vector3 | null {
     if (typeof speaker === 'number') return this.jumpers[speaker].head.add(new Vector3(0, 0.45, 0));
     if (speaker === 'grandma') return this.grandma.visible ? this.grandma.head.getWorldPosition(new Vector3()).add(new Vector3(0, 0.45, 0)) : null;
+    if (speaker === 'devil') return this.scenery.cableCar.head();
+    if (speaker === 'harry') return this.harry?.visible ? this.harry.position.clone().add(new Vector3(0, 2.2, 0)) : null;
     return null;
   }
 
@@ -1338,59 +1718,258 @@ export class GlideFlight {
       const ground = floorY(this.sOf(i));
       this.hud.halves[i].update(jumper.position.y - CENTER - ground, danger, flying ? bearing : null, label, prompts[i]);
       this.hud.halves[i].setViewHint('');
+      const shown = !['hill', 'podium', 'results'].includes(this.phase);
+      this.hud.halves[i].setScore(shown ? `⭐ ${total(this.points[i])}   🚀 ${this.rockets[i]}` : '');
     }
   }
 
-  // ——— Results and menus ———
+  // ——— The podium in front of the home ———
 
-  private showResults() {
+  private startPodium() {
     this.finished = true;
-    const c = this.cutIndex;
+    const totals = this.points.map(total);
+    this.winner = totals[0] === totals[1] ? null : totals[0] > totals[1] ? 0 : 1;
+    // Achievements.
     const names = JUMPERS.map((j) => j.name);
-    let title: string;
-    let story: string;
-    if (c === null) {
-      title = 'Kopa sena';
-      story = 'Nikto sa nepustil, a tak ste padli obaja… do kopy sena pri dome. Babka sa ešte stále smeje.';
-    } else {
-      const other = names[this.other(c)];
-      title = `${names[c]} ${g(c, 'sa obetoval', 'sa obetovala')}`;
-      story = `${names[c]} ${g(c, 'sa pustil', 'sa pustila')}, aby ${other} ${g(this.other(c), 'doletel', 'doletela')} domov. Babka s maslom ${g(c, 'ho', 'ju')} chytila na metlu.`;
-    }
-    const rows: string[] = [];
-    if (this.landDistance !== null) rows.push(`Pristátie: ${Math.round(this.landDistance)} m od stredu terča pred domom`);
-    for (const i of [0, 1] as const) rows.push(`${names[i]}: ozdoby ${this.collected[i]} · nárazy ${this.hits[i]} · babka ${this.grandmaHits[i]}×`);
     const earn = (i: 0 | 1, id: string) => {
+      // Mima is not one of the story's drivers: her achievements are kept under her own name.
       const name = unlock((i === 0 ? 'patrik' : 'mima') as DriverId, id);
       if (name) this.earned.push(`${names[i]}: ${name}`);
     };
+    const c = this.cutIndex;
     if (c !== null) earn(c, 'glide-sacrifice');
     else for (const i of [0, 1] as const) earn(i, 'glide-hay');
     if (c !== null && this.landDistance !== null && this.landDistance < 2.5) earn(this.other(c), 'glide-bullseye');
     for (const i of [0, 1] as const) if (this.caveHits[i] === 0) earn(i, 'glide-cave');
-    const text =
-      `<p>${story}</p><ul class="sd-stats">${rows.map((row) => `<li>${row}</li>`).join('')}</ul>` +
-      (this.earned.length ? `<p class="sd-earned">🏆 ${this.earned.join('<br>🏆 ')}</p>` : '');
-    this.phase = 'results';
-    const results: Menu = {
+    if (this.race.winner === 0 || this.race.winner === 1) earn(this.race.winner, 'glide-firebolt');
+    if (this.winner !== null) earn(this.winner, 'glide-winner');
+    this.go('podium');
+  }
+
+  /** The podium, the two on it, the crowd and the dogs; the camera in front. */
+  private setUpPodium() {
+    const scene = this.scenery.scene;
+    const heading = headingAt(TARGET_S);
+    const at = TARGET_S + 2;
+    // Everything from the flight is put away.
+    for (const [i, jumper] of this.jumpers.entries()) {
+      this.wings[i]?.removeFromParent();
+      this.wings[i] = null;
+      this.stuck[i]?.object.removeFromParent();
+      this.stuck[i] = null;
+      this.flames[i].visible = false;
+      jumper.grip = null;
+      jumper.dizzy = 0;
+      jumper.flare = 0;
+      jumper.steer = jumper.push = 0;
+      jumper.canopy = null;
+    }
+    this.bra.removeFromParent();
+    for (const item of this.loose) item.object.removeFromParent();
+    this.loose = [];
+    this.handBra.visible = false;
+    for (const glider of this.gliders) glider.removeFromParent();
+    const podium = new Group();
+    const tie = this.winner === null;
+    const steps: { u: number; height: number; width: number; label: string; color: number }[] = tie
+      ? [{ u: 0, height: 1.2, width: 3.2, label: '1', color: 0xe8c14a }]
+      : [
+          { u: -1.0, height: 1.2, width: 1.8, label: '1', color: 0xe8c14a },
+          { u: 1.0, height: 0.7, width: 1.8, label: '2', color: 0xc9ccd2 },
+        ];
+    for (const step of steps) {
+      const g = new Group();
+      point(at, step.u, 0, g.position);
+      g.rotation.y = heading;
+      box(g, step.color, 0, step.height / 2, 0, step.width, step.height, 1.8);
+      box(g, 0xf6f3ea, 0, step.height + 0.02, 0, step.width + 0.04, 0.04, 1.84);
+      const plate = new Mesh(
+        new PlaneGeometry(0.6, 0.6),
+        canvasMaterial(128, 128, (ctx) => {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, 128, 128);
+          ctx.fillStyle = '#1d2a33';
+          ctx.font = 'bold 104px Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(step.label, 64, 70);
+        }),
+      );
+      plate.position.set(0, step.height * 0.55, -0.91);
+      plate.rotation.y = Math.PI;
+      g.add(plate);
+      g.traverse((part) => {
+        if (part instanceof Mesh) part.castShadow = part.receiveShadow = true;
+      });
+      podium.add(g);
+    }
+    scene.add(podium);
+    this.podium = podium;
+    // The two on it: the winner on top cheering, the other one looking up at them.
+    const facing = heading + Math.PI;
+    if (tie) {
+      for (const [i, jumper] of this.jumpers.entries()) {
+        jumper.pose = 'land';
+        point(at, i === 0 ? -0.7 : 0.7, 1.2 + CENTER, jumper.position);
+        jumper.heading = facing;
+      }
+    } else {
+      const w = this.jumpers[this.winner!],
+        l = this.jumpers[this.other(this.winner!)];
+      w.pose = 'land';
+      point(at, -1.0, 1.2 + CENTER, w.position);
+      w.heading = facing;
+      l.pose = 'stand';
+      point(at, 1.0, 0.7 + CENTER, l.position);
+      const look = w.position.clone().sub(l.position);
+      l.heading = Math.atan2(look.x, look.z) * 0.6 + facing * 0.4;
+    }
+    for (const jumper of this.jumpers) jumper.root.userData.y = jumper.position.y;
+    // Grandma came to watch too.
+    this.grandma.visible = true;
+    this.grandma.bag.visible = true;
+    point(TARGET_S - 1, -8.5, 1.3, this.grandma.position);
+    this.grandma.rotation.y = heading + 0.9;
+    this.grandma.shout = 0;
+    // The crowd, clapping, and the dogs.
+    if (this.crowd) {
+      const spots: [number, number][] = [
+        [TARGET_S - 0.5, -5.2],
+        [TARGET_S - 2.6, -3.4],
+        [TARGET_S - 2.6, 3.4],
+        [TARGET_S - 0.5, 5.2],
+      ];
+      for (const [k, person] of this.crowd.people.entries()) {
+        const [s, u] = spots[k];
+        point(s, u, 0, person.position);
+        const look = point(at, 0, 0).sub(person.position);
+        person.rotation.y = Math.atan2(look.x, look.z);
+        scene.add(person);
+      }
+      const dogSpots: [number, number][] = [
+        [TARGET_S + 0.2, -3.0],
+        [TARGET_S - 0.4, 3.0],
+        [TARGET_S + 1.6, 6.6],
+      ];
+      for (const [k, dog] of this.crowd.dogs.entries()) {
+        const [s, u] = dogSpots[k];
+        point(s, u, 0, dog.root.position);
+        const look = point(at, 0, 0).sub(dog.root.position);
+        dog.root.rotation.y = Math.atan2(look.x, look.z);
+        dog.root.userData.tail = null;
+        dog.root.traverse((part) => {
+          if (!dog.root.userData.tail && /tail/i.test(part.name)) dog.root.userData.tail = part;
+        });
+        scene.add(dog.root);
+      }
+    }
+    this.splitTarget = 0;
+    this.split = 0;
+    point(TARGET_S - 8, 0, 2.4, this.director.position);
+    point(at, 0, 0.4, this.directorLook);
+    this.director.lookAt(this.directorLook);
+  }
+
+  private podiumStep(dt: number) {
+    this.speed = 0;
+    if (this.pt < 0.8) {
+      this.hud.setFade('#ffffff', MathUtils.smoothstep(this.pt, 0, 0.8));
+      return;
+    }
+    if (this.at(0.8)) this.setUpPodium();
+    this.hud.setFade('#ffffff', 1 - MathUtils.smoothstep(this.pt, 0.9, 1.7));
+    const t = this.pt;
+    // The winner jumps for joy.
+    for (const jumper of this.jumpers) {
+      const base = jumper.root.userData.y as number;
+      const cheering = jumper.pose === 'land';
+      jumper.position.y = base + (cheering ? Math.abs(Math.sin(t * 5 + jumper.index)) * 0.35 : 0);
+    }
+    if (this.crowd) {
+      for (const [k, person] of this.crowd.people.entries()) {
+        person.standPose(dt);
+        person.updateMatrixWorld(true);
+        const clap = Math.abs(Math.sin(t * 9 + k * 1.3));
+        for (const arm of person.skeleton.arms) {
+          const side = arm.side;
+          aimArm(arm, person.localToWorld(new Vector3(side * (0.04 + clap * 0.14), 1.22, 0.36)), person.localToWorld(new Vector3(side * 0.55, 1.0, 0.05)));
+        }
+      }
+      for (const [k, dog] of this.crowd.dogs.entries()) {
+        dog.pose(t, 1, Math.max(0, Math.sin(t * 7 + k)) * 0.6, 0, 0);
+        dog.root.position.y = Math.max(0, Math.sin(t * 6 + k * 2)) * 0.35;
+        const tail = dog.root.userData.tail as Object3D | null;
+        if (tail) tail.rotation.y = Math.sin(t * 16 + k) * 0.7;
+      }
+    }
+    const names = JUMPERS.map((j) => j.name);
+    if (this.at(2.4)) {
+      if (this.winner === null) {
+        this.say(0, 'Remíza! Sme úžasní obaja!', 3.4);
+        this.later(1.2, () => this.say(1, 'Presne tak!', 2.6));
+      } else {
+        const w = this.winner,
+          l = this.other(w);
+        this.say(l, `${names[w]}, si ${g(w, 'úžasný', 'úžasná')}! Ako si to ${g(w, 'dokázal', 'dokázala')}?`, 4);
+        this.later(4.4, () => this.say(w, 'Ďakujem, ďakujem! Autogramy až po večeri!', 3.4));
+      }
+    }
+    if (this.at(2.0)) this.showPodiumTable();
+  }
+
+  /** The table of points under the podium, and the way on to the reward. */
+  private showPodiumTable() {
+    const names = JUMPERS.map((j) => j.name);
+    const [a, b] = this.points;
+    const rows: [string, keyof Points][] = [
+      ['Ozdoby', 'baubles'],
+      ['Vence', 'rings'],
+      ['Kruhy v Harryho vetve', 'hoops'],
+      ['Ohnivá strela', 'firebolt'],
+      ['Darčeky zo záprahu', 'gifts'],
+      ['Pristátie v terči', 'landing'],
+      ['Hrdinstvo', 'hero'],
+      ['Nárazy', 'hits'],
+    ];
+    const cls = (i: 0 | 1) => (this.winner === i ? ' class="winner"' : '');
+    const fmt = (n: number) => (n < 0 ? `−${-n}` : String(n));
+    const body = rows
+      .filter(([, key]) => a[key] !== 0 || b[key] !== 0)
+      .map(([label, key]) => `<tr><td>${label}</td><td${cls(0)}>${fmt(a[key])}</td><td${cls(1)}>${fmt(b[key])}</td></tr>`)
+      .join('');
+    const table =
+      `<table class="sd-table"><thead><tr><th></th><th${cls(0)}>${names[0]}</th><th${cls(1)}>${names[1]}</th></tr></thead>` +
+      `<tbody>${body}</tbody><tfoot><tr><td>Spolu</td><td${cls(0)}>${fmt(total(a))}</td><td${cls(1)}>${fmt(total(b))}</td></tr></tfoot></table>`;
+    const title =
+      this.winner === null ? '🤝 Remíza!' : `🏆 ${g(this.winner, 'Vyhral', 'Vyhrala')} ${names[this.winner]}!`;
+    const earned = this.earned.length ? `<p class="sd-earned">🏆 ${this.earned.join(' · ')}</p>` : '';
+    this.sounds.ding();
+    this.openMenu({
       title,
-      text,
+      className: 'sd-podium',
+      live: true,
+      text: `${table}${earned}`,
+      focus: 0,
+      items: [{ label: 'Pokračovať k odmene', action: () => this.showReward() }],
+    });
+  }
+
+  private showReward() {
+    this.sounds.ding();
+    this.openMenu({
+      title: '🎁 Paťo a Mima, toto je váš darček!',
+      className: 'sd-gift',
+      live: true,
+      text:
+        `<p><strong>Víťaz je síce len jeden, ale darček je pre vás oboch!</strong></p>` +
+        `<p>Tento let bol len zahrievačka. Ten skutočný na vás čaká v Hurricane Factory Tatralandia.</p>` +
+        `<div class="sd-gift-box"><img src="${voucher}" alt="Poukážka Hurricane Duo: vstup do veterného tunela pre 2 osoby"></div>` +
+        `<p class="sd-gift-note">Veselé Vianoce! 🎄</p>`,
       focus: 0,
       items: [
         { label: 'Letieť znova', action: () => this.done('again') },
         { label: 'Koniec', action: () => this.done('exit') },
       ],
-    };
-    this.sounds.ding();
-    this.openMenu({
-      title: '🎁 Paťo a Mima, toto je váš darček!',
-      className: 'sd-gift',
-      text:
-        `<p>Tento let bol len zahrievačka. Ten skutočný na vás čaká v Hurricane Factory Tatralandia.</p>` +
-        `<div class="sd-gift-box"><img src="${voucher}" alt="Poukážka Hurricane Duo: vstup do veterného tunela pre 2 osoby"></div>` +
-        `<p class="sd-gift-note">Veselé Vianoce! 🎄</p>`,
-      focus: 0,
-      items: [{ label: 'Pokračovať na výsledky', action: () => this.openMenu(results) }],
     });
   }
 

@@ -42,8 +42,6 @@ export const lines = {
 
   rescueButter: (i: 0 | 1) => `No čo, ${g(i, 'chlapče', 'dievča')}, aj ty si ${g(i, 'išiel', 'išla')} na maslo?`,
   rescueHold: 'Držte sa, mám plnú tašku! Tri kúsky po 1,49 €!',
-  rescueAngel: 'Babka, vy ste anjel!',
-  rescueRetired: 'Anjel nie, len dôchodkyňa s metlou.',
 
   hayAlive: '…žijeme?',
   hayStink: 'Žijeme. Ale smrdíme.',

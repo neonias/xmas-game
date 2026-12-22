@@ -1,5 +1,5 @@
 /** Who says a line: one of the two jumpers (by index), the instructor, grandma or the altimeter. */
-export type Speaker = 0 | 1 | 'instructor' | 'grandma' | 'altimeter';
+export type Speaker = 0 | 1 | 'instructor' | 'grandma' | 'altimeter' | 'harry' | 'devil';
 
 export const JUMPERS = [
   { name: 'Paťo', male: true },
