@@ -25,6 +25,10 @@ export class VersusMode {
   private race: VersusRace | null = null;
   private kind: VersusKind = 'duel';
   private variant: VersusVariant = 'race';
+  /** The sled run is open (its lobby or race): it has the Christmas song. */
+  get sledding() {
+    return this.active && this.variant === 'sled';
+  }
   /** The last choices of each kind and variant, for "Zmeniť výber" and the next time the mode opens. */
   private readonly last: Partial<Record<`${VersusVariant}-${VersusKind}`, LobbyResult>> = {};
   /** One sound source per player, panned to their side of the screen. */

@@ -40,6 +40,13 @@ const loopPoint = (degrees: number): Point => {
   return local(LOOP_CENTRE + LOOP_RADIUS * Math.cos(angle), LOOP_RADIUS * Math.sin(angle));
 };
 
+/**
+ * The sledding hill is steeper than the real one: the climb up to grandma's (south of the stream) rises
+ * SLED_HILL_STEEPNESS times as much. The north of the village keeps its real height, so the dogs don't haul uphill.
+ */
+export const SLED_HILL_STEEPNESS = 2.5;
+export const sledTerrain = (z: number) => villageTerrain(z) + (SLED_HILL_STEEPNESS - 1) * 12 * MathUtils.smoothstep(z, 338, 478);
+
 const hill = eggRoutePoints.slice(12).reverse();
 const overTheStream: Point[] = [local(17), local(8.5), local(-8.5), local(-17)];
 const meadowLoop: Point[] = [local(-22.5, -2.6), loopPoint(-62), loopPoint(-110), loopPoint(-155), loopPoint(155), loopPoint(110), loopPoint(62), local(-22.5, 2.6)];
@@ -51,7 +58,7 @@ const village: Point[] = [[72, 261.2], [80, 264.2], [105.2, 271.8], [160.5, 299.
 const coursePoints: Point[] = [...hill, ...overTheStream, ...meadowLoop, ...backOverTheStream, ...village];
 
 /** The course with a provisional width (the marks below are needed to shape the real one). */
-const draft = new Route(coursePoints, [[0, 4]], [], [], villageTerrain);
+const draft = new Route(coursePoints, [[0, 4]], [], [], sledTerrain);
 /** `Route.distanceOf`, then refined to a few centimetres. */
 const near = (route: Route, x: number, z: number, from: number, to: number) => {
   const rough = route.distanceOf(x, z, from, to);
@@ -101,7 +108,7 @@ const lanes: [number, number][] = [
   [circuitMarks.bend + d.offset + 6, 4.7],
 ];
 
-export const sledCourse = new Route(coursePoints, lanes, [], [], villageTerrain);
+export const sledCourse = new Route(coursePoints, lanes, [], [], sledTerrain);
 
 const m = marks(sledCourse);
 /** Course distance of a point on the egg route's hill (egg distance `s`). */

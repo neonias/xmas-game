@@ -393,7 +393,8 @@ function syncFestiveMusic() {
   const encounter = moatEncounter;
   const fighting = !!encounter && !encounter.dog && !encounter.outcome && screen === 'moat';
   const theme = world?.currentTheme;
-  const track = theme === 'winter' ? 'xmas' : theme === 'cartoon' ? 'cartoon' : null;
+  // The sled run is always a snowy Christmas: it has the winter theme's song whatever the story's look.
+  const track = versus?.sledding ? 'xmas' : theme === 'winter' ? 'xmas' : theme === 'cartoon' ? 'cartoon' : null;
   audio.setThemeMusic(track && !document.hidden && !speakerPowered() && !fighting ? track : null);
 }
 

@@ -6,7 +6,7 @@ Nový pretekársky režim pre 1–2 hráčov (plus roboti do počtu štyroch). Z
 - Kód je v `src/sledding/`. Z existujúcich pretekov (`src/versus/`) berie výber zariadení, rozdelenú obrazovku, robotov, HUD, prekážky a bubliny. Nové sú len jazda na saniach, psí záprah a prekážky z tohto plánu.
 - Trať je skutočná: trasa za vajíčkami od babky k mostu, potom okruh „Kolečko okolo dediny“ od potoka cez Pohľady 2–4 a kostol až domov. Dedina je tá z príbehu, s domami podľa fotiek.
 - Vždy je zima a sneh. Cesty sú zasnežené, ploty a stromy pod snehom, v oknách svetlá.
-- Kopec je v skutočnosti mierny (12 m na ~130 m). Zatiaľ ostáva skutočný; ak bude zjazd nudný, terén sa v tomto režime zostrmí.
+- Kopec je v skutočnosti mierny (12 m na ~130 m). V sánkovačke je kopec k babke **2,5× strmší** (30 m), sever dediny ostáva skutočný (`sledTerrain` v `src/sledding/sled-course.ts`). Počas celej sánkovačky hrá vianočná pesnička zo zimnej témy.
 - Nikto nevypadne natvrdo. Kto sa prevráti, za 2 s ho postavia na nohy (vtipná animácia, stratí čas).
 
 ## Trať (≈ 1 400 m, asi 3 minúty)
