@@ -1,0 +1,1795 @@
+[
+ {
+  "batch": 1,
+  "photos": [
+   "onbridge-up.png",
+   "skalicanka-right.png",
+   "skalicanka-front.png",
+   "skalicanka-opposite.png",
+   "skalicanka-left-road.png",
+   "new-first-front.png",
+   "new-first-opposite.png",
+   "skalicanka-neighbor-front.png",
+   "skalicanka-neighbor-opposite.png",
+   "new-second-front.png",
+   "new-second-opposite.png",
+   "new-second-road.png",
+   "old-bytovka-front.png",
+   "new-third-front.png",
+   "old-bytovka-road-back.png",
+   "old-bytovka-road-left.png",
+   "villa-front.png",
+   "new-last-front.png",
+   "on-bridge-new-houses.png",
+   "colors-left-opposite-left.png"
+  ],
+  "buildings": [
+   {
+    "id": "n182",
+    "number": "182",
+    "kind": "yes",
+    "area": 111.09,
+    "frame": {
+     "x": 140.55,
+     "z": 260.16,
+     "yaw": -0.4988,
+     "width": 12.62,
+     "depth": 8.89
+    },
+    "local": [
+     [
+      -6.27,
+      -4.34
+     ],
+     [
+      6.25,
+      -4.44
+     ],
+     [
+      6.31,
+      4.44
+     ],
+     [
+      -6.31,
+      4.44
+     ]
+    ],
+    "bestPhotos": [
+     "new-first-front.png (22 m, 2\u00b0 off centre)",
+     "skalicanka-neighbor-opposite.png (24 m, 37\u00b0 off centre)",
+     "skalicanka-left-road.png (29 m, 45\u00b0 off centre)",
+     "skalicanka-opposite.png (31 m, 43\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n79",
+    "number": "79",
+    "kind": "yes",
+    "area": 85.85,
+    "frame": {
+     "x": 130.4,
+     "z": 295.47,
+     "yaw": 2.6696,
+     "width": 10.35,
+     "depth": 9.99
+    },
+    "local": [
+     [
+      5.18,
+      4.83
+     ],
+     [
+      -2.74,
+      4.99
+     ],
+     [
+      -3.05,
+      1.43
+     ],
+     [
+      -5.1,
+      1.36
+     ],
+     [
+      -5.18,
+      -1.31
+     ],
+     [
+      -3.19,
+      -1.37
+     ],
+     [
+      -3.18,
+      -4.99
+     ],
+     [
+      5.18,
+      -4.68
+     ]
+    ],
+    "bestPhotos": [
+     "skalicanka-neighbor-front.png (6 m, 24\u00b0 off centre)",
+     "new-first-opposite.png (9 m, 45\u00b0 off centre)",
+     "skalicanka-left-road.png (27 m, 19\u00b0 off centre)",
+     "skalicanka-right.png (61 m, 13\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n181",
+    "number": "181",
+    "kind": "yes",
+    "area": 111.13,
+    "frame": {
+     "x": 181.04,
+     "z": 282.2,
+     "yaw": -0.4988,
+     "width": 12.62,
+     "depth": 8.89
+    },
+    "local": [
+     [
+      -6.31,
+      -4.45
+     ],
+     [
+      6.31,
+      -4.45
+     ],
+     [
+      6.26,
+      4.35
+     ],
+     [
+      -6.25,
+      4.45
+     ]
+    ],
+    "bestPhotos": [
+     "new-second-front.png (20 m, 2\u00b0 off centre)",
+     "old-bytovka-road-back.png (35 m, 28\u00b0 off centre)",
+     "skalicanka-neighbor-opposite.png (31 m, 46\u00b0 off centre)",
+     "skalicanka-left-road.png (67 m, 17\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n180",
+    "number": "180",
+    "kind": "yes",
+    "area": 137.44,
+    "frame": {
+     "x": 218.68,
+     "z": 301.5,
+     "yaw": -0.4983,
+     "width": 12.63,
+     "depth": 10.9
+    },
+    "local": [
+     [
+      6.3,
+      -5.44
+     ],
+     [
+      6.31,
+      5.45
+     ],
+     [
+      -6.29,
+      5.45
+     ],
+     [
+      -6.31,
+      -5.45
+     ]
+    ],
+    "bestPhotos": [
+     "new-third-front.png (20 m, 2\u00b0 off centre)",
+     "new-second-road.png (35 m, 34\u00b0 off centre)",
+     "on-bridge-new-houses.png (63 m, 0\u00b0 off centre)",
+     "colors-left-opposite-left.png (63 m, 11\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n81",
+    "number": "81",
+    "kind": "yes",
+    "area": 119.48,
+    "frame": {
+     "x": 164.47,
+     "z": 313.82,
+     "yaw": 2.6166,
+     "width": 12.82,
+     "depth": 10.01
+    },
+    "local": [
+     [
+      6.21,
+      4.85
+     ],
+     [
+      -3.07,
+      5
+     ],
+     [
+      -3.24,
+      2.94
+     ],
+     [
+      -6.28,
+      3.05
+     ],
+     [
+      -6.41,
+      -5
+     ],
+     [
+      6.41,
+      -5
+     ]
+    ],
+    "bestPhotos": [
+     "new-second-opposite.png (8 m, 15\u00b0 off centre)",
+     "old-bytovka-road-back.png (32 m, 23\u00b0 off centre)",
+     "old-bytovka-road-left.png (52 m, 25\u00b0 off centre)",
+     "skalicanka-left-road.png (64 m, 11\u00b0 off centre)"
+    ]
+   }
+  ]
+ },
+ {
+  "batch": 2,
+  "photos": [
+   "new-second-front.png",
+   "new-second-opposite.png",
+   "new-second-road.png",
+   "old-bytovka-front.png",
+   "new-third-front.png",
+   "old-bytovka-road-back.png",
+   "old-bytovka-road-left.png",
+   "villa-front.png",
+   "new-last-front.png",
+   "on-bridge-new-houses.png",
+   "new-last-road.png",
+   "on-bridge-colors-right.png",
+   "color-front.png",
+   "colors-left.png",
+   "colors-left-opposite-left.png",
+   "colors-left-opposite-right.png",
+   "kindergarden-front.png",
+   "kindergarden-opposite.png",
+   "patayka-left.png",
+   "majo-downhill.png"
+  ],
+  "buildings": [
+   {
+    "id": "n82",
+    "number": "82",
+    "kind": "apartments",
+    "area": 210.18,
+    "frame": {
+     "x": 194.68,
+     "z": 338.89,
+     "yaw": 2.6329,
+     "width": 17.75,
+     "depth": 11.87
+    },
+    "local": [
+     [
+      -8.85,
+      -5.93
+     ],
+     [
+      8.88,
+      -5.93
+     ],
+     [
+      8.84,
+      5.92
+     ],
+     [
+      -8.88,
+      5.93
+     ]
+    ],
+    "bestPhotos": [
+     "old-bytovka-front.png (15 m, 9\u00b0 off centre)",
+     "old-bytovka-road-left.png (17 m, 9\u00b0 off centre)",
+     "new-second-road.png (25 m, 33\u00b0 off centre)",
+     "villa-front.png (21 m, 45\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n190",
+    "number": "190",
+    "kind": "yes",
+    "area": 111.35,
+    "frame": {
+     "x": 217.97,
+     "z": 349.21,
+     "yaw": 2.5593,
+     "width": 10.37,
+     "depth": 13.47
+    },
+    "local": [
+     [
+      0.32,
+      4.15
+     ],
+     [
+      -1.27,
+      5.71
+     ],
+     [
+      -5.18,
+      5.72
+     ],
+     [
+      -5.17,
+      -0.58
+     ],
+     [
+      -2.09,
+      -0.59
+     ],
+     [
+      -2.1,
+      -6.71
+     ],
+     [
+      5.18,
+      -6.73
+     ],
+     [
+      5.18,
+      6.73
+     ],
+     [
+      1.2,
+      6.73
+     ],
+     [
+      1.23,
+      4.14
+     ]
+    ],
+    "bestPhotos": [
+     "villa-front.png (10 m, 9\u00b0 off centre)",
+     "new-second-road.png (53 m, 19\u00b0 off centre)",
+     "on-bridge-new-houses.png (46 m, 43\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n65",
+    "number": "65",
+    "kind": "yes",
+    "area": 110.04,
+    "frame": {
+     "x": 285.75,
+     "z": 245.71,
+     "yaw": 2.6484,
+     "width": 10.03,
+     "depth": 11.11
+    },
+    "local": [
+     [
+      4.81,
+      5.55
+     ],
+     [
+      -4.99,
+      5.46
+     ],
+     [
+      -5.01,
+      -5.55
+     ],
+     [
+      4.94,
+      -5.55
+     ],
+     [
+      5.01,
+      0.99
+     ]
+    ],
+    "bestPhotos": [
+     "colors-left-opposite-right.png (23 m, 0\u00b0 off centre)",
+     "kindergarden-opposite.png (13 m, 35\u00b0 off centre)",
+     "patayka-left.png (20 m, 22\u00b0 off centre)",
+     "majo-downhill.png (44 m, 14\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "w60978669",
+    "number": null,
+    "kind": "yes",
+    "area": 22.01,
+    "frame": {
+     "x": 259.74,
+     "z": 252.16,
+     "yaw": 2.6397,
+     "width": 5.6,
+     "depth": 4.01
+    },
+    "local": [
+     [
+      -2.8,
+      -2
+     ],
+     [
+      2.8,
+      -1.92
+     ],
+     [
+      2.76,
+      1.97
+     ],
+     [
+      -2.8,
+      2
+     ]
+    ],
+    "bestPhotos": [
+     "kindergarden-opposite.png (34 m, 11\u00b0 off centre)",
+     "patayka-left.png (49 m, 9\u00b0 off centre)",
+     "colors-left-opposite-right.png (35 m, 45\u00b0 off centre)",
+     "majo-downhill.png (69 m, 28\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "w60978724",
+    "number": null,
+    "kind": "yes",
+    "area": 20.06,
+    "frame": {
+     "x": 263.71,
+     "z": 254.9,
+     "yaw": 2.6252,
+     "width": 4.06,
+     "depth": 5.01
+    },
+    "local": [
+     [
+      -2.03,
+      2.5
+     ],
+     [
+      -2.01,
+      -1.72
+     ],
+     [
+      -2.01,
+      -2.5
+     ],
+     [
+      2.01,
+      -2.5
+     ],
+     [
+      1.97,
+      -1.54
+     ],
+     [
+      2.03,
+      2.47
+     ]
+    ],
+    "bestPhotos": [
+     "kindergarden-opposite.png (30 m, 13\u00b0 off centre)",
+     "colors-left-opposite-right.png (31 m, 44\u00b0 off centre)",
+     "patayka-left.png (47 m, 14\u00b0 off centre)",
+     "majo-downhill.png (68 m, 24\u00b0 off centre)"
+    ]
+   }
+  ]
+ },
+ {
+  "batch": 3,
+  "photos": [
+   "new-last-road.png",
+   "on-bridge-colors-right.png",
+   "on-bridge-new-houses.png",
+   "color-front.png",
+   "colors-left.png",
+   "colors-left-opposite-left.png",
+   "colors-left-opposite-right.png",
+   "kindergarden-front.png",
+   "kindergarden-opposite.png",
+   "patayka-left.png",
+   "majo-downhill.png",
+   "kindergarden-left.png",
+   "majo-front.png",
+   "new-last-front.png"
+  ],
+  "buildings": [
+   {
+    "id": "w60978604",
+    "number": null,
+    "kind": "yes",
+    "area": 28.54,
+    "frame": {
+     "x": 268.57,
+     "z": 257.15,
+     "yaw": 2.6182,
+     "width": 6.65,
+     "depth": 4.37
+    },
+    "local": [
+     [
+      -3.32,
+      -2.19
+     ],
+     [
+      3.31,
+      -2.18
+     ],
+     [
+      3.32,
+      2.04
+     ],
+     [
+      -3.32,
+      2.19
+     ]
+    ],
+    "bestPhotos": [
+     "kindergarden-opposite.png (23 m, 15\u00b0 off centre)",
+     "colors-left-opposite-right.png (24 m, 41\u00b0 off centre)",
+     "patayka-left.png (44 m, 19\u00b0 off centre)",
+     "majo-downhill.png (67 m, 20\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n64",
+    "number": "64",
+    "kind": "yes",
+    "area": 109.61,
+    "frame": {
+     "x": 277.38,
+     "z": 265.31,
+     "yaw": 1.0668,
+     "width": 10.26,
+     "depth": 12.01
+    },
+    "local": [
+     [
+      -5.13,
+      5.88
+     ],
+     [
+      -5.13,
+      -3.46
+     ],
+     [
+      -0.34,
+      -3.46
+     ],
+     [
+      -0.23,
+      -6.01
+     ],
+     [
+      5.05,
+      -5.95
+     ],
+     [
+      5.13,
+      6.01
+     ]
+    ],
+    "bestPhotos": [
+     "kindergarden-opposite.png (10 m, 34\u00b0 off centre)",
+     "colors-left-opposite-right.png (10 m, 42\u00b0 off centre)",
+     "patayka-left.png (41 m, 34\u00b0 off centre)",
+     "majo-downhill.png (66 m, 10\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n62",
+    "number": "62",
+    "kind": "yes",
+    "area": 252.64,
+    "frame": {
+     "x": 321.55,
+     "z": 272.99,
+     "yaw": -1.9794,
+     "width": 19.03,
+     "depth": 15.82
+    },
+    "local": [
+     [
+      1.12,
+      -5.84
+     ],
+     [
+      9.12,
+      -6.11
+     ],
+     [
+      9.52,
+      6.88
+     ],
+     [
+      3.72,
+      6.67
+     ],
+     [
+      3.38,
+      7.91
+     ],
+     [
+      -4.16,
+      7.69
+     ],
+     [
+      -4.16,
+      6.88
+     ],
+     [
+      -9.52,
+      6.68
+     ],
+     [
+      -9.52,
+      -6.08
+     ],
+     [
+      -1.26,
+      -5.92
+     ],
+     [
+      -1.32,
+      -7.89
+     ],
+     [
+      0.85,
+      -7.91
+     ]
+    ],
+    "bestPhotos": [
+     "kindergarden-front.png (21 m, 6\u00b0 off centre)",
+     "kindergarden-left.png (26 m, 10\u00b0 off centre)",
+     "majo-downhill.png (57 m, 27\u00b0 off centre)",
+     "majo-front.png (56 m, 49\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n63",
+    "number": "63",
+    "kind": "industrial",
+    "area": 1949.02,
+    "frame": {
+     "x": 329.5,
+     "z": 323.22,
+     "yaw": 2.757,
+     "width": 67.38,
+     "depth": 38.31
+    },
+    "local": [
+     [
+      33.26,
+      -18.23
+     ],
+     [
+      33.69,
+      10.93
+     ],
+     [
+      -4.07,
+      10.68
+     ],
+     [
+      -4.25,
+      19.16
+     ],
+     [
+      -33.21,
+      19.16
+     ],
+     [
+      -33.69,
+      9.38
+     ],
+     [
+      -23.87,
+      9.24
+     ],
+     [
+      -23.77,
+      -19.16
+     ]
+    ],
+    "bestPhotos": [
+     "color-front.png (18 m, 7\u00b0 off centre)",
+     "colors-left.png (25 m, 8\u00b0 off centre)",
+     "on-bridge-colors-right.png (42 m, 24\u00b0 off centre)",
+     "kindergarden-front.png (40 m, 42\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n179",
+    "number": "179",
+    "kind": "yes",
+    "area": 110.66,
+    "frame": {
+     "x": 260.45,
+     "z": 325.37,
+     "yaw": -0.5006,
+     "width": 12.61,
+     "depth": 8.79
+    },
+    "local": [
+     [
+      -6.31,
+      -4.38
+     ],
+     [
+      6.31,
+      -4.4
+     ],
+     [
+      6.27,
+      4.4
+     ],
+     [
+      -6.31,
+      4.4
+     ]
+    ],
+    "bestPhotos": [
+     "on-bridge-new-houses.png (17 m, 23\u00b0 off centre)",
+     "new-last-front.png (22 m, 18\u00b0 off centre)",
+     "on-bridge-colors-right.png (24 m, 41\u00b0 off centre)",
+     "colors-left-opposite-left.png (50 m, 31\u00b0 off centre)"
+    ]
+   }
+  ]
+ },
+ {
+  "batch": 4,
+  "photos": [
+   "new-last-road.png",
+   "on-bridge-colors-right.png",
+   "on-bridge-new-houses.png",
+   "color-front.png",
+   "colors-left.png",
+   "colors-left-opposite-left.png",
+   "colors-left-opposite-right.png",
+   "kindergarden-front.png",
+   "kindergarden-opposite.png",
+   "kindergarden-left.png",
+   "patayka-left.png",
+   "majo-front.png",
+   "majo-opposite.png",
+   "majo-downhill.png",
+   "majo-uphill.png",
+   "majo-neighbor-left-empty-space.png",
+   "crossroads-druzstvo-uphill.png",
+   "crossroads-druzstvo-downhill.png",
+   "crossroads-druzstvo-to-druzstvo.png"
+  ],
+  "buildings": [
+   {
+    "id": "n83",
+    "number": "83",
+    "kind": "yes",
+    "area": 133.96,
+    "frame": {
+     "x": 238.63,
+     "z": 357.91,
+     "yaw": 2.5126,
+     "width": 10.86,
+     "depth": 12.93
+    },
+    "local": [
+     [
+      5,
+      5.8
+     ],
+     [
+      -5.43,
+      6.47
+     ],
+     [
+      -5.43,
+      -6.45
+     ],
+     [
+      5.43,
+      -6.47
+     ]
+    ],
+    "bestPhotos": [
+     "new-last-road.png (7 m, 48\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n84",
+    "number": "84",
+    "kind": "yes",
+    "area": 125.72,
+    "frame": {
+     "x": 266.31,
+     "z": 382.23,
+     "yaw": -2.1718,
+     "width": 12.6,
+     "depth": 10.57
+    },
+    "local": [
+     [
+      -5.82,
+      5.29
+     ],
+     [
+      -6.3,
+      -5.29
+     ],
+     [
+      5.77,
+      -4.94
+     ],
+     [
+      6.3,
+      5.29
+     ]
+    ],
+    "bestPhotos": [
+     "new-last-road.png (43 m, 23\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n60",
+    "number": "60",
+    "kind": "yes",
+    "area": 106.43,
+    "frame": {
+     "x": 348.24,
+     "z": 154.51,
+     "yaw": 2.6103,
+     "width": 9.62,
+     "depth": 12.04
+    },
+    "local": [
+     [
+      4.81,
+      5.81
+     ],
+     [
+      -4.24,
+      6.02
+     ],
+     [
+      -4.81,
+      -3.32
+     ],
+     [
+      -2.63,
+      -3.31
+     ],
+     [
+      -2.79,
+      -6.02
+     ],
+     [
+      4.81,
+      -5.98
+     ]
+    ],
+    "bestPhotos": [
+     "crossroads-druzstvo-uphill.png (22 m, 31\u00b0 off centre)",
+     "crossroads-druzstvo-downhill.png (21 m, 39\u00b0 off centre)",
+     "crossroads-druzstvo-to-druzstvo.png (23 m, 43\u00b0 off centre)",
+     "majo-uphill.png (57 m, 11\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n58",
+    "number": "58",
+    "kind": "yes",
+    "area": 112.12,
+    "frame": {
+     "x": 386.57,
+     "z": 179.14,
+     "yaw": 2.7981,
+     "width": 11.79,
+     "depth": 9.88
+    },
+    "local": [
+     [
+      5.89,
+      4.93
+     ],
+     [
+      -4.4,
+      4.94
+     ],
+     [
+      -4.38,
+      2.79
+     ],
+     [
+      -5.89,
+      2.94
+     ],
+     [
+      -5.61,
+      -4.94
+     ],
+     [
+      5.89,
+      -4.93
+     ]
+    ],
+    "bestPhotos": [
+     "majo-neighbor-left-empty-space.png (61 m, 26\u00b0 off centre)",
+     "crossroads-druzstvo-to-druzstvo.png (64 m, 20\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n61",
+    "number": "61",
+    "kind": "yes",
+    "area": 204.41,
+    "frame": {
+     "x": 333.9,
+     "z": 227.9,
+     "yaw": -2.0466,
+     "width": 19.2,
+     "depth": 15.89
+    },
+    "local": [
+     [
+      5.68,
+      3.4
+     ],
+     [
+      5.66,
+      2.65
+     ],
+     [
+      3.07,
+      2.63
+     ],
+     [
+      3.15,
+      4.89
+     ],
+     [
+      -5.3,
+      4.96
+     ],
+     [
+      -5.2,
+      7.95
+     ],
+     [
+      -9.6,
+      7.94
+     ],
+     [
+      -9.6,
+      0.11
+     ],
+     [
+      -7.31,
+      0.1
+     ],
+     [
+      -7.39,
+      -3.55
+     ],
+     [
+      -5.56,
+      -3.54
+     ],
+     [
+      -5.49,
+      -7.95
+     ],
+     [
+      2.26,
+      -7.91
+     ],
+     [
+      2.19,
+      -6.13
+     ],
+     [
+      8.8,
+      -6.2
+     ],
+     [
+      8.8,
+      -0.5
+     ],
+     [
+      9.57,
+      -0.5
+     ],
+     [
+      9.6,
+      3.37
+     ]
+    ],
+    "bestPhotos": [
+     "majo-front.png (23 m, 11\u00b0 off centre)",
+     "majo-neighbor-left-empty-space.png (37 m, 48\u00b0 off centre)",
+     "colors-left-opposite-right.png (55 m, 50\u00b0 off centre)"
+    ]
+   }
+  ]
+ },
+ {
+  "batch": 5,
+  "photos": [
+   "kindergarden-left.png",
+   "patayka-left.png",
+   "majo-front.png",
+   "majo-opposite.png",
+   "majo-downhill.png",
+   "majo-uphill.png",
+   "majo-neighbor-left-empty-space.png",
+   "crossroads-druzstvo-uphill.png",
+   "crossroads-druzstvo-downhill.png",
+   "kindergarden-opposite.png",
+   "colors-left-opposite-right.png",
+   "crossroads-druzstvo-to-druzstvo.png",
+   "crossroads-druzstvo-to-church.png",
+   "behind-chirch-house-1-front.png",
+   "behind-chirch-house-1-opposite.png",
+   "behind-chirch-house-2-front.png",
+   "stipcakovi-semifront.png",
+   "behind-stipcakovi-road-to-church.png",
+   "behind-stipcakovi-firther.png",
+   "zahorski-front.png",
+   "zahorski-road-to-church.png"
+  ],
+  "buildings": [
+   {
+    "id": "w60978560",
+    "number": null,
+    "kind": "yes",
+    "area": 48.01,
+    "frame": {
+     "x": 278.46,
+     "z": 238.12,
+     "yaw": 2.6244,
+     "width": 10.29,
+     "depth": 4.88
+    },
+    "local": [
+     [
+      4.99,
+      -2.44
+     ],
+     [
+      5.14,
+      2.44
+     ],
+     [
+      -5.14,
+      2.44
+     ],
+     [
+      -5.05,
+      -2.13
+     ]
+    ],
+    "bestPhotos": [
+     "patayka-left.png (24 m, 1\u00b0 off centre)",
+     "kindergarden-opposite.png (25 m, 29\u00b0 off centre)",
+     "colors-left-opposite-right.png (34 m, 9\u00b0 off centre)",
+     "majo-downhill.png (45 m, 26\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "w60978657",
+    "number": null,
+    "kind": "yes",
+    "area": 34.17,
+    "frame": {
+     "x": 198.86,
+     "z": -36.77,
+     "yaw": -1.856,
+     "width": 6.7,
+     "depth": 5.45
+    },
+    "local": [
+     [
+      3.35,
+      2.72
+     ],
+     [
+      -2.98,
+      2.72
+     ],
+     [
+      -3.35,
+      -2.72
+     ],
+     [
+      3.02,
+      -2.6
+     ]
+    ],
+    "bestPhotos": [
+     "zahorski-front.png (47 m, 45\u00b0 off centre)",
+     "zahorski-road-to-church.png (48 m, 47\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n192",
+    "number": "192",
+    "kind": "yes",
+    "area": 124.21,
+    "frame": {
+     "x": 213.58,
+     "z": -31.58,
+     "yaw": -0.6205,
+     "width": 10.17,
+     "depth": 12.28
+    },
+    "local": [
+     [
+      5.08,
+      6.09
+     ],
+     [
+      -5.08,
+      6.14
+     ],
+     [
+      -5.05,
+      -6.1
+     ],
+     [
+      5.08,
+      -6.14
+     ]
+    ],
+    "bestPhotos": [
+     "zahorski-front.png (41 m, 26\u00b0 off centre)",
+     "behind-stipcakovi-firther.png (66 m, 37\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "w60978591",
+    "number": null,
+    "kind": "yes",
+    "area": 38.28,
+    "frame": {
+     "x": 206.14,
+     "z": -5.4,
+     "yaw": -2.3763,
+     "width": 6.98,
+     "depth": 6.31
+    },
+    "local": [
+     [
+      -3.49,
+      3.15
+     ],
+     [
+      -3.44,
+      -2.21
+     ],
+     [
+      1.98,
+      -2.15
+     ],
+     [
+      1.95,
+      -3.15
+     ],
+     [
+      3.39,
+      -3.14
+     ],
+     [
+      3.48,
+      1.68
+     ],
+     [
+      3.49,
+      3.15
+     ]
+    ],
+    "bestPhotos": [
+     "zahorski-front.png (17 m, 21\u00b0 off centre)",
+     "behind-stipcakovi-firther.png (47 m, 23\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n50",
+    "number": "50",
+    "kind": "yes",
+    "area": 69.39,
+    "frame": {
+     "x": 201.95,
+     "z": 1.64,
+     "yaw": -0.8125,
+     "width": 7.77,
+     "depth": 9.04
+    },
+    "local": [
+     [
+      -3.89,
+      -4.4
+     ],
+     [
+      0.93,
+      -4.52
+     ],
+     [
+      3.81,
+      -4.47
+     ],
+     [
+      3.89,
+      4.52
+     ],
+     [
+      -3.89,
+      4.49
+     ]
+    ],
+    "bestPhotos": [
+     "zahorski-front.png (7 m, 25\u00b0 off centre)",
+     "behind-stipcakovi-firther.png (43 m, 14\u00b0 off centre)",
+     "behind-stipcakovi-road-to-church.png (69 m, 15\u00b0 off centre)"
+    ]
+   }
+  ]
+ },
+ {
+  "batch": 6,
+  "photos": [
+   "crossroads-druzstvo-to-druzstvo.png",
+   "crossroads-druzstvo-to-church.png",
+   "behind-chirch-house-1-front.png",
+   "behind-chirch-house-1-opposite.png",
+   "behind-chirch-house-2-front.png",
+   "stipcakovi-semifront.png",
+   "behind-stipcakovi-road-to-church.png",
+   "behind-stipcakovi-firther.png",
+   "zahorski-front.png"
+  ],
+  "buildings": [
+   {
+    "id": "w60978691",
+    "number": null,
+    "kind": "yes",
+    "area": 69.95,
+    "frame": {
+     "x": 214.49,
+     "z": 8.67,
+     "yaw": -0.7567,
+     "width": 6.04,
+     "depth": 11.89
+    },
+    "local": [
+     [
+      -3.02,
+      5.95
+     ],
+     [
+      -2.95,
+      -5.74
+     ],
+     [
+      3.02,
+      -5.95
+     ],
+     [
+      3.02,
+      5.67
+     ]
+    ],
+    "bestPhotos": [
+     "zahorski-front.png (11 m, 28\u00b0 off centre)",
+     "behind-stipcakovi-firther.png (30 m, 25\u00b0 off centre)",
+     "behind-stipcakovi-road-to-church.png (56 m, 20\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n51",
+    "number": "51",
+    "kind": "yes",
+    "area": 118.77,
+    "frame": {
+     "x": 226.93,
+     "z": 21.29,
+     "yaw": -0.6592,
+     "width": 13.64,
+     "depth": 9.68
+    },
+    "local": [
+     [
+      -6.82,
+      -4.84
+     ],
+     [
+      6.82,
+      -4.84
+     ],
+     [
+      6.18,
+      4.84
+     ],
+     [
+      -5.89,
+      3.97
+     ]
+    ],
+    "bestPhotos": [
+     "behind-stipcakovi-firther.png (12 m, 44\u00b0 off centre)",
+     "behind-stipcakovi-road-to-church.png (35 m, 24\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "w505028002",
+    "number": null,
+    "kind": "yes",
+    "area": 136,
+    "frame": {
+     "x": 254.01,
+     "z": 45.26,
+     "yaw": -0.6997,
+     "width": 13.3,
+     "depth": 10.74
+    },
+    "local": [
+     [
+      5.98,
+      5.31
+     ],
+     [
+      -6.65,
+      5.37
+     ],
+     [
+      -6.12,
+      -5.37
+     ],
+     [
+      6.65,
+      -5.37
+     ]
+    ],
+    "bestPhotos": [
+     "stipcakovi-semifront.png (9 m, 13\u00b0 off centre)",
+     "behind-chirch-house-2-front.png (19 m, 47\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n53",
+    "number": "53",
+    "kind": "yes",
+    "area": 81.31,
+    "frame": {
+     "x": 261.89,
+     "z": 51.01,
+     "yaw": -0.7196,
+     "width": 7.26,
+     "depth": 12.1
+    },
+    "local": [
+     [
+      -3.63,
+      6.05
+     ],
+     [
+      -3.17,
+      -4.64
+     ],
+     [
+      -1.37,
+      -4.69
+     ],
+     [
+      -1.37,
+      -5.98
+     ],
+     [
+      3.63,
+      -6.05
+     ],
+     [
+      3.63,
+      5.82
+     ]
+    ],
+    "bestPhotos": [
+     "stipcakovi-semifront.png (9 m, 23\u00b0 off centre)",
+     "behind-chirch-house-2-front.png (13 m, 30\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n54",
+    "number": "54",
+    "kind": "yes",
+    "area": 99.84,
+    "frame": {
+     "x": 270.7,
+     "z": 62.57,
+     "yaw": -0.5526,
+     "width": 10.49,
+     "depth": 9.86
+    },
+    "local": [
+     [
+      -5.18,
+      4.93
+     ],
+     [
+      -5.25,
+      -4.93
+     ],
+     [
+      5.13,
+      -4.41
+     ],
+     [
+      5.25,
+      4.93
+     ]
+    ],
+    "bestPhotos": [
+     "behind-chirch-house-2-front.png (7 m, 16\u00b0 off centre)"
+    ]
+   }
+  ]
+ },
+ {
+  "batch": 7,
+  "photos": [
+   "crossroads-druzstvo-to-druzstvo.png",
+   "crossroads-druzstvo-to-church.png",
+   "behind-chirch-house-1-front.png",
+   "behind-chirch-house-1-opposite.png",
+   "behind-chirch-house-2-front.png",
+   "stipcakovi-semifront.png",
+   "behind-stipcakovi-road-to-church.png",
+   "behind-stipcakovi-firther.png",
+   "zahorski-front.png",
+   "majo-neighbor-left-empty-space.png",
+   "majo-uphill.png",
+   "zahorski-road-to-church.png",
+   "crossroads-to-church.png",
+   "house-next-to-church.png",
+   "house-next-to-church-opposite.png",
+   "church-back-view.png",
+   "church-back-view-to-crossroads.png",
+   "church-front-view-with-houses.png",
+   "pj-side-view.png"
+  ],
+  "buildings": [
+   {
+    "id": "w60978660",
+    "number": null,
+    "kind": "yes",
+    "area": 43.36,
+    "frame": {
+     "x": 303.81,
+     "z": 69.85,
+     "yaw": 1.1625,
+     "width": 11.42,
+     "depth": 3.84
+    },
+    "local": [
+     [
+      5.71,
+      1.92
+     ],
+     [
+      -5.65,
+      1.92
+     ],
+     [
+      -5.71,
+      -1.92
+     ],
+     [
+      5.68,
+      -1.86
+     ]
+    ],
+    "bestPhotos": [
+     "behind-chirch-house-1-front.png (20 m, 7\u00b0 off centre)",
+     "crossroads-druzstvo-to-church.png (59 m, 29\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n55",
+    "number": "55",
+    "kind": "yes",
+    "area": 106.63,
+    "frame": {
+     "x": 290.49,
+     "z": 81.21,
+     "yaw": -0.4115,
+     "width": 12.2,
+     "depth": 8.75
+    },
+    "local": [
+     [
+      -6.09,
+      -4.36
+     ],
+     [
+      6.1,
+      -4.37
+     ],
+     [
+      6.09,
+      4.37
+     ],
+     [
+      -6.1,
+      4.37
+     ]
+    ],
+    "bestPhotos": [
+     "behind-chirch-house-1-front.png (7 m, 13\u00b0 off centre)",
+     "crossroads-druzstvo-to-church.png (56 m, 13\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n59",
+    "number": "59",
+    "kind": "yes",
+    "area": 109.11,
+    "frame": {
+     "x": 370.17,
+     "z": 168.12,
+     "yaw": 2.8817,
+     "width": 10.46,
+     "depth": 11.37
+    },
+    "local": [
+     [
+      4.82,
+      5.69
+     ],
+     [
+      -5.19,
+      5.69
+     ],
+     [
+      -5.23,
+      -3.97
+     ],
+     [
+      -1.06,
+      -3.88
+     ],
+     [
+      -1.28,
+      -5.69
+     ],
+     [
+      5.23,
+      -5.62
+     ]
+    ],
+    "bestPhotos": [
+     "crossroads-druzstvo-to-druzstvo.png (45 m, 25\u00b0 off centre)",
+     "majo-neighbor-left-empty-space.png (46 m, 38\u00b0 off centre)",
+     "majo-uphill.png (63 m, 32\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n49",
+    "number": "49",
+    "kind": "yes",
+    "area": 88.7,
+    "frame": {
+     "x": 193.57,
+     "z": -59.63,
+     "yaw": -1.4303,
+     "width": 9.09,
+     "depth": 10.79
+    },
+    "local": [
+     [
+      -4.54,
+      5.4
+     ],
+     [
+      -4.28,
+      -5.27
+     ],
+     [
+      1.86,
+      -5.4
+     ],
+     [
+      2,
+      -2.82
+     ],
+     [
+      4.54,
+      -2.48
+     ],
+     [
+      4.54,
+      5.32
+     ]
+    ],
+    "bestPhotos": [
+     "zahorski-road-to-church.png (69 m, 42\u00b0 off centre)",
+     "zahorski-front.png (68 m, 49\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n48",
+    "number": "48",
+    "kind": "yes",
+    "area": 121.04,
+    "frame": {
+     "x": 173.93,
+     "z": -23.64,
+     "yaw": 2.1141,
+     "width": 10.08,
+     "depth": 12.59
+    },
+    "local": [
+     [
+      5.04,
+      -6.29
+     ],
+     [
+      4.88,
+      6.05
+     ],
+     [
+      -4.46,
+      6.29
+     ],
+     [
+      -5.04,
+      -6.29
+     ]
+    ],
+    "bestPhotos": [
+     "zahorski-road-to-church.png (39 m, 14\u00b0 off centre)",
+     "house-next-to-church.png (35 m, 54\u00b0 off centre)"
+    ]
+   }
+  ]
+ },
+ {
+  "batch": 8,
+  "photos": [
+   "zahorski-road-to-church.png",
+   "crossroads-to-church.png",
+   "house-next-to-church.png",
+   "house-next-to-church-opposite.png",
+   "church-back-view.png",
+   "church-back-view-to-crossroads.png",
+   "church-front-view-with-houses.png",
+   "pj-side-view.png",
+   "behind-stipcakovi-firther.png"
+  ],
+  "buildings": [
+   {
+    "id": "n187",
+    "number": "187",
+    "kind": "yes",
+    "area": 131.48,
+    "frame": {
+     "x": 141.22,
+     "z": -13.1,
+     "yaw": 0.6558,
+     "width": 9.44,
+     "depth": 14.06
+    },
+    "local": [
+     [
+      -4.72,
+      7.03
+     ],
+     [
+      -4.72,
+      -7.03
+     ],
+     [
+      4.61,
+      -7.02
+     ],
+     [
+      4.72,
+      6.95
+     ]
+    ],
+    "bestPhotos": [
+     "house-next-to-church.png (31 m, 4\u00b0 off centre)",
+     "crossroads-to-church.png (41 m, 45\u00b0 off centre)",
+     "zahorski-road-to-church.png (52 m, 19\u00b0 off centre)",
+     "church-front-view-with-houses.png (55 m, 36\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n47",
+    "number": "47",
+    "kind": "yes",
+    "area": 234.62,
+    "frame": {
+     "x": 157.94,
+     "z": -5.42,
+     "yaw": 0.5657,
+     "width": 14.29,
+     "depth": 29.29
+    },
+    "local": [
+     [
+      7.14,
+      13.63
+     ],
+     [
+      -6.56,
+      14.64
+     ],
+     [
+      -7.14,
+      8.75
+     ],
+     [
+      0.71,
+      8.04
+     ],
+     [
+      0.16,
+      -14.49
+     ],
+     [
+      7.14,
+      -14.64
+     ]
+    ],
+    "bestPhotos": [
+     "house-next-to-church.png (8 m, 26\u00b0 off centre)",
+     "crossroads-to-church.png (19 m, 39\u00b0 off centre)",
+     "zahorski-road-to-church.png (27 m, 18\u00b0 off centre)",
+     "church-front-view-with-houses.png (50 m, 19\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "w60978666",
+    "number": null,
+    "kind": "yes",
+    "area": 169.77,
+    "frame": {
+     "x": 177.66,
+     "z": 22.27,
+     "yaw": -2.3525,
+     "width": 20.95,
+     "depth": 8.13
+    },
+    "local": [
+     [
+      -10.48,
+      -4.06
+     ],
+     [
+      10.42,
+      -4.06
+     ],
+     [
+      10.48,
+      4.06
+     ],
+     [
+      -10.42,
+      4.06
+     ]
+    ],
+    "bestPhotos": [
+     "crossroads-to-church.png (16 m, 32\u00b0 off centre)",
+     "house-next-to-church-opposite.png (9 m, 50\u00b0 off centre)",
+     "church-front-view-with-houses.png (45 m, 14\u00b0 off centre)",
+     "behind-stipcakovi-firther.png (47 m, 21\u00b0 off centre)"
+    ]
+   }
+  ]
+ }
+]

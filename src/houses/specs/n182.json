@@ -1,0 +1,82 @@
+{
+  "id": "n182",
+  "note": "New beige bungalow (no. 182) behind the creek: OSM footprint is the main house; a 4 m garage wing (brown double garage door, lower gable roof) is added on the left, outside OSM. Burgundy metal-tile gable roof, ridge along the street, wide gable overhangs, solar panels on the front-left slope; wooden front porch with gable roof on two posts, brick door surround, dark-brown wood windows. Paved forecourt without a front fence; on the left a tall thuja hedge and a concrete-pillar mesh gate, a wooden board fence back to the garage. Little pergola to the right.",
+  "photos": ["new-first-front.png", "skalicanka-neighbor-opposite.png", "skalicanka-left-road.png"],
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 12.62, "d": 8.89,
+      "height": 3.1,
+      "plinth": { "height": 0.3, "color": "#8f8c86" },
+      "wall": "#e9c99f",
+      "roof": {
+        "type": "gable", "ridge": "x", "pitch": 29, "color": "#973834", "material": "tiles",
+        "overhang": 0.7, "trim": "#6e3b24", "gutter": "#7a2e28",
+        "solar": [{ "side": "front", "at": 2.6, "w": 4.8, "h": 3.0 }]
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            { "type": "window", "at": 2.1, "w": 0.9, "h": 1.4, "sill": 0.95, "frame": "#5a3826", "panes": 1 },
+            { "type": "window", "at": 3.35, "w": 0.9, "h": 1.4, "sill": 0.95, "frame": "#5a3826", "panes": 1 },
+            { "type": "window", "at": 5.5, "w": 0.6, "h": 1.4, "sill": 0.95, "frame": "#5a3826", "panes": 1 },
+            { "type": "door", "at": 7.3, "w": 0.95, "h": 2.2, "color": "#94612f", "frame": "#5a3826" },
+            { "type": "window", "at": 9.0, "w": 0.55, "h": 1.4, "sill": 0.95, "frame": "#5a3826", "panes": 1 },
+            { "type": "window", "at": 11.2, "w": 0.95, "h": 1.4, "sill": 0.95, "frame": "#5a3826", "panes": 1 }
+          ]
+        },
+        "right": { "openings": [ { "type": "window", "at": 3.0, "w": 0.9, "h": 1.4, "sill": 0.95, "frame": "#5a3826", "panes": 1, "count": 2, "gap": 3.0 } ] },
+        "back": { "openings": [ { "type": "window", "at": 6.3, "w": 1.2, "h": 1.4, "frame": "#5a3826", "count": 3, "gap": 3.2 } ] }
+      }
+    },
+    {
+      "x": -8.3, "z": 0, "w": 4.0, "d": 8.89,
+      "height": 3.1,
+      "plinth": { "height": 0.3, "color": "#8f8c86" },
+      "wall": "#e9c99f",
+      "roof": { "type": "gable", "ridge": "x", "pitch": 19, "color": "#973834", "material": "tiles", "overhang": 0.6, "trim": "#6e3b24", "gutter": "#7a2e28" },
+      "walls": {
+        "front": { "openings": [ { "type": "garage", "at": 2.1, "w": 2.6, "h": 2.0, "color": "#a07264" } ] },
+        "left": { "openings": [ { "type": "window", "at": 4.4, "w": 0.8, "h": 0.9, "sill": 1.3, "frame": "#5a3826", "panes": 1 } ] }
+      }
+    },
+    {
+      "x": 1.45, "z": 4.48, "w": 2.0, "d": 0.08,
+      "height": 2.6,
+      "sink": 0.2,
+      "wall": "#b25a40",
+      "roof": { "type": "none", "color": "#000000" }
+    },
+    {
+      "x": 1.45, "z": 5.35, "w": 3.1, "d": 1.8,
+      "height": 3.1,
+      "sink": 0,
+      "open": { "postColor": "#8a5630", "postSize": 0.2, "postSpacing": 5, "floor": "#b9b4aa" },
+      "wall": "#e9c99f",
+      "roof": { "type": "gable", "ridge": "z", "pitch": 35, "color": "#973834", "material": "tiles", "overhang": 1.0, "gableColor": "#9a6a42", "trim": "#7a4426", "gutter": "#7a2e28" }
+    },
+    {
+      "x": 8.1, "z": 2.4, "w": 2.0, "d": 2.0,
+      "height": 2.1,
+      "sink": 0,
+      "open": { "postColor": "#9a4a32", "postSize": 0.12, "postSpacing": 5 },
+      "wall": "#b0553a",
+      "roof": { "type": "gable", "ridge": "x", "pitch": 30, "color": "#9a3a32", "material": "tiles", "overhang": 0.2 }
+    }
+  ],
+  "chimneys": [ { "x": 0.5, "z": -0.6, "h": 6.2, "w": 0.35, "d": 0.35, "color": "#8c8c8c" } ],
+  "fences": [
+    { "points": [[-30, 8.5], [-18.2, 8.5]], "type": "hedge", "height": 4.5, "color": "#3c5a2e" },
+    {
+      "points": [[-18.2, 8.5], [-15.2, 8.5]], "type": "mesh", "height": 1.7, "color": "#3e6b4c",
+      "pillarColor": "#c9c6bd", "pillarSpacing": 3, "pillarSize": 0.35,
+      "gates": [ { "at": 1.5, "w": 2.3, "type": "bars", "color": "#3e6b4c" } ]
+    },
+    { "points": [[-15.2, 8.5], [-15.2, 2.5], [-10.4, 2.5]], "type": "panels", "height": 1.8, "color": "#a08b72", "pillarColor": "#8a7660", "pillarSpacing": 2.4, "pillarSize": 0.1 }
+  ],
+  "props": [
+    { "type": "conifer", "x": -2.4, "z": 5.6, "h": 1.9, "r": 0.65, "color": "#3d5f34" },
+    { "type": "bush", "x": 5.3, "z": 5.4, "r": 0.9, "h": 1.1, "color": "#b0ad3e" },
+    { "type": "bush", "x": 7.6, "z": 5.2, "r": 1.0, "h": 1.5, "color": "#5b4a3c" },
+    { "type": "dish", "x": 1.2, "z": -0.6, "h": 6.0, "face": 0 }
+  ]
+}

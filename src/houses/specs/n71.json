@@ -1,0 +1,196 @@
+{
+  "id": "n71",
+  "note": "Older single-storey village house (kocka type) with a tall orange clay-tile hip roof, almost a pyramid; cream walls with an ochre lower band. Two tall cypresses at its left front corner; green-painted steel bar fence with a concrete base along the street.",
+  "photos": [
+    "church-up-hill.png",
+    "busstop-1.png",
+    "pj-front.png"
+  ],
+  "blocks": [
+    {
+      "x": 0,
+      "z": 1.77,
+      "w": 10.14,
+      "d": 9.27,
+      "height": 3.15,
+      "plinth": {
+        "height": 0.35,
+        "color": "#9a8f7f"
+      },
+      "accent": {
+        "height": 1,
+        "color": "#d9b987"
+      },
+      "wall": "#e6dbc2",
+      "roof": {
+        "type": "hip",
+        "ridge": "x",
+        "pitch": 47,
+        "color": "#bb8068",
+        "material": "tiles",
+        "overhang": 0.5,
+        "gutter": "#8a8781",
+        "trim": "#d9b987"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 2.6,
+              "w": 1.2,
+              "h": 1.4,
+              "sill": 0.95,
+              "frame": "#6a4a35",
+              "panes": 2,
+              "count": 2,
+              "gap": 4.9
+            },
+            {
+              "type": "window",
+              "at": 5.07,
+              "w": 1,
+              "h": 1.4,
+              "sill": 0.95,
+              "frame": "#6a4a35",
+              "panes": 2
+            }
+          ]
+        },
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 2.3,
+              "w": 1.2,
+              "h": 1.4,
+              "sill": 0.95,
+              "frame": "#4a3a30",
+              "panes": 2
+            },
+            {
+              "type": "window",
+              "at": 6.8,
+              "w": 1.2,
+              "h": 1.4,
+              "sill": 0.95,
+              "frame": "#4a3a30",
+              "panes": 2
+            }
+          ]
+        },
+        "left": {
+          "openings": [
+            {
+              "type": "door",
+              "at": 4,
+              "w": 1,
+              "h": 2.1,
+              "color": "#5b3f2c",
+              "canopy": true
+            },
+            {
+              "type": "window",
+              "at": 7,
+              "w": 1,
+              "h": 1.2,
+              "sill": 1,
+              "frame": "#6a4a35"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": -1.85,
+      "z": -4.6,
+      "w": 6.3,
+      "d": 3.6,
+      "height": 2.7,
+      "plinth": {
+        "height": 0.3,
+        "color": "#9a8f7f"
+      },
+      "wall": "#e2d6bb",
+      "roof": {
+        "type": "shed",
+        "slopeTo": "back",
+        "pitch": 18,
+        "color": "#a8735c",
+        "material": "tiles",
+        "overhang": 0.35
+      }
+    }
+  ],
+  "chimneys": [
+    {
+      "x": 0.8,
+      "z": 0.8,
+      "h": 8,
+      "w": 0.45,
+      "d": 0.45,
+      "color": "#7a5a48"
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          -9.5,
+          12.8
+        ],
+        [
+          9,
+          12.8
+        ]
+      ],
+      "type": "bars",
+      "height": 1.25,
+      "color": "#3f7d5f",
+      "pillarColor": "#3a7259",
+      "pillarSize": 0.12,
+      "pillarSpacing": 2.5,
+      "base": {
+        "height": 0.3,
+        "color": "#b5b0a4"
+      },
+      "gates": [
+        {
+          "at": 3,
+          "w": 1.1,
+          "type": "bars",
+          "color": "#3f7d5f"
+        },
+        {
+          "at": 13.5,
+          "w": 3.2,
+          "type": "bars",
+          "color": "#3f7d5f"
+        }
+      ]
+    }
+  ],
+  "props": [
+    {
+      "type": "conifer",
+      "x": -6.3,
+      "z": 8.2,
+      "h": 9,
+      "r": 0.8
+    },
+    {
+      "type": "conifer",
+      "x": -5.4,
+      "z": 9,
+      "h": 8,
+      "r": 0.7
+    },
+    {
+      "type": "tree",
+      "x": 3.8,
+      "z": 10.5,
+      "h": 4.5,
+      "r": 1.4
+    }
+  ]
+}

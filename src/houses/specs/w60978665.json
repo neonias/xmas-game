@@ -1,0 +1,18 @@
+{
+  "id": "w60978665",
+  "note": "Small outbuilding behind n97 (summer kitchen / shed); only its roof is glimpsed past the n97 gate in kasan-frontview. Satellite roof hint #9e7e6f.",
+  "photos": ["kasan-frontview.png"],
+  "blocks": [
+    {
+      "x": 0.1, "z": 0, "w": 5.6, "d": 7.0,
+      "floors": 1, "height": 2.6,
+      "plinth": { "height": 0.3, "color": "#8e877b" },
+      "wall": "#ddd5c8",
+      "roof": { "type": "gable", "ridge": "z", "pitch": 30, "color": "#9a6c5c", "material": "tiles", "overhang": 0.35 },
+      "walls": {
+        "front": { "openings": [ { "type": "door", "at": 2.0, "w": 0.9, "h": 2.0, "color": "#6b4a36" }, { "type": "window", "at": 4.0, "w": 0.9, "h": 1.0, "sill": 1.1 } ] },
+        "right": { "openings": [ { "type": "window", "at": 3.5, "w": 0.9, "h": 1.0, "sill": 1.1 } ] }
+      }
+    }
+  ]
+}

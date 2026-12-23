@@ -1,0 +1,299 @@
+{
+  "id": "n65",
+  "note": "Corner house at the circuit road and the field lane. One storey under a big red-brown tiled hip roof (ridge along the road) with a cross gable towards the circuit road (its left side): a recessed upper room behind a white-railed balcony under a red gable roof carried on two corner piers. The road side is the real main facade: blue-and-white tiled plinth, small window + window at the back end, white glazed entrance door with a glazed side panel, a wide three-pane window and one more window near the front corner. Cream render; the lane side (OSM front) is plainer with a grey plinth and two windows. Rusty-brown bar fence on a low pinkish concrete base along the road with a double sunburst gate near the front; a big blue spruce and a tall dark cypress at the front-left (road/lane) corner. Garage annex w60978560 adjoins on the right.",
+  "photos": [
+    "kindergarden-opposite.png",
+    "colors-left-opposite-right.png",
+    "patayka-left.png",
+    "majo-downhill.png"
+  ],
+  "blocks": [
+    {
+      "x": 0,
+      "z": 0,
+      "w": 10.0,
+      "d": 11.1,
+      "floors": 1,
+      "height": 3.5,
+      "plinth": {
+        "height": 0.6,
+        "color": "#8f8c86"
+      },
+      "wall": "#ddd2bc",
+      "roof": {
+        "type": "hip",
+        "ridge": "z",
+        "pitch": 36,
+        "color": "#9c4636",
+        "material": "tiles",
+        "overhang": 0.5,
+        "gutter": "#8a4a3a"
+      },
+      "walls": {
+        "left": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 0.9,
+              "w": 0.6,
+              "h": 0.9,
+              "sill": 1.4,
+              "frame": "#f4f3ef",
+              "panes": 1
+            },
+            {
+              "type": "window",
+              "at": 2.2,
+              "w": 1.0,
+              "h": 1.3,
+              "sill": 1.25,
+              "frame": "#f4f3ef",
+              "panes": 2
+            },
+            {
+              "type": "door",
+              "at": 3.8,
+              "w": 1.0,
+              "h": 2.3,
+              "sill": 0.5,
+              "color": "#eef0f2"
+            },
+            {
+              "type": "window",
+              "at": 4.65,
+              "w": 0.6,
+              "h": 2.3,
+              "sill": 0.5,
+              "frame": "#f4f3ef",
+              "panes": 1
+            },
+            {
+              "type": "window",
+              "at": 7.2,
+              "w": 1.8,
+              "h": 1.35,
+              "sill": 1.25,
+              "frame": "#f4f3ef",
+              "panes": 3
+            },
+            {
+              "type": "window",
+              "at": 9.9,
+              "w": 1.2,
+              "h": 1.35,
+              "sill": 1.25,
+              "frame": "#f4f3ef",
+              "panes": 2
+            }
+          ]
+        },
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 2.8,
+              "w": 0.6,
+              "h": 0.6,
+              "sill": 2.0,
+              "frame": "#f4f3ef",
+              "panes": 1
+            },
+            {
+              "type": "window",
+              "at": 6.4,
+              "w": 1.2,
+              "h": 1.25,
+              "sill": 1.3,
+              "frame": "#f4f3ef",
+              "panes": 2
+            },
+            {
+              "type": "vent",
+              "at": 6.4,
+              "w": 0.4,
+              "h": 0.25,
+              "sill": 0.2,
+              "color": "#6a655d"
+            }
+          ]
+        },
+        "back": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 3.0,
+              "w": 1.2,
+              "h": 1.3,
+              "sill": 1.25,
+              "frame": "#f4f3ef",
+              "panes": 2,
+              "count": 2,
+              "gap": 4.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": -5.11,
+      "z": 0,
+      "w": 0.04,
+      "d": 11.0,
+      "height": 0.62,
+      "sink": 0,
+      "plinth": {
+        "height": 0
+      },
+      "wall": "#6f92bf",
+      "roof": {
+        "type": "none",
+        "color": "#6f92bf"
+      }
+    },
+    {
+      "x": -1.6,
+      "z": 1.45,
+      "w": 4.4,
+      "d": 4.4,
+      "floors": 1,
+      "base": 3.5,
+      "sink": 0,
+      "height": 2.6,
+      "plinth": {
+        "height": 0
+      },
+      "wall": "#e3d9c4",
+      "roof": {
+        "type": "gable",
+        "ridge": "x",
+        "pitch": 40,
+        "color": "#9c4636",
+        "material": "tiles",
+        "overhang": 0.35,
+        "gableColor": "#e3d9c4"
+      },
+      "walls": {
+        "left": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 1.2,
+              "w": 0.9,
+              "h": 1.2,
+              "sill": 0.9,
+              "frame": "#f4f3ef",
+              "panes": 1
+            },
+            {
+              "type": "french",
+              "at": 2.8,
+              "w": 1.0,
+              "h": 2.1,
+              "sill": 0.1,
+              "frame": "#f4f3ef"
+            }
+          ]
+        }
+      },
+      "balconies": [
+        {
+          "side": "left",
+          "at": 2.2,
+          "w": 4.2,
+          "depth": 1.25,
+          "floor": 0,
+          "color": "#d8d2c6",
+          "rail": "#f2f2ee",
+          "solid": false
+        }
+      ]
+    },
+    {
+      "x": -4.45,
+      "z": 1.45,
+      "w": 1.3,
+      "d": 4.4,
+      "base": 3.5,
+      "height": 2.6,
+      "open": {
+        "postColor": "#e3d9c4",
+        "postSize": 0.3,
+        "postSpacing": 4
+      },
+      "wall": "#e3d9c4",
+      "roof": {
+        "type": "gable",
+        "ridge": "x",
+        "pitch": 40,
+        "color": "#9c4636",
+        "material": "tiles",
+        "overhang": 0.35,
+        "gableColor": "#e3d9c4"
+      }
+    }
+  ],
+  "chimneys": [
+    {
+      "x": -1.8,
+      "z": -3.2,
+      "h": 7.4,
+      "w": 0.5,
+      "d": 0.5,
+      "color": "#b9ad9c"
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          -10.9,
+          -9.0
+        ],
+        [
+          -8.3,
+          7.4
+        ],
+        [
+          -3.0,
+          7.6
+        ]
+      ],
+      "type": "bars",
+      "height": 1.25,
+      "color": "#8a5e4c",
+      "pillarColor": "#9b7a6c",
+      "pillarSize": 0.08,
+      "pillarSpacing": 2.5,
+      "base": {
+        "height": 0.4,
+        "color": "#bda69b"
+      },
+      "gates": [
+        {
+          "at": 12.2,
+          "w": 3.4,
+          "type": "bars",
+          "color": "#8a5e4c"
+        }
+      ]
+    }
+  ],
+  "props": [
+    {
+      "type": "conifer",
+      "x": -7.0,
+      "z": 6.0,
+      "h": 10.0,
+      "r": 2.6,
+      "color": "#4f6b6e"
+    },
+    {
+      "type": "conifer",
+      "x": -5.4,
+      "z": 6.6,
+      "h": 11.5,
+      "r": 1.7,
+      "color": "#2b4430"
+    }
+  ]
+}

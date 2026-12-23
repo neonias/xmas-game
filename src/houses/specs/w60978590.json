@@ -1,0 +1,15 @@
+{
+  "id": "w60978590",
+  "note": "Garage at the front-left of the new bungalow no. 124: white walls, anthracite low hip roof like the house, dark grey sectional door to the street.",
+  "photos": ["bytovka-opposite.png"],
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 3.6, "d": 5.54,
+      "height": 2.7,
+      "plinth": { "height": 0.2, "color": "#4a4b4e" },
+      "wall": "#f1f1ee",
+      "roof": { "type": "hip", "pitch": 22, "color": "#35383d", "material": "tiles", "overhang": 0.5, "gutter": "#3a3d42" },
+      "walls": { "front": { "openings": [{ "type": "garage", "at": 1.8, "w": 2.5, "h": 2.1, "color": "#4a4d52" }] } }
+    }
+  ]
+}

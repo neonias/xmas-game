@@ -1,0 +1,25 @@
+{
+  "id": "n186",
+  "note": "Large, nearly square building deep in the back yards behind no. 40/41, ~50 m from the road; only hidden or glimpsed in the photos (behind n40's thuja row). Sensible guess: one-storey house with a brownish-grey tiled hip roof (satellite hint #726467), light render. The small notch at the back right is ignored.",
+  "photos": ["home-opposite.png"],
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 14.76, "d": 13.8,
+      "height": 3.1,
+      "plinth": { "height": 0.4, "color": "#8a857c" },
+      "wall": "#ddd6c9",
+      "roof": { "type": "hip", "pitch": 30, "color": "#6f6164", "material": "tiles", "overhang": 0.5 },
+      "walls": {
+        "front": { "openings": [
+          { "type": "window", "at": 2.5, "w": 1.2, "h": 1.4, "count": 2, "gap": 3.0 },
+          { "type": "door", "at": 7.4, "w": 1.0, "h": 2.1 },
+          { "type": "window", "at": 11.3, "w": 1.2, "h": 1.4, "count": 2, "gap": 3.0 }
+        ] },
+        "back": { "openings": [{ "type": "window", "at": 7.4, "w": 1.2, "h": 1.4, "count": 3, "gap": 3.5 }] },
+        "left": { "openings": [{ "type": "window", "at": 6.9, "w": 1.2, "h": 1.4, "count": 3, "gap": 3.5 }] },
+        "right": { "openings": [{ "type": "window", "at": 6.9, "w": 1.2, "h": 1.4, "count": 3, "gap": 3.5 }] }
+      }
+    }
+  ],
+  "chimneys": [{ "x": -1.5, "z": 1.0, "h": 7.4, "w": 0.5, "d": 0.5, "color": "#8a7a70" }]
+}

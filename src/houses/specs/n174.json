@@ -1,0 +1,230 @@
+{
+  "id": "n174",
+  "note": "White 1.5-storey house on a raised plot above the main road; anthracite tiled hip roof (ridge along the lot), cross gable on the road side with a wood-framed glazed gable triangle; lower front wing with gable roof (has a small balcony in reality). Low grey concrete panel fence on top of the slope, overgrown thicket on the slope. Attached to n109.",
+  "photos": [
+    "behind-kasan-crossroads-before.png",
+    "kasan-crossroads-at-uphill.png"
+  ],
+  "blocks": [
+    {
+      "x": -0.43,
+      "z": -1.67,
+      "w": 6.28,
+      "d": 8.2,
+      "floors": 1,
+      "height": 3.4,
+      "plinth": {
+        "height": 0.4,
+        "color": "#9a9792"
+      },
+      "wall": "#e9e9e6",
+      "roof": {
+        "type": "hip",
+        "ridge": "z",
+        "pitch": 40,
+        "color": "#3e4145",
+        "material": "tiles",
+        "overhang": 0.5,
+        "gutter": "#d9d9d6"
+      },
+      "walls": {
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 2.0,
+              "w": 1.2,
+              "h": 1.3,
+              "frame": "#7a5236",
+              "panes": 2
+            },
+            {
+              "type": "window",
+              "at": 6.4,
+              "w": 1.0,
+              "h": 1.2,
+              "frame": "#7a5236"
+            }
+          ]
+        },
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 1.6,
+              "w": 1.2,
+              "h": 1.3,
+              "frame": "#7a5236"
+            }
+          ]
+        },
+        "back": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 3.1,
+              "w": 1.0,
+              "h": 1.2,
+              "frame": "#7a5236"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": 1.75,
+      "z": -1.5,
+      "w": 2.4,
+      "d": 3.8,
+      "floors": 1,
+      "height": 3.4,
+      "plinth": {
+        "height": 0.4,
+        "color": "#9a9792"
+      },
+      "wall": "#e9e9e6",
+      "roof": {
+        "type": "gable",
+        "ridge": "x",
+        "pitch": 42,
+        "color": "#3e4145",
+        "material": "tiles",
+        "overhang": 0.45,
+        "gableColor": "#a8743f",
+        "trim": "#e9e9e6"
+      },
+      "walls": {
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 1.9,
+              "w": 1.9,
+              "h": 1.15,
+              "sill": 3.45,
+              "frame": "#9a6a3a",
+              "panes": 3
+            },
+            {
+              "type": "window",
+              "at": 1.9,
+              "w": 1.3,
+              "h": 1.3,
+              "frame": "#7a5236",
+              "panes": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": 2.1,
+      "z": 4.1,
+      "w": 3.0,
+      "d": 3.4,
+      "floors": 1,
+      "height": 2.9,
+      "plinth": {
+        "height": 0.4,
+        "color": "#9a9792"
+      },
+      "wall": "#e9e9e6",
+      "roof": {
+        "type": "gable",
+        "ridge": "z",
+        "pitch": 35,
+        "color": "#3e4145",
+        "material": "tiles",
+        "overhang": 0.35,
+        "gableColor": "#e9e9e6"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "french",
+              "at": 1.5,
+              "w": 1.4,
+              "h": 2.2,
+              "frame": "#7a5236",
+              "panes": 2
+            }
+          ]
+        },
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 1.7,
+              "w": 1.0,
+              "h": 1.2,
+              "frame": "#7a5236"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "chimneys": [
+    {
+      "x": -0.4,
+      "z": 0.2,
+      "h": 7.1,
+      "w": 0.55,
+      "d": 0.55,
+      "color": "#c9c3b8"
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          8.5,
+          7.0
+        ],
+        [
+          8.5,
+          -9.0
+        ]
+      ],
+      "type": "panels",
+      "height": 1.3,
+      "color": "#b9b7b1",
+      "pillarColor": "#8f8c86",
+      "pillarSpacing": 2.0
+    }
+  ],
+  "props": [
+    {
+      "type": "bush",
+      "x": 15.5,
+      "z": 6.0,
+      "r": 1.4
+    },
+    {
+      "type": "bush",
+      "x": 16.5,
+      "z": 3.0,
+      "r": 1.5
+    },
+    {
+      "type": "bush",
+      "x": 17.0,
+      "z": 0.0,
+      "r": 1.4
+    },
+    {
+      "type": "bush",
+      "x": 17.5,
+      "z": -3.0,
+      "r": 1.3
+    },
+    {
+      "type": "tree",
+      "x": 13.5,
+      "z": 5.0,
+      "h": 10,
+      "r": 3
+    }
+  ]
+}

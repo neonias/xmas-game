@@ -1,0 +1,44 @@
+{
+  "id": "n113",
+  "note": "Narrow white house perpendicular to the road, hip end to the street with two windows (white frames, brown roller-blind boxes), green gutters and downpipe, red-brown tiles, chimney on the ridge. Tall blue spruce and a dark conifer on the left of the front, spreading junipers and a green bar fence on a low concrete base in front.",
+  "photos": ["kasan-opposite.png", "kasan-downhill.png", "brestovsky-opposite-uphillright.png"],
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 7.62, "d": 20.1,
+      "floors": 1, "height": 2.9,
+      "plinth": { "height": 0.4, "color": "#9c978d" },
+      "wall": "#efeee8",
+      "roof": { "type": "hip", "ridge": "z", "pitch": 40, "color": "#a65a40", "material": "tiles", "overhang": 0.5,
+                "gutter": "#3d7a58", "trim": "#3d7a58" },
+      "walls": {
+        "front": { "openings": [
+          { "type": "window", "at": 2.3, "w": 0.95, "h": 1.3, "sill": 0.95, "frame": "#ffffff", "panes": 2, "blind": "#6b4a35" },
+          { "type": "window", "at": 5.3, "w": 0.95, "h": 1.3, "sill": 0.95, "frame": "#ffffff", "panes": 2, "blind": "#6b4a35" }
+        ] },
+        "right": { "openings": [
+          { "type": "window", "at": 3.0, "w": 1.0, "h": 1.3, "sill": 0.95, "frame": "#ffffff", "count": 3, "gap": 3.2 },
+          { "type": "door", "at": 12.8, "w": 1.0, "h": 2.1, "color": "#5d4636", "canopy": true },
+          { "type": "window", "at": 15.5, "w": 0.9, "h": 1.1, "sill": 1.05, "frame": "#ffffff" }
+        ] },
+        "left": { "openings": [
+          { "type": "window", "at": 13.0, "w": 1.0, "h": 1.3, "sill": 0.95, "frame": "#ffffff", "count": 2, "gap": 3.4 }
+        ] }
+      }
+    }
+  ],
+  "chimneys": [{ "x": 0, "z": 1.5, "h": 6.9, "w": 0.45, "d": 0.45, "color": "#8a5b45" }],
+  "fences": [
+    {
+      "points": [[-6.0, 13.0], [3.9, 13.0]],
+      "type": "bars", "height": 1.15, "color": "#4f8a5f",
+      "base": { "height": 0.35, "color": "#b5b1a6" }
+    }
+  ],
+  "props": [
+    { "type": "conifer", "x": -5.2, "z": 11.0, "h": 8.0 },
+    { "type": "conifer", "x": -3.0, "z": 11.8, "h": 4.8 },
+    { "type": "bush", "x": -1.5, "z": 14.8, "r": 1.3 },
+    { "type": "bush", "x": 0.9, "z": 15.2, "r": 1.4 },
+    { "type": "bush", "x": 3.0, "z": 15.0, "r": 1.0 }
+  ]
+}

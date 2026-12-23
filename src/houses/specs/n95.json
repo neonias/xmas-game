@@ -1,0 +1,24 @@
+{
+  "id": "n95",
+  "note": "Long building in the back yard behind n93/w60978711. Seen only through bare trees in brestovsky-frontright: light grey rendered two-storey gable end with a window under the ridge, brownish roof (satellite hint). Low confidence on details.",
+  "photos": ["brestovsky-frontright.png"],
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 7.85, "d": 28.8,
+      "floors": 2, "height": 5.8,
+      "plinth": { "height": 0.35, "color": "#8e877b" },
+      "wall": "#bfc1c2",
+      "roof": { "type": "gable", "ridge": "z", "pitch": 35, "color": "#8f7a68", "material": "tiles", "overhang": 0.4 },
+      "walls": {
+        "front": { "openings": [
+          { "type": "window", "at": 3.9, "w": 1.2, "h": 1.0, "sill": 6.3, "frame": "#ffffff" },
+          { "type": "window", "at": 3.9, "w": 1.2, "h": 1.3, "floor": 1, "count": 2, "gap": 3.2, "frame": "#ffffff" },
+          { "type": "door", "at": 2.0, "w": 1.0, "h": 2.1, "color": "#5a5a5a" },
+          { "type": "window", "at": 5.6, "w": 1.2, "h": 1.3, "frame": "#ffffff" }
+        ] },
+        "left": { "openings": [ { "type": "window", "at": 14.4, "w": 1.2, "h": 1.3, "count": 6, "gap": 4.4, "frame": "#ffffff" } ] },
+        "right": { "openings": [ { "type": "window", "at": 14.4, "w": 1.2, "h": 1.3, "count": 6, "gap": 4.4, "frame": "#ffffff" }, { "type": "window", "at": 14.4, "w": 1.2, "h": 1.3, "floor": 1, "count": 6, "gap": 4.4, "frame": "#ffffff" } ] }
+      }
+    }
+  ]
+}

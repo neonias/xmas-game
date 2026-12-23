@@ -1,0 +1,110 @@
+{
+  "id": "w1085980062",
+  "note": "Bus stop shelter at the corner of the main road and the side street to the church. Small steel shelter: blue lower panels, a yellow band, blue top strip, flat roof; closed at the back and both ends, open towards the main road (+x). The real side panels flare outwards towards the top (not expressible). Bench and a yellow bin inside, info board beside it.",
+  "photos": [
+    "busstop-1.png",
+    "busstop-down-the-hill.png",
+    "pj-2.png"
+  ],
+  "landmark": "busstop",
+  "blocks": [
+    {
+      "x": 0,
+      "z": 0,
+      "w": 2.56,
+      "d": 4.9,
+      "height": 2.1,
+      "plinth": {
+        "height": 0,
+        "color": "#8e877b"
+      },
+      "wall": "#2c5d9c",
+      "open": {
+        "postColor": "#2c5d9c",
+        "postSize": 0.08,
+        "postSpacing": 5,
+        "floor": "#9c9a94"
+      },
+      "roof": {
+        "type": "flat",
+        "color": "#2f5486",
+        "trim": "#2c5d9c",
+        "overhang": 0.15,
+        "material": "metal"
+      }
+    },
+    {
+      "x": -1.24,
+      "z": 0,
+      "w": 0.06,
+      "d": 4.9,
+      "height": 2.1,
+      "plinth": {
+        "height": 0,
+        "color": "#2c5d9c"
+      },
+      "wall": "#e2b52e",
+      "accent": {
+        "height": 1.6,
+        "color": "#2c5d9c"
+      },
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": 0,
+      "z": 2.42,
+      "w": 2.56,
+      "d": 0.06,
+      "height": 2.1,
+      "plinth": {
+        "height": 0,
+        "color": "#2c5d9c"
+      },
+      "wall": "#e2b52e",
+      "accent": {
+        "height": 1.6,
+        "color": "#2c5d9c"
+      },
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": 0,
+      "z": -2.42,
+      "w": 2.56,
+      "d": 0.06,
+      "height": 2.1,
+      "plinth": {
+        "height": 0,
+        "color": "#2c5d9c"
+      },
+      "wall": "#e2b52e",
+      "accent": {
+        "height": 1.6,
+        "color": "#2c5d9c"
+      },
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    }
+  ],
+  "props": [
+    {
+      "type": "bench",
+      "x": -0.3,
+      "z": 0
+    },
+    {
+      "type": "pole",
+      "x": -1.6,
+      "z": 3.4,
+      "h": 9
+    }
+  ]
+}

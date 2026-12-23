@@ -1,0 +1,43 @@
+{
+  "id": "n192",
+  "note": "Back-plot house no. 192, ~40 m off the road behind Zahorski's; not seen in any photo (hidden behind n50 and the neighbours). Sensible spec: single-storey family house with a dark grey hip roof (satellite hint #726e72), light beige render, grey plinth, white windows, door with a small canopy facing the access lane.",
+  "photos": [],
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 10.15, "d": 12.2,
+      "floors": 1, "height": 3.3,
+      "plinth": { "height": 0.5, "color": "#9a978f" },
+      "wall": "#e8e0d0",
+      "roof": { "type": "hip", "pitch": 30, "color": "#5f5c60", "material": "tiles", "overhang": 0.5, "trim": "#5f5c60", "gutter": "#8a8781" },
+      "walls": {
+        "front": {
+          "openings": [
+            { "type": "window", "at": 1.9, "w": 1.4, "h": 1.4, "sill": 1.35, "frame": "#f4f3ef", "panes": 2 },
+            { "type": "door", "at": 5.1, "w": 1.0, "h": 2.15, "sill": 0.5, "color": "#6b4a34", "canopy": true },
+            { "type": "window", "at": 8.2, "w": 1.4, "h": 1.4, "sill": 1.35, "frame": "#f4f3ef", "panes": 2 }
+          ]
+        },
+        "left": {
+          "openings": [
+            { "type": "window", "at": 3.0, "w": 1.2, "h": 1.4, "sill": 1.35, "frame": "#f4f3ef", "panes": 2 },
+            { "type": "window", "at": 8.5, "w": 1.2, "h": 1.4, "sill": 1.35, "frame": "#f4f3ef", "panes": 2 }
+          ]
+        },
+        "right": {
+          "openings": [
+            { "type": "window", "at": 3.0, "w": 1.2, "h": 1.4, "sill": 1.35, "frame": "#f4f3ef", "panes": 2 },
+            { "type": "window", "at": 7.0, "w": 0.6, "h": 0.8, "sill": 1.9, "frame": "#f4f3ef" },
+            { "type": "window", "at": 9.5, "w": 1.2, "h": 1.4, "sill": 1.35, "frame": "#f4f3ef", "panes": 2 }
+          ]
+        },
+        "back": {
+          "openings": [
+            { "type": "french", "at": 3.5, "w": 1.6, "h": 2.2, "sill": 0.5, "frame": "#f4f3ef" },
+            { "type": "window", "at": 7.5, "w": 1.4, "h": 1.4, "sill": 1.35, "frame": "#f4f3ef", "panes": 2 }
+          ]
+        }
+      }
+    }
+  ],
+  "chimneys": [{ "x": 1.5, "z": -1.5, "h": 7.2, "w": 0.5, "d": 0.5, "color": "#7d7a76" }]
+}

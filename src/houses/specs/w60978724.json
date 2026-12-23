@@ -1,0 +1,30 @@
+{
+  "id": "w60978724",
+  "note": "Small yard shed (garden house) behind no. 64/65, only glimpsed far away between the houses; pale blue painted boards, low gable roof of grey corrugated sheet. Low confidence.",
+  "photos": ["kindergarden-opposite.png"],
+  "blocks": [
+    {
+      "x": 0,
+      "z": 0,
+      "w": 4.0,
+      "d": 4.9,
+      "floors": 1,
+      "height": 2.3,
+      "plinth": { "height": 0.15, "color": "#8e8a82" },
+      "wall": "#a7c9cf",
+      "roof": { "type": "gable", "ridge": "z", "pitch": 22, "color": "#85888a", "material": "metal", "overhang": 0.3, "gableColor": "#a7c9cf" },
+      "walls": {
+        "front": {
+          "openings": [
+            { "type": "door", "at": 2.0, "w": 1.0, "h": 1.9, "sill": 0.05, "color": "#7aa3ad" }
+          ]
+        },
+        "left": {
+          "openings": [
+            { "type": "window", "at": 2.5, "w": 0.7, "h": 0.6, "sill": 1.2, "frame": "#e8e8e4", "panes": 1 }
+          ]
+        }
+      }
+    }
+  ]
+}

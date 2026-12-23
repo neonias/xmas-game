@@ -1,0 +1,23 @@
+{
+  "id": "w60978730",
+  "note": "Small outbuilding (garage/storage) behind the shop, only glimpsed far away: grey render, low grey gable roof (satellite hint #7f7d73).",
+  "photos": [],
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 13.8, "d": 4.7,
+      "height": 2.7,
+      "plinth": { "height": 0.3, "color": "#8e8a82" },
+      "wall": "#c9c5bb",
+      "roof": { "type": "gable", "ridge": "x", "pitch": 22, "color": "#7f7d73", "material": "metal", "overhang": 0.3 },
+      "walls": {
+        "front": {
+          "openings": [
+            { "type": "garage", "at": 3.0, "w": 2.5, "h": 2.1, "color": "#8a8f92" },
+            { "type": "door", "at": 7.5, "w": 0.95, "h": 2.0, "color": "#6b5a48" },
+            { "type": "window", "at": 11.0, "w": 1.0, "h": 0.8, "sill": 1.3, "frame": "#ffffff", "count": 2, "gap": 2.0 }
+          ]
+        }
+      }
+    }
+  ]
+}

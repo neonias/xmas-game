@@ -1,0 +1,18 @@
+{
+  "id": "w60978704",
+  "note": "Outbuilding behind n174: white walls, flat roof with a thin brown edge (seen past the house from the main road).",
+  "photos": ["behind-kasan-crossroads-before.png"],
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 4.9, "d": 9.3,
+      "floors": 1, "height": 2.9,
+      "plinth": { "height": 0.3, "color": "#9a9792" },
+      "wall": "#ebebe8",
+      "roof": { "type": "flat", "color": "#6b5a50", "trim": "#8a5a40", "overhang": 0.15 },
+      "walls": {
+        "right": { "openings": [ { "type": "window", "at": 2.5, "w": 1.0, "h": 1.0, "sill": 1.2, "frame": "#ffffff", "count": 2, "gap": 4 } ] },
+        "front": { "openings": [ { "type": "door", "at": 2.45, "w": 1.0, "h": 2.1, "color": "#5a4a40" } ] }
+      }
+    }
+  ]
+}

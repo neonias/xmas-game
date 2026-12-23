@@ -1,0 +1,174 @@
+{
+  "id": "n101",
+  "note": "No. 101: old bluish-white single-storey house, L-shaped: street wing along the road (hip roof, ridge along the street) with four old double windows with white frames and dark brown lintel boxes, and a rear wing behind its left half. Brown tiled roofs. Chain-link fence on a low concrete base with a concrete gate pillar; slim thuja at the right front corner, forsythia in front.",
+  "photos": [
+    "cebos-neighbor-front.png",
+    "cebos-neighbor-uphill.png"
+  ],
+  "blocks": [
+    {
+      "x": 0,
+      "z": 3.6,
+      "w": 9.87,
+      "d": 6.6,
+      "height": 3.2,
+      "plinth": {
+        "height": 0.5,
+        "color": "#a9aaa6"
+      },
+      "wall": "#e3e6ec",
+      "roof": {
+        "type": "hip",
+        "ridge": "x",
+        "pitch": 36,
+        "color": "#8b5646",
+        "material": "tiles",
+        "overhang": 0.5,
+        "gutter": "#9a9a96"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 1.5,
+              "w": 1.0,
+              "h": 1.35,
+              "sill": 1.05,
+              "frame": "#f2f2ee",
+              "panes": 2,
+              "blind": "#4b3428",
+              "count": 4,
+              "gap": 2.25
+            }
+          ]
+        },
+        "left": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 3.8,
+              "w": 1.0,
+              "h": 1.35,
+              "sill": 1.05,
+              "frame": "#f2f2ee",
+              "panes": 2,
+              "blind": "#4b3428"
+            }
+          ]
+        },
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 3.0,
+              "w": 1.0,
+              "h": 1.35,
+              "sill": 1.05,
+              "frame": "#f2f2ee",
+              "panes": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": -2.1,
+      "z": -3.3,
+      "w": 5.7,
+      "d": 7.3,
+      "height": 3.0,
+      "plinth": {
+        "height": 0.5,
+        "color": "#a9aaa6"
+      },
+      "wall": "#e3e6ec",
+      "roof": {
+        "type": "hip",
+        "ridge": "z",
+        "pitch": 36,
+        "color": "#8b5646",
+        "material": "tiles",
+        "overhang": 0.5,
+        "gutter": "#9a9a96"
+      },
+      "walls": {
+        "left": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 3.5,
+              "w": 1.0,
+              "h": 1.2,
+              "sill": 1.1,
+              "frame": "#f2f2ee"
+            }
+          ]
+        },
+        "right": {
+          "openings": [
+            {
+              "type": "door",
+              "at": 2.0,
+              "w": 1.0,
+              "h": 2.1,
+              "sill": 0.5,
+              "color": "#5a3a2a"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "chimneys": [
+    {
+      "x": -1.5,
+      "z": 2.8,
+      "h": 6.6,
+      "w": 0.45,
+      "d": 0.45,
+      "color": "#9a5a48"
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          -6.0,
+          10.0
+        ],
+        [
+          6.0,
+          9.6
+        ]
+      ],
+      "type": "mesh",
+      "height": 1.35,
+      "color": "#7b807a",
+      "base": {
+        "height": 0.45,
+        "color": "#a8a499"
+      }
+    }
+  ],
+  "props": [
+    {
+      "type": "conifer",
+      "x": 6.4,
+      "z": 8.0,
+      "h": 6.2
+    },
+    {
+      "type": "bush",
+      "x": -3.3,
+      "z": 8.9,
+      "r": 1.0
+    },
+    {
+      "type": "bush",
+      "x": 2.5,
+      "z": 8.8,
+      "r": 0.7
+    }
+  ]
+}

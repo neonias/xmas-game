@@ -1,0 +1,24 @@
+{
+  "id": "w60978660",
+  "note": "Long low outbuilding in the yard behind no. 55 (right of its driveway); only glimpsed behind the house and the grey corrugated fence. Grey plastered walls, low grey sheet-metal shed roof (satellite grey).",
+  "photos": ["behind-chirch-house-1-front.png"],
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 11.4, "d": 3.84,
+      "floors": 1,
+      "height": 2.5,
+      "plinth": { "height": 0.3, "color": "#8f8a80" },
+      "wall": "#c4beb2",
+      "roof": { "type": "shed", "slopeTo": "back", "pitch": 10, "color": "#6d6969", "material": "metal", "overhang": 0.3 },
+      "walls": {
+        "front": {
+          "openings": [
+            { "type": "door", "at": 2.0, "w": 1.0, "h": 2.0, "color": "#5b4a3c" },
+            { "type": "window", "at": 4.5, "w": 0.8, "h": 0.6, "sill": 1.3, "frame": "#6b6b6b", "count": 2, "gap": 3.0 },
+            { "type": "door", "at": 9.6, "w": 1.0, "h": 2.0, "color": "#5b4a3c" }
+          ]
+        }
+      }
+    }
+  ]
+}

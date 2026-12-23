@@ -86,6 +86,10 @@ import { cartoonSky, donutShop, drawCartoonPoster, setToon } from './cartoon-art
 import { eggHouses, eggRoutePoints, eggSideRoads, eggTrees } from './egg-map';
 import { circuitHouses, circuitSideRoads, circuitTrees } from './circuit-map';
 import { insideFootprint, routeDistance, sideStreets, tracedVillage, type Footprint } from './village';
+import buildingsData from './houses/buildings.json';
+import type { Building, HouseSpec } from './houses/kit';
+import { onDescribedLot, specMap, villageHouses as kitVillage, withExtras } from './houses/village-houses';
+import { roadClearance } from './houses/roads';
 import type { Theme } from './theme';
 import {
   icePatch,
@@ -134,6 +138,13 @@ import { REQUIRED_EGGS, type Ride, type Upgrade } from './ride';
 import { windscreenDamage } from './repair-art';
 import { buildVehicle, NitroTrail, scooterRig, vehiclePortrait, type VehicleAssets, type VehicleRig } from './vehicles';
 import type { VehicleId } from './vehicle-specs';
+
+// The real buildings of the village (OpenStreetMap footprints, src/houses/buildings.json) and the specs
+// that describe them in detail (src/houses/specs/*.json, built by src/houses/kit.ts).
+const houseSpecs = specMap(Object.values(import.meta.glob<HouseSpec>('./houses/specs/*.json', { eager: true, import: 'default' })));
+const osmBuildings = withExtras(buildingsData as Building[], houseSpecs);
+/** Story landmarks whose own model gives way to a described real building. */
+const describedLandmarks = new Set<string>([...houseSpecs.values()].flatMap((s) => (s.landmark && s.landmark !== 'home' ? [s.landmark] : [])));
 
 // Where the dog sits inside the sidecar group.
 const DOG_IN_SIDECAR = new Vector3(0.785, 0.548, -0.21);
@@ -705,7 +716,11 @@ function buildScenery(
                     ? 13.5
                     : 12.6);
       orient(g, route, at, lane, (-side * Math.PI) / 2);
-      if (landmark.place) {
+      // On the traced routes a described real building can stand in for the landmark's own model.
+      const described = real && describedLandmarks.has(kind) && !(cartoon && kind === 'church');
+      if (described) {
+        // Nothing to place or keep clear: the house kit builds it with the rest of the village.
+      } else if (landmark.place) {
         const [x, z, yaw] = landmark.place;
         g.position.set(x, route.terrainHeight(z), z);
         g.rotation.y = yaw;
@@ -713,7 +728,7 @@ function buildScenery(
       } else {
         reserve(at, lane, kind === 'busstop' ? 3.5 : kind === 'grandmother' ? 7 : 9);
       }
-      source.add(g);
+      if (!described) source.add(g);
       if (kind === 'home' || kind === 'hubert' || kind === 'grandmother') {
         const actor = kind === 'home' ? sister : person(kind === 'hubert' ? 'seller' : 'grandmother');
         const standingLane = side * (route.halfWidth(at) + (kind === 'home' ? -0.46 : 0.94));
@@ -776,15 +791,56 @@ function buildScenery(
     return (x: number, z: number, margin: number) =>
       points.some(([px, pz, halfWidth]) => (px - x) ** 2 + (pz - z) ** 2 < (halfWidth + margin) ** 2);
   })();
+  let described = (_x: number, _z: number) => false;
   if (real) {
+    const keepOut = (x: number, z: number, radius: number) =>
+      reserved.some((zone) => Math.hypot(zone.x - x, zone.z - z) < zone.r + radius * 0.7);
+    // The real buildings near this route, moved clear of the (wider) game road where needed; their fences
+    // and garden trees keep off the route and the side streets.
+    const road = roadClearance(route, villageStreets);
+    const buildings = osmBuildings
+      .filter((b) => b.number !== '130' && toRoad(b.frame.x, b.frame.z).distance < 170)
+      .map((b) => road.clearOfRoad(b));
+    const kit = kitVillage(buildings, houseSpecs, {
+      // The ground mesh lies 0.275 m below the route's terrain height (see groundGeometry above).
+      terrain: (z) => route.terrainHeight(z) - 0.27,
+      road,
+      winter,
+      cartoon,
+      // Landmarks are seen from afar (the church above the egg route): always in full detail.
+      detail: (b) => (houseSpecs.get(b.id)?.landmark || toRoad(b.frame.x, b.frame.z).distance < 48 ? 'full' : 'low'),
+      skip: (b, spec) => {
+        if (spec?.landmark && describedLandmarks.has(spec.landmark) && !(cartoon && spec.landmark === 'church')) return false;
+        return keepOut(b.frame.x, b.frame.z, Math.hypot(b.frame.width, b.frame.depth) / 2);
+      },
+    });
+    source.add(kit.group);
+    footprints = kit.footprints;
+    described = onDescribedLot(buildings, houseSpecs);
+    // Christmas lights under the front eaves of the houses by the road.
+    if (winter) {
+      let lights = 0;
+      for (const { line, street } of kit.eaves) {
+        if (street > 30 || lights > 2600) continue;
+        const [a, b] = line;
+        const steps = Math.max(2, Math.round(a.distanceTo(b) / 0.5));
+        for (let j = 0; j <= steps; j++) {
+          const p = a.clone().lerp(b, j / steps);
+          bulb(source, lights++, p.x, p.y - Math.abs(Math.sin((j / steps) * Math.PI * 5)) * 0.07, p.z);
+        }
+      }
+    }
+    // Traced buildings OpenStreetMap does not have (sheds, garages, barns) keep their simple boxes.
+    const covered = (x: number, z: number) =>
+      insideFootprint(footprints, x, z, 2.5) || buildings.some((b) => Math.hypot(b.frame.x - x, b.frame.z - z) < 6);
     const village = tracedVillage(
       route,
-      villageHouses,
-      (x, z, radius) => reserved.some((zone) => Math.hypot(zone.x - x, zone.z - z) < zone.r + radius * 0.7),
+      villageHouses.filter(([x, z]) => !covered(x, z)),
+      (x, z, radius) => keepOut(x, z, radius) || insideFootprint(footprints, x, z, radius * 0.5),
       winter,
       cartoon,
     );
-    footprints = village.footprints;
+    footprints = [...footprints, ...village.footprints];
     source.add(village.group);
     group.add(sideStreets(route, villageStreets, winter ? shoulder : asphalt));
     // A hedge before grandmother's gate (home-to-grandmother-9.png).
@@ -848,7 +904,7 @@ function buildScenery(
       const hash = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
       if (near.distance > 120 && hash > 0.45) continue;
       if (near.distance < route.halfWidth(near.at) + 3.4) continue;
-      if (insideFootprint(footprints, x, z, 1.6) || nearStreet(x, z, 1.4)) continue;
+      if (insideFootprint(footprints, x, z, 1.6) || nearStreet(x, z, 1.4) || described(x, z)) continue;
       if (reserved.some((zone) => Math.hypot(zone.x - x, zone.z - z) < zone.r)) continue;
       if (route.moats.some((moat) => Math.abs(near.at - moat.at) < 10 && near.distance < 20)) continue;
       const sample = trees[Math.floor(hash * 997) % trees.length].clone();
@@ -2178,13 +2234,15 @@ export class World {
         ? 1.02
         : 1.03 + ride.height * orbitFocus + road.elevation(ride.at + sign * lookAhead) - roadHeight;
     } else if (shot === 'egg-race-intro') {
+      // Hover behind and above grandmother as she rides in, over the road itself: a camera off to the side
+      // would pass through the houses by the road.
       const subject = this.grandmotherRacer.position;
       camera.copy(subject)
-        .addScaledVector(right, mobile ? -2.7 : -3.5)
-        .addScaledVector(forward, mobile ? 4.45 : 3.25);
-      camera.y = 1.7;
+        .addScaledVector(right, mobile ? -0.6 : -0.9)
+        .addScaledVector(forward, mobile ? 5.6 : 5.0);
+      camera.y = mobile ? 2.9 : 2.7;
       look.copy(subject).lerp(routePoint.position, MathUtils.smoothstep(raceIntroTime, 1.7, 3.1) * 0.18);
-      look.y = 0.78;
+      look.y = 0.9;
     } else if (shot === 'eggs-handoff') {
       const focus = MathUtils.smoothstep(handoffTime ?? 0, 0.7, 3.4);
       camera.addScaledVector(routePoint.side, mobile ? MathUtils.lerp(4.0, 2.15, focus) : 2.9 - focus * 0.75);

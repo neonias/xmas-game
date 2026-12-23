@@ -1,0 +1,27 @@
+{
+  "id": "w60978681",
+  "note": "Outbuilding in the yard of no. 39, ~15 m back from the road behind the blue gate: front part a whitish flat-roofed garage with a brownish-pink double door facing the street, back part a low shed with an orange tiled gable roof.",
+  "photos": ["certik-2.png", "certik.png"],
+  "blocks": [
+    {
+      "x": 0, "z": 3.0, "w": 4.88, "d": 5.5,
+      "height": 2.9,
+      "plinth": { "height": 0.2, "color": "#a7a49c" },
+      "wall": "#dcd8d0",
+      "roof": { "type": "flat", "color": "#8e8b86", "material": "plain", "overhang": 0.15 },
+      "walls": {
+        "front": { "openings": [{ "type": "garage", "at": 2.44, "w": 2.7, "h": 2.3, "color": "#b07a6c", "frame": "#9a6a5d" }] }
+      }
+    },
+    {
+      "x": 0, "z": -2.85, "w": 4.88, "d": 5.8,
+      "height": 2.6,
+      "plinth": { "height": 0.2, "color": "#a7a49c" },
+      "wall": "#d6d1c7",
+      "roof": { "type": "gable", "ridge": "z", "pitch": 32, "color": "#b4694f", "material": "tiles", "overhang": 0.3 },
+      "walls": {
+        "left": { "openings": [{ "type": "door", "at": 3.0, "w": 0.9, "h": 2.0, "color": "#6e5a48" }] }
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "x-c5-shed-60",
+  "note": "Weathered grey wooden plank shed right of the annex w60978560 by the field track (patayka-left); not in OSM.",
+  "photos": ["patayka-left.png"],
+  "frame": { "x": 272.41, "z": 233.99, "yaw": 2.6244 },
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 3.0, "d": 2.4,
+      "floors": 1, "height": 2.2, "sink": 0.3,
+      "wall": "#a7a399",
+      "roof": { "type": "shed", "slopeTo": "back", "pitch": 8, "color": "#6c6862", "material": "metal", "overhang": 0.25, "trim": "#6c6862" },
+      "walls": {
+        "front": { "openings": [{ "type": "door", "at": 0.8, "w": 0.9, "h": 1.9, "color": "#8f8a80" }] }
+      }
+    }
+  ]
+}

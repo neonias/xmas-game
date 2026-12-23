@@ -1,0 +1,214 @@
+{
+ "id": "n127",
+ "note": "Orange 1.5-storey house, steep brown-tile gable facing the street, red window reveals, light-blue bargeboards, cross gable on the right side, two light chimneys. Big black pine and two birches in the front lawn, green bar fence to the right, stone (gabion) wall by the lane on the left.",
+ "photos": [
+  "peto-opposite.png",
+  "opo-front.png"
+ ],
+ "blocks": [
+  {
+   "x": 0,
+   "z": 0,
+   "w": 9.4,
+   "d": 15.4,
+   "height": 3.4,
+   "plinth": {
+    "height": 0.3,
+    "color": "#8d8a84"
+   },
+   "wall": "#f3a95e",
+   "roof": {
+    "type": "gable",
+    "ridge": "z",
+    "pitch": 46,
+    "color": "#5d3b31",
+    "material": "tiles",
+    "overhang": 0.4,
+    "trim": "#bcd6e2",
+    "gutter": "#c4d4dc",
+    "dormers": [
+     {
+      "side": "right",
+      "at": 7.0,
+      "w": 3.4,
+      "h": 2.4
+     }
+    ]
+   },
+   "walls": {
+    "front": {
+     "openings": [
+      {
+       "type": "window",
+       "at": 3.0,
+       "w": 1.1,
+       "h": 1.4,
+       "sill": 1.0,
+       "frame": "#b4272c",
+       "panes": 2
+      },
+      {
+       "type": "door",
+       "at": 6.6,
+       "w": 1.0,
+       "h": 2.2,
+       "color": "#8a5a36",
+       "frame": "#b4272c"
+      }
+     ]
+    },
+    "right": {
+     "openings": [
+      {
+       "type": "window",
+       "at": 3.5,
+       "w": 1.1,
+       "h": 1.3,
+       "frame": "#b4272c"
+      },
+      {
+       "type": "window",
+       "at": 11.5,
+       "w": 1.1,
+       "h": 1.3,
+       "frame": "#b4272c"
+      }
+     ]
+    },
+    "left": {
+     "openings": [
+      {
+       "type": "window",
+       "at": 4.0,
+       "w": 1.1,
+       "h": 1.3,
+       "frame": "#b4272c"
+      },
+      {
+       "type": "window",
+       "at": 11.0,
+       "w": 1.1,
+       "h": 1.3,
+       "frame": "#b4272c"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "x": 0,
+   "z": 7.73,
+   "w": 4.6,
+   "d": 0.06,
+   "base": 4.3,
+   "height": 1.0,
+   "plinth": {
+    "height": 0,
+    "color": "#8d8a84"
+   },
+   "wall": "#f3a95e",
+   "roof": {
+    "type": "none",
+    "color": "#000000"
+   },
+   "walls": {
+    "front": {
+     "openings": [
+      {
+       "type": "window",
+       "at": 0.9,
+       "w": 1.0,
+       "h": 1.3,
+       "sill": -0.6,
+       "frame": "#b4272c"
+      },
+      {
+       "type": "window",
+       "at": 3.7,
+       "w": 1.0,
+       "h": 1.3,
+       "sill": -0.6,
+       "frame": "#b4272c"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "chimneys": [
+  {
+   "x": 0.6,
+   "z": 2.4,
+   "h": 9.0,
+   "w": 0.5,
+   "d": 0.5,
+   "color": "#cfc9be"
+  },
+  {
+   "x": 0.6,
+   "z": 1.2,
+   "h": 9.1,
+   "w": 0.5,
+   "d": 0.5,
+   "color": "#cfc9be"
+  }
+ ],
+ "fences": [
+  {
+   "points": [
+    [
+     5.2,
+     6.8
+    ],
+    [
+     14,
+     6.8
+    ]
+   ],
+   "type": "bars",
+   "height": 1.4,
+   "color": "#2f6a49"
+  },
+  {
+   "points": [
+    [
+     -9.5,
+     7.6
+    ],
+    [
+     -4.9,
+     7.6
+    ]
+   ],
+   "type": "wall",
+   "height": 1.3,
+   "color": "#5a5148"
+  }
+ ],
+ "props": [
+  {
+   "type": "tree",
+   "x": 3.2,
+   "z": 11.5,
+   "h": 12.5,
+   "r": 4.6,
+   "color": "#3d5a34"
+  },
+  {
+   "type": "tree",
+   "x": 5.4,
+   "z": 10.6,
+   "h": 12,
+   "r": 1.8,
+   "color": "#a3b86e"
+  },
+  {
+   "type": "tree",
+   "x": 7.4,
+   "z": 10.0,
+   "h": 11,
+   "r": 1.6,
+   "color": "#a3b86e"
+  }
+ ]
+}

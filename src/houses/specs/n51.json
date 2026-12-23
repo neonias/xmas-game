@@ -1,0 +1,370 @@
+{
+  "id": "n51",
+  "note": "No. 51: one-storey beige house on a raised light-grey plinth (basement windows), brown-red tiled hip roof with green gutters and downpipes, grey chimney left of centre. Front: a white double window, a brown-framed window, the number plate with groups of short horizontal grooves in the render, a large modern white glazed entrance (2x3 panes) near the right corner and an unrendered brick patch at the corner. Right side: bricked-up opening, a white window, grooves, a small lean-to canopy on white posts over the basement door. Street: black wrought-bar fence with a pedestrian gate and bins, then a tall black solid panel fence/gate with a scroll top in front of the right part; a row of slim thujas and low blue spruces in the left part of the yard, a small bare tree in front, wooden electric pole on the verge. Green mesh fence continues east along the garden, with a brown screen further in. Frame shifted 3.5 m back (game road runs too close to the cadastre footprint).",
+  "photos": [
+    "behind-stipcakovi-firther.png",
+    "behind-stipcakovi-road-to-church.png",
+    "zahorski-front.png"
+  ],
+  "shift": {
+    "x": 0,
+    "z": -3.5
+  },
+  "blocks": [
+    {
+      "x": 0.15,
+      "z": -0.15,
+      "w": 12.9,
+      "d": 9.1,
+      "floors": 1,
+      "height": 3.9,
+      "plinth": {
+        "height": 0.75,
+        "color": "#c2bdb2"
+      },
+      "wall": "#d8cfbb",
+      "roof": {
+        "type": "hip",
+        "ridge": "x",
+        "pitch": 30,
+        "color": "#8a5444",
+        "material": "tiles",
+        "overhang": 0.55,
+        "trim": "#2f7d6d",
+        "gutter": "#3a8a76"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 2.0,
+              "w": 1.2,
+              "h": 1.4,
+              "sill": 1.75,
+              "frame": "#f4f3ef",
+              "panes": 2
+            },
+            {
+              "type": "window",
+              "at": 4.9,
+              "w": 1.5,
+              "h": 1.45,
+              "sill": 1.7,
+              "frame": "#7a4a32",
+              "panes": 2
+            },
+            {
+              "type": "window",
+              "at": 4.9,
+              "w": 0.7,
+              "h": 0.35,
+              "sill": 0.25,
+              "frame": "#e8e6e0"
+            },
+            {
+              "type": "vent",
+              "at": 7.3,
+              "w": 0.55,
+              "h": 0.06,
+              "sill": 2.2,
+              "color": "#a69c88"
+            },
+            {
+              "type": "vent",
+              "at": 7.3,
+              "w": 0.55,
+              "h": 0.06,
+              "sill": 2.45,
+              "color": "#a69c88"
+            },
+            {
+              "type": "vent",
+              "at": 7.3,
+              "w": 0.55,
+              "h": 0.06,
+              "sill": 2.7,
+              "color": "#a69c88"
+            },
+            {
+              "type": "french",
+              "at": 9.6,
+              "w": 2.1,
+              "h": 2.7,
+              "sill": 0.75,
+              "frame": "#f2f2f0"
+            },
+            {
+              "type": "vent",
+              "at": 11.6,
+              "w": 0.6,
+              "h": 0.9,
+              "sill": 0.05,
+              "color": "#b0603c"
+            }
+          ]
+        },
+        "right": {
+          "openings": [
+            {
+              "type": "vent",
+              "at": 1.2,
+              "w": 0.8,
+              "h": 1.5,
+              "sill": 1.6,
+              "color": "#b5653f"
+            },
+            {
+              "type": "window",
+              "at": 3.6,
+              "w": 1.4,
+              "h": 1.4,
+              "sill": 1.75,
+              "frame": "#f4f3ef",
+              "panes": 3
+            },
+            {
+              "type": "vent",
+              "at": 5.3,
+              "w": 0.55,
+              "h": 0.06,
+              "sill": 2.3,
+              "color": "#a69c88"
+            },
+            {
+              "type": "vent",
+              "at": 5.3,
+              "w": 0.55,
+              "h": 0.06,
+              "sill": 2.55,
+              "color": "#a69c88"
+            },
+            {
+              "type": "door",
+              "at": 7.1,
+              "w": 0.9,
+              "h": 1.9,
+              "sill": 0.0,
+              "color": "#5d4433"
+            }
+          ]
+        },
+        "left": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 2.8,
+              "w": 1.2,
+              "h": 1.4,
+              "sill": 1.75,
+              "frame": "#f4f3ef",
+              "count": 2,
+              "gap": 3.6
+            }
+          ]
+        },
+        "back": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 2.5,
+              "w": 1.2,
+              "h": 1.3,
+              "sill": 1.75,
+              "frame": "#f4f3ef",
+              "count": 3,
+              "gap": 3.6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": 7.45,
+      "z": -2.4,
+      "w": 1.6,
+      "d": 3.0,
+      "height": 2.4,
+      "open": {
+        "postColor": "#f0efea",
+        "postSize": 0.1,
+        "postSpacing": 3.0
+      },
+      "wall": "#f0efea",
+      "roof": {
+        "type": "shed",
+        "slopeTo": "right",
+        "pitch": 8,
+        "color": "#6b5242",
+        "material": "metal",
+        "overhang": 0.15
+      }
+    }
+  ],
+  "chimneys": [
+    {
+      "x": -2.0,
+      "z": -0.6,
+      "h": 7.3,
+      "w": 0.55,
+      "d": 0.55,
+      "color": "#a19d96"
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          -9.6,
+          7.45
+        ],
+        [
+          -5.5,
+          7.9
+        ],
+        [
+          3.9,
+          8.25
+        ]
+      ],
+      "type": "bars",
+      "height": 1.3,
+      "color": "#2a2a2c",
+      "pillarSpacing": 2.4,
+      "base": {
+        "height": 0.2,
+        "color": "#b7b3aa"
+      },
+      "gates": [
+        {
+          "at": 10.6,
+          "w": 1.0,
+          "type": "bars",
+          "color": "#2a2a2c"
+        }
+      ]
+    },
+    {
+      "points": [
+        [
+          3.9,
+          8.25
+        ],
+        [
+          11.0,
+          8.5
+        ]
+      ],
+      "type": "panels",
+      "height": 1.7,
+      "color": "#2b2b2d",
+      "pillarColor": "#2b2b2d",
+      "pillarSize": 0.14,
+      "pillarSpacing": 3.6,
+      "gates": [
+        {
+          "at": 4.2,
+          "w": 4.0,
+          "type": "solid",
+          "color": "#2b2b2d"
+        }
+      ]
+    },
+    {
+      "points": [
+        [
+          11.0,
+          8.5
+        ],
+        [
+          30.0,
+          9.3
+        ]
+      ],
+      "type": "mesh",
+      "height": 1.2,
+      "color": "#3e8a72"
+    },
+    {
+      "points": [
+        [
+          7.2,
+          0.0
+        ],
+        [
+          32.0,
+          1.6
+        ]
+      ],
+      "type": "panels",
+      "height": 1.6,
+      "color": "#6a5a4f",
+      "pillarSpacing": 4
+    }
+  ],
+  "props": [
+    {
+      "type": "conifer",
+      "x": -9.8,
+      "z": 5.6,
+      "h": 4.2,
+      "r": 0.65,
+      "color": "#2f4a2a"
+    },
+    {
+      "type": "conifer",
+      "x": -8.8,
+      "z": 5.8,
+      "h": 4.0,
+      "r": 0.65,
+      "color": "#2f4a2a"
+    },
+    {
+      "type": "conifer",
+      "x": -7.8,
+      "z": 6.0,
+      "h": 4.3,
+      "r": 0.65,
+      "color": "#2f4a2a"
+    },
+    {
+      "type": "conifer",
+      "x": -6.8,
+      "z": 6.2,
+      "h": 3.9,
+      "r": 0.65,
+      "color": "#2f4a2a"
+    },
+    {
+      "type": "conifer",
+      "x": -9.0,
+      "z": 6.9,
+      "h": 2.0,
+      "r": 0.9,
+      "color": "#5f7c7a"
+    },
+    {
+      "type": "conifer",
+      "x": -7.2,
+      "z": 7.1,
+      "h": 1.8,
+      "r": 0.85,
+      "color": "#5f7c7a"
+    },
+    {
+      "type": "tree",
+      "x": -3.6,
+      "z": 6.3,
+      "h": 4.5,
+      "r": 1.4,
+      "color": "#8c9c6a"
+    },
+    {
+      "type": "pole",
+      "x": 0.8,
+      "z": 9.0,
+      "h": 9.0,
+      "color": "#6e5e4e"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "w60978725",
+  "note": "Narrow link (~5 x 1.3 m) between n174 and its outbuilding; not visible in photos, modelled as a low white lean-to.",
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 4.9, "d": 1.3,
+      "floors": 1, "height": 2.4,
+      "plinth": { "height": 0.2, "color": "#9a9792" },
+      "wall": "#ebebe8",
+      "roof": { "type": "shed", "slopeTo": "back", "pitch": 10, "color": "#6b5a50", "overhang": 0.15 }
+    }
+  ]
+}

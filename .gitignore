@@ -6,3 +6,5 @@ annotator/streetview-images/*
 !annotator/streetview-images/.gitkeep
 # Copies of the local Google reference views (pictures/), made by annotator/tools/build-overlays.mjs.
 annotator/overlays/
+# Bundle cache of tools/houses/render.mjs.
+tools/houses/.cache/

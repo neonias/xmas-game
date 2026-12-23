@@ -1,0 +1,26 @@
+{
+  "id": "w60978669",
+  "note": "Small yard outbuilding deep behind no. 64/65, only glimpsed between the houses from the circuit road (pale turquoise-blue sheet walls). Modelled as a low shed with pale blue walls and a grey corrugated shed roof falling to the back. Low confidence.",
+  "photos": ["kindergarden-opposite.png"],
+  "blocks": [
+    {
+      "x": 0,
+      "z": 0,
+      "w": 5.5,
+      "d": 3.9,
+      "floors": 1,
+      "height": 2.5,
+      "plinth": { "height": 0.2, "color": "#8e8a82" },
+      "wall": "#9cc4cc",
+      "roof": { "type": "shed", "slopeTo": "back", "pitch": 10, "color": "#7c7f80", "material": "metal", "overhang": 0.3 },
+      "walls": {
+        "front": {
+          "openings": [
+            { "type": "door", "at": 1.3, "w": 1.0, "h": 2.0, "sill": 0.05, "color": "#6f9aa6" },
+            { "type": "window", "at": 3.8, "w": 0.8, "h": 0.7, "sill": 1.2, "frame": "#e8e8e4", "panes": 1 }
+          ]
+        }
+      }
+    }
+  ]
+}

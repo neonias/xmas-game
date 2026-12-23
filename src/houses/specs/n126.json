@@ -1,0 +1,208 @@
+{
+ "id": "n126",
+ "note": "Beige 1.5-storey house, red-brown tile gable facing the street with a deep brown-boarded overhang, 2+2 windows on the gable, covered entrance at the front-left. Grey block-pillar fence with red-brown bars and a red gate; big bare tree in front, birch on the left boundary.",
+ "photos": [
+  "peto-opposite.png",
+  "bytovka-opposite.png"
+ ],
+ "blocks": [
+  {
+   "x": 1.2,
+   "z": 0.1,
+   "w": 9.3,
+   "d": 8.8,
+   "height": 3.5,
+   "plinth": {
+    "height": 0.4,
+    "color": "#9a8f7f"
+   },
+   "wall": "#e4d0a4",
+   "roof": {
+    "type": "gable",
+    "ridge": "z",
+    "pitch": 42,
+    "color": "#7a2e2c",
+    "material": "tiles",
+    "overhang": 0.75,
+    "trim": "#6b4a36",
+    "gutter": "#8a8781"
+   },
+   "walls": {
+    "front": {
+     "openings": [
+      {
+       "type": "door",
+       "at": 1.0,
+       "w": 1.4,
+       "h": 2.3,
+       "color": "#7d6449",
+       "frame": "#cdbb93"
+      },
+      {
+       "type": "window",
+       "at": 3.9,
+       "w": 1.4,
+       "h": 1.35,
+       "frame": "#ffffff",
+       "panes": 2
+      },
+      {
+       "type": "window",
+       "at": 6.6,
+       "w": 1.4,
+       "h": 1.35,
+       "frame": "#ffffff",
+       "panes": 2
+      }
+     ]
+    },
+    "right": {
+     "openings": [
+      {
+       "type": "window",
+       "at": 4.0,
+       "w": 1.2,
+       "h": 1.3
+      }
+     ]
+    },
+    "left": {
+     "openings": [
+      {
+       "type": "window",
+       "at": 5.5,
+       "w": 1.2,
+       "h": 1.3
+      }
+     ]
+    }
+   }
+  },
+  {
+   "x": 1.2,
+   "z": 4.53,
+   "w": 4.6,
+   "d": 0.06,
+   "base": 4.4,
+   "height": 1.0,
+   "plinth": {
+    "height": 0,
+    "color": "#9a8f7f"
+   },
+   "wall": "#e4d0a4",
+   "roof": {
+    "type": "none",
+    "color": "#000000"
+   },
+   "walls": {
+    "front": {
+     "openings": [
+      {
+       "type": "window",
+       "at": 1.0,
+       "w": 1.0,
+       "h": 1.25,
+       "sill": -0.5,
+       "frame": "#ffffff"
+      },
+      {
+       "type": "window",
+       "at": 3.6,
+       "w": 1.0,
+       "h": 1.25,
+       "sill": -0.5,
+       "frame": "#ffffff"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "x": -4.65,
+   "z": -2.6,
+   "w": 2.5,
+   "d": 1.9,
+   "height": 2.6,
+   "plinth": {
+    "height": 0.3,
+    "color": "#9a8f7f"
+   },
+   "wall": "#e4d0a4",
+   "roof": {
+    "type": "shed",
+    "slopeTo": "left",
+    "pitch": 15,
+    "color": "#7a2e2c",
+    "material": "tiles",
+    "overhang": 0.3
+   }
+  }
+ ],
+ "fences": [
+  {
+   "points": [
+    [
+     -6.0,
+     8.8
+    ],
+    [
+     6.5,
+     8.8
+    ]
+   ],
+   "type": "bars",
+   "height": 1.35,
+   "color": "#8e4434",
+   "pillarColor": "#aaa69f",
+   "pillarSpacing": 3.2,
+   "pillarSize": 0.45,
+   "base": {
+    "height": 0.3,
+    "color": "#9a958c"
+   },
+   "gates": [
+    {
+     "at": 9.8,
+     "w": 1.1,
+     "color": "#9b3b2e",
+     "type": "bars"
+    },
+    {
+     "at": 2.0,
+     "w": 3.2,
+     "color": "#8e4434",
+     "type": "bars"
+    }
+   ]
+  }
+ ],
+ "props": [
+  {
+   "type": "tree",
+   "x": 6.2,
+   "z": 7.0,
+   "h": 12,
+   "r": 3.8
+  },
+  {
+   "type": "tree",
+   "x": -7.5,
+   "z": 9.5,
+   "h": 14,
+   "r": 2.2,
+   "color": "#a3b86e"
+  },
+  {
+   "type": "conifer",
+   "x": -2.6,
+   "z": 6.0,
+   "h": 3.5
+  },
+  {
+   "type": "conifer",
+   "x": -12.0,
+   "z": 11.0,
+   "h": 11
+  }
+ ]
+}

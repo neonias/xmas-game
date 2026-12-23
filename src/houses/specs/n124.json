@@ -1,0 +1,53 @@
+{
+  "id": "n124",
+  "note": "New white bungalow with an anthracite low hip roof (two roof parts, the left one lower), dark window frames and dark grey external blinds, house number on the left corner. Modern white plastered fence: white pillars and base with dark grey horizontal slat panels, slat sliding gate on the left. Big willow on the verge in front, tall spruces behind.",
+  "photos": ["bytovka-opposite.png"],
+  "blocks": [
+    {
+      "x": 1.415, "z": 2.68, "w": 8.83, "d": 14.7,
+      "height": 3.1,
+      "plinth": { "height": 0.25, "color": "#4a4b4e" },
+      "wall": "#f1f1ee",
+      "roof": { "type": "hip", "ridge": "z", "pitch": 22, "color": "#35383d", "material": "tiles", "overhang": 0.6, "gutter": "#3a3d42" },
+      "walls": {
+        "front": {
+          "openings": [
+            { "type": "window", "at": 2.3, "w": 1.6, "h": 1.5, "sill": 0.9, "frame": "#3a3c40", "panes": 2, "blind": "#45484d" },
+            { "type": "window", "at": 6.4, "w": 1.6, "h": 1.5, "sill": 0.9, "frame": "#3a3c40", "panes": 2, "blind": "#45484d" }
+          ]
+        },
+        "right": { "openings": [{ "type": "window", "at": 4.0, "w": 1.4, "h": 1.4, "frame": "#3a3c40", "blind": "#45484d" }, { "type": "french", "at": 9.0, "w": 2.2, "h": 2.2, "frame": "#3a3c40" }] }
+      }
+    },
+    {
+      "x": -4.41, "z": 0.92, "w": 2.85, "d": 11.17,
+      "height": 2.9,
+      "plinth": { "height": 0.25, "color": "#4a4b4e" },
+      "wall": "#f1f1ee",
+      "roof": { "type": "hip", "ridge": "z", "pitch": 22, "color": "#35383d", "material": "tiles", "overhang": 0.6, "gutter": "#3a3d42" },
+      "walls": { "front": { "openings": [{ "type": "window", "at": 1.4, "w": 1.0, "h": 1.2, "frame": "#3a3c40", "blind": "#45484d" }] } }
+    },
+    {
+      "x": 4.03, "z": -7.35, "w": 3.6, "d": 5.36,
+      "height": 2.9,
+      "plinth": { "height": 0.25, "color": "#4a4b4e" },
+      "wall": "#f1f1ee",
+      "roof": { "type": "hip", "pitch": 22, "color": "#35383d", "material": "tiles", "overhang": 0.6, "gutter": "#3a3d42" }
+    }
+  ],
+  "fences": [
+    {
+      "points": [[-9.5, 6.5], [-9.5, 17.0], [8.5, 17.0], [8.5, 11.0]],
+      "type": "pillars", "height": 1.6, "color": "#55585d",
+      "pillarColor": "#f1f1ee", "pillarSpacing": 2.4, "pillarSize": 0.45,
+      "base": { "height": 0.55, "color": "#f1f1ee" },
+      "gates": [{ "at": 13.8, "w": 4.2, "color": "#55585d", "type": "slats" }, { "at": 17.0, "w": 1.1, "color": "#55585d", "type": "slats" }]
+    }
+  ],
+  "props": [
+    { "type": "tree", "x": 9.5, "z": 23.0, "h": 13, "r": 5, "color": "#8fb34e" },
+    { "type": "conifer", "x": -3.0, "z": -15.0, "h": 12 },
+    { "type": "conifer", "x": 1.0, "z": -17.0, "h": 10 },
+    { "type": "bench", "x": 3.0, "z": 18.2 }
+  ]
+}

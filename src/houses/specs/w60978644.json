@@ -1,0 +1,19 @@
+{
+  "id": "w60978644",
+  "note": "Long low white hall/workshop behind no. 127 (O.P.O. yard), light grey corrugated metal gable roof with the ridge running away from the street. Only seen far away (opo-front).",
+  "photos": ["opo-front.png", "peto-opposite.png"],
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 11.4, "d": 23.2,
+      "height": 3.6,
+      "plinth": { "height": 0.3, "color": "#8e8a82" },
+      "wall": "#e2e0da",
+      "roof": { "type": "gable", "ridge": "z", "pitch": 14, "color": "#a9a8a6", "material": "metal", "overhang": 0.4 },
+      "walls": {
+        "right": { "openings": [{ "type": "window", "at": 11.6, "w": 1.4, "h": 1.0, "sill": 1.6, "count": 5, "gap": 4.2 }] },
+        "left": { "openings": [{ "type": "window", "at": 11.6, "w": 1.4, "h": 1.0, "sill": 1.6, "count": 5, "gap": 4.2 }] },
+        "front": { "openings": [{ "type": "garage", "at": 5.7, "w": 3.2, "h": 3.0, "color": "#c9c7c1" }] }
+      }
+    }
+  ]
+}

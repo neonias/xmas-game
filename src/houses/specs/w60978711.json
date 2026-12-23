@@ -1,0 +1,17 @@
+{
+  "id": "w60978711",
+  "note": "Small outbuilding/garage in the yard between the street and n95, behind n93. Not clearly visible in any photo; plain grey-white walls, brown tiled gable roof.",
+  "photos": ["brestovsky-frontright.png"],
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 7.9, "d": 6.6,
+      "floors": 1, "height": 2.8,
+      "plinth": { "height": 0.3, "color": "#8e877b" },
+      "wall": "#d6d4cf",
+      "roof": { "type": "gable", "ridge": "x", "pitch": 28, "color": "#8a6a5a", "material": "tiles", "overhang": 0.35 },
+      "walls": {
+        "front": { "openings": [ { "type": "garage", "at": 2.6, "w": 2.6, "h": 2.2, "color": "#7c6a5a" }, { "type": "door", "at": 5.4, "w": 0.9, "h": 2.0, "color": "#6b5847" }, { "type": "window", "at": 6.9, "w": 0.8, "h": 0.8, "sill": 1.3 } ] }
+      }
+    }
+  ]
+}

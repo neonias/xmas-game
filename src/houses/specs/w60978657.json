@@ -1,0 +1,25 @@
+{
+  "id": "w60978657",
+  "note": "Small outbuilding (garage/workshop) by n49, hidden behind the big spruce in zahorski-road-to-church; sensible spec: single storey, cream render, red-brown tile gable roof, brown garage door to the lane.",
+  "photos": [],
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 6.5, "d": 5.35,
+      "floors": 1, "height": 2.7,
+      "plinth": { "height": 0.25, "color": "#9a958c" },
+      "wall": "#e2d7bf",
+      "roof": { "type": "gable", "ridge": "x", "pitch": 30, "color": "#8a4a36", "material": "tiles", "overhang": 0.35, "trim": "#6a3a2a" },
+      "walls": {
+        "front": {
+          "openings": [
+            { "type": "garage", "at": 2.2, "w": 2.5, "h": 2.15, "color": "#6b4a34" },
+            { "type": "door", "at": 5.1, "w": 0.9, "h": 2.0, "color": "#6b4a34" }
+          ]
+        },
+        "right": {
+          "openings": [{ "type": "window", "at": 2.7, "w": 0.8, "h": 0.7, "sill": 1.2, "frame": "#ecebe6" }]
+        }
+      }
+    }
+  ]
+}

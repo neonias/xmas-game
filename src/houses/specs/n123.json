@@ -1,0 +1,169 @@
+{
+  "id": "n123",
+  "note": "Old long village house on the corner of the side street, almost hidden behind flowering blackthorn/plum trees (zigo-right-ulicka). Beige-grey old plaster, old brownish tiled roof (satellite #a18975), L-shaped with the wing at the back-right. Solid red sheet-metal gate across the yard at the right end of the house (facing the main road), remains of a low concrete base along the street.",
+  "photos": [
+    "zigo-right-ulicka.png"
+  ],
+  "blocks": [
+    {
+      "x": 0,
+      "z": 1.6,
+      "w": 24.96,
+      "d": 7.6,
+      "floors": 1,
+      "height": 3,
+      "plinth": {
+        "height": 0.45,
+        "color": "#8e877b"
+      },
+      "wall": "#cbbfa8",
+      "roof": {
+        "type": "gable",
+        "ridge": "x",
+        "pitch": 38,
+        "color": "#946a55",
+        "material": "tiles",
+        "overhang": 0.4
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 3,
+              "w": 1,
+              "h": 1.2,
+              "sill": 1,
+              "frame": "#ece8de",
+              "count": 5,
+              "gap": 3.6
+            },
+            {
+              "type": "door",
+              "at": 20.5,
+              "w": 1,
+              "h": 2.1,
+              "color": "#5b4433"
+            }
+          ]
+        },
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 3.8,
+              "w": 1,
+              "h": 1.2,
+              "sill": 1,
+              "frame": "#ece8de"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": 8.64,
+      "z": -2.6,
+      "w": 7.68,
+      "d": 5.6,
+      "floors": 1,
+      "height": 2.8,
+      "plinth": {
+        "height": 0.45,
+        "color": "#8e877b"
+      },
+      "wall": "#c6baa3",
+      "roof": {
+        "type": "gable",
+        "ridge": "z",
+        "pitch": 35,
+        "color": "#946a55",
+        "material": "tiles",
+        "overhang": 0.3
+      }
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          -12.5,
+          7.6
+        ],
+        [
+          14,
+          7.6
+        ]
+      ],
+      "type": "wall",
+      "height": 0.35,
+      "color": "#a9a397"
+    },
+    {
+      "points": [
+        [
+          14,
+          7.6
+        ],
+        [
+          14,
+          2.6
+        ]
+      ],
+      "type": "panels",
+      "height": 2,
+      "color": "#b13f35",
+      "gates": [
+        {
+          "at": 2.5,
+          "w": 4.2,
+          "type": "solid",
+          "color": "#b13f35"
+        }
+      ]
+    }
+  ],
+  "props": [
+    {
+      "type": "tree",
+      "x": -6,
+      "z": 6,
+      "h": 6.5,
+      "r": 3.5
+    },
+    {
+      "type": "tree",
+      "x": 1,
+      "z": 6.5,
+      "h": 7,
+      "r": 3.8
+    },
+    {
+      "type": "tree",
+      "x": 7.5,
+      "z": 6.3,
+      "h": 7,
+      "r": 3.8
+    },
+    {
+      "type": "tree",
+      "x": 12,
+      "z": 5.5,
+      "h": 7.5,
+      "r": 3.5
+    },
+    {
+      "type": "tree",
+      "x": 16.5,
+      "z": 1,
+      "h": 7,
+      "r": 3.5
+    },
+    {
+      "type": "bush",
+      "x": -11,
+      "z": 6.8,
+      "r": 1.6
+    }
+  ]
+}

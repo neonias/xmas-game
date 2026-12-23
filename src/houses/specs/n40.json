@@ -1,0 +1,261 @@
+{
+  "id": "n40",
+  "note": "Grey-rendered bungalow (unpainted render) with anthracite tiled hip roof, 4 narrow white windows and a recessed entrance porch at the right front corner; L-shaped with a back wing on the left. Street fence: dark-grey privacy panels with a thin black rail on top over a white base, white utility-meter niche, black-framed pedestrian gate and double driveway gate on the right.",
+  "photos": [
+    "home-opposite.png",
+    "home-opposite-2.png",
+    "certik-2.png"
+  ],
+  "blocks": [
+    {
+      "x": 0,
+      "z": 3.43,
+      "w": 12.9,
+      "d": 8.3,
+      "height": 3.2,
+      "plinth": {
+        "height": 0.4,
+        "color": "#7c7a74"
+      },
+      "wall": "#9d9a92",
+      "roof": {
+        "type": "hip",
+        "ridge": "x",
+        "pitch": 30,
+        "color": "#2e3033",
+        "material": "tiles",
+        "overhang": 0.5,
+        "gutter": "#8f9396"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 1.8,
+              "w": 0.75,
+              "h": 1.3,
+              "sill": 1.05,
+              "frame": "#f2f2ef",
+              "panes": 1
+            },
+            {
+              "type": "window",
+              "at": 3.3,
+              "w": 0.75,
+              "h": 1.3,
+              "sill": 1.05,
+              "frame": "#f2f2ef",
+              "panes": 1
+            },
+            {
+              "type": "window",
+              "at": 6.3,
+              "w": 0.75,
+              "h": 1.3,
+              "sill": 1.05,
+              "frame": "#f2f2ef",
+              "panes": 1
+            },
+            {
+              "type": "window",
+              "at": 8.2,
+              "w": 0.85,
+              "h": 1.3,
+              "sill": 1.05,
+              "frame": "#f2f2ef",
+              "panes": 1
+            },
+            {
+              "type": "door",
+              "at": 11.0,
+              "w": 0.95,
+              "h": 2.1,
+              "sill": 0.4,
+              "color": "#f4f4f1",
+              "frame": "#f4f4f1"
+            }
+          ]
+        },
+        "left": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 3.0,
+              "w": 0.6,
+              "h": 1.3,
+              "sill": 1.05,
+              "frame": "#4a3b30",
+              "panes": 1
+            },
+            {
+              "type": "window",
+              "at": 4.6,
+              "w": 0.6,
+              "h": 1.3,
+              "sill": 1.05,
+              "frame": "#4a3b30",
+              "panes": 1
+            },
+            {
+              "type": "window",
+              "at": 6.9,
+              "w": 0.6,
+              "h": 1.3,
+              "sill": 1.05,
+              "frame": "#4a3b30",
+              "panes": 1
+            }
+          ]
+        },
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 4.0,
+              "w": 0.9,
+              "h": 1.3,
+              "sill": 1.05,
+              "frame": "#f2f2ef"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": 5.0,
+      "z": 7.6,
+      "w": 2.6,
+      "d": 0.06,
+      "height": 3.0,
+      "wall": "#7f7c75",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": -3.12,
+      "z": -4.1,
+      "w": 6.6,
+      "d": 7.0,
+      "height": 3.0,
+      "plinth": {
+        "height": 0.4,
+        "color": "#7c7a74"
+      },
+      "wall": "#a19e96",
+      "roof": {
+        "type": "hip",
+        "ridge": "z",
+        "pitch": 30,
+        "color": "#2e3033",
+        "material": "tiles",
+        "overhang": 0.45,
+        "gutter": "#8f9396"
+      },
+      "walls": {
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 3.0,
+              "w": 1.0,
+              "h": 1.2,
+              "sill": 1.05,
+              "frame": "#f2f2ef"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "chimneys": [
+    {
+      "x": -2.4,
+      "z": 2.6,
+      "h": 6.0,
+      "w": 0.5,
+      "d": 0.5,
+      "color": "#c9c6bf"
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          -7.5,
+          10.6
+        ],
+        [
+          0.6,
+          10.6
+        ]
+      ],
+      "type": "panels",
+      "height": 1.45,
+      "color": "#3c4043",
+      "base": {
+        "height": 0.15,
+        "color": "#e6e4df"
+      }
+    },
+    {
+      "points": [
+        [
+          0.6,
+          10.6
+        ],
+        [
+          1.8,
+          10.6
+        ]
+      ],
+      "type": "wall",
+      "height": 1.3,
+      "color": "#efeeea"
+    },
+    {
+      "points": [
+        [
+          1.8,
+          10.6
+        ],
+        [
+          16.0,
+          10.6
+        ]
+      ],
+      "type": "panels",
+      "height": 1.45,
+      "color": "#3c4043",
+      "pillarColor": "#1f2224",
+      "base": {
+        "height": 0.15,
+        "color": "#e6e4df"
+      },
+      "gates": [
+        {
+          "at": 5.4,
+          "w": 1.2,
+          "type": "panels",
+          "color": "#4a4e51"
+        },
+        {
+          "at": 8.9,
+          "w": 4.6,
+          "type": "panels",
+          "color": "#4a4e51"
+        }
+      ]
+    }
+  ],
+  "props": [
+    {
+      "type": "bush",
+      "x": -7.8,
+      "z": 10.2,
+      "r": 0.8
+    }
+  ]
+}

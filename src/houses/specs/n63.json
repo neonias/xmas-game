@@ -1,0 +1,562 @@
+{
+  "id": "n63",
+  "note": "P&J Colours paint shop / warehouse (industrial hall): long light-blue hall with darker-blue pilasters, two rows of small white windows, a very low-pitched light-grey metal gable roof with blue edge trim; the gable end faces the road (local +x) and its first ~6 m is an open canopy on light-blue posts over the loading area (white garage door, white door). Lower open storage shed with a blue roof at the back (+z side, pallets). Green welded-mesh fences: fenced lawn in front of the canopy, sliding gate to the driveway on the -z side, mesh fence with a gate along the +z side; big spruce at the -z corner by the road. Local +x faces the road (frame front is a side wall).",
+  "photos": [
+    "color-front.png",
+    "colors-left.png",
+    "on-bridge-colors-right.png"
+  ],
+  "blocks": [
+    {
+      "x": 1.85,
+      "z": -3.65,
+      "w": 51.3,
+      "d": 29.1,
+      "floors": 2,
+      "height": 6.3,
+      "plinth": {
+        "height": 0.3,
+        "color": "#7f97bd"
+      },
+      "wall": "#a9c6ea",
+      "roof": {
+        "type": "gable",
+        "ridge": "x",
+        "pitch": 13,
+        "color": "#b7bcc2",
+        "material": "metal",
+        "overhang": 0.6,
+        "trim": "#2c5cb0",
+        "gutter": "#2c5cb0",
+        "gableColor": "#d6dadd"
+      },
+      "walls": {
+        "right": {
+          "openings": [
+            {
+              "type": "door",
+              "at": 5.5,
+              "w": 1.2,
+              "h": 2.3,
+              "sill": 0.3,
+              "color": "#f2f2f2",
+              "frame": "#ffffff"
+            },
+            {
+              "type": "window",
+              "at": 9.5,
+              "w": 1.1,
+              "h": 1.1,
+              "sill": 1.2,
+              "frame": "#ffffff",
+              "panes": 1
+            },
+            {
+              "type": "garage",
+              "at": 14.5,
+              "w": 3.6,
+              "h": 3.8,
+              "color": "#ebebe7"
+            },
+            {
+              "type": "window",
+              "at": 19.5,
+              "w": 1.1,
+              "h": 1.1,
+              "sill": 1.2,
+              "frame": "#ffffff",
+              "panes": 1
+            },
+            {
+              "type": "window",
+              "at": 5.5,
+              "w": 1.1,
+              "h": 0.9,
+              "sill": 4,
+              "frame": "#ffffff",
+              "panes": 1,
+              "count": 6,
+              "gap": 3.9
+            }
+          ]
+        },
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 26,
+              "w": 1.1,
+              "h": 0.9,
+              "sill": 4,
+              "frame": "#ffffff",
+              "panes": 1,
+              "count": 9,
+              "gap": 5.5
+            },
+            {
+              "type": "door",
+              "at": 44,
+              "w": 1.2,
+              "h": 2.3,
+              "sill": 0.3,
+              "color": "#f2f2f2"
+            },
+            {
+              "type": "window",
+              "at": 38,
+              "w": 1.1,
+              "h": 1.1,
+              "sill": 1.2,
+              "frame": "#ffffff",
+              "panes": 1,
+              "count": 2,
+              "gap": 11
+            }
+          ]
+        },
+        "back": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 25,
+              "w": 1.1,
+              "h": 0.9,
+              "sill": 4,
+              "frame": "#ffffff",
+              "panes": 1,
+              "count": 9,
+              "gap": 5.5
+            },
+            {
+              "type": "door",
+              "at": 12,
+              "w": 1.1,
+              "h": 2.2,
+              "sill": 0.3,
+              "color": "#f2f2f2"
+            },
+            {
+              "type": "window",
+              "at": 6,
+              "w": 1.1,
+              "h": 1.1,
+              "sill": 1.2,
+              "frame": "#ffffff",
+              "panes": 1,
+              "count": 2,
+              "gap": 11
+            }
+          ]
+        },
+        "left": {
+          "openings": [
+            {
+              "type": "garage",
+              "at": 14.5,
+              "w": 4,
+              "h": 4,
+              "color": "#ebebe7"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": 30.6,
+      "z": -3.65,
+      "w": 6.2,
+      "d": 29.1,
+      "height": 6.3,
+      "open": {
+        "postColor": "#8fb4e4",
+        "postSize": 0.3,
+        "postSpacing": 7,
+        "floor": "#a9a7a1"
+      },
+      "wall": "#a9c6ea",
+      "roof": {
+        "type": "gable",
+        "ridge": "x",
+        "pitch": 13,
+        "color": "#b7bcc2",
+        "material": "metal",
+        "overhang": 0.6,
+        "trim": "#2c5cb0",
+        "gutter": "#2c5cb0",
+        "gableColor": "#d6dadd"
+      }
+    },
+    {
+      "x": -18.9,
+      "z": 14.25,
+      "w": 29.6,
+      "d": 9.9,
+      "height": 4.2,
+      "open": {
+        "postColor": "#e2e2e2",
+        "postSize": 0.2,
+        "postSpacing": 5,
+        "floor": "#a9a7a1"
+      },
+      "wall": "#d9d9d9",
+      "roof": {
+        "type": "shed",
+        "slopeTo": "front",
+        "pitch": 6,
+        "color": "#3d63a8",
+        "material": "metal",
+        "overhang": 0.3
+      }
+    },
+    {
+      "x": -21.3,
+      "z": 11,
+      "w": 0.45,
+      "d": 0.2,
+      "height": 6.3,
+      "wall": "#93b3df",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": -21.3,
+      "z": -18.3,
+      "w": 0.45,
+      "d": 0.2,
+      "height": 6.3,
+      "wall": "#93b3df",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": -15.8,
+      "z": 11,
+      "w": 0.45,
+      "d": 0.2,
+      "height": 6.3,
+      "wall": "#93b3df",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": -15.8,
+      "z": -18.3,
+      "w": 0.45,
+      "d": 0.2,
+      "height": 6.3,
+      "wall": "#93b3df",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": -10.3,
+      "z": 11,
+      "w": 0.45,
+      "d": 0.2,
+      "height": 6.3,
+      "wall": "#93b3df",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": -10.3,
+      "z": -18.3,
+      "w": 0.45,
+      "d": 0.2,
+      "height": 6.3,
+      "wall": "#93b3df",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": -4.8,
+      "z": 11,
+      "w": 0.45,
+      "d": 0.2,
+      "height": 6.3,
+      "wall": "#93b3df",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": -4.8,
+      "z": -18.3,
+      "w": 0.45,
+      "d": 0.2,
+      "height": 6.3,
+      "wall": "#93b3df",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": 0.7,
+      "z": 11,
+      "w": 0.45,
+      "d": 0.2,
+      "height": 6.3,
+      "wall": "#93b3df",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": 0.7,
+      "z": -18.3,
+      "w": 0.45,
+      "d": 0.2,
+      "height": 6.3,
+      "wall": "#93b3df",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": 6.2,
+      "z": 11,
+      "w": 0.45,
+      "d": 0.2,
+      "height": 6.3,
+      "wall": "#93b3df",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": 6.2,
+      "z": -18.3,
+      "w": 0.45,
+      "d": 0.2,
+      "height": 6.3,
+      "wall": "#93b3df",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": 11.7,
+      "z": 11,
+      "w": 0.45,
+      "d": 0.2,
+      "height": 6.3,
+      "wall": "#93b3df",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": 11.7,
+      "z": -18.3,
+      "w": 0.45,
+      "d": 0.2,
+      "height": 6.3,
+      "wall": "#93b3df",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": 17.2,
+      "z": 11,
+      "w": 0.45,
+      "d": 0.2,
+      "height": 6.3,
+      "wall": "#93b3df",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": 17.2,
+      "z": -18.3,
+      "w": 0.45,
+      "d": 0.2,
+      "height": 6.3,
+      "wall": "#93b3df",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": 22.7,
+      "z": 11,
+      "w": 0.45,
+      "d": 0.2,
+      "height": 6.3,
+      "wall": "#93b3df",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": 22.7,
+      "z": -18.3,
+      "w": 0.45,
+      "d": 0.2,
+      "height": 6.3,
+      "wall": "#93b3df",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    }
+  ],
+  "chimneys": [
+    {
+      "x": -14,
+      "z": -2,
+      "h": 13.5,
+      "w": 0.4,
+      "d": 0.4,
+      "color": "#b5b5b5"
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          34.2,
+          -16
+        ],
+        [
+          44,
+          -16
+        ],
+        [
+          44,
+          12
+        ]
+      ],
+      "type": "mesh",
+      "height": 1.6,
+      "color": "#2f5a3e",
+      "pillarColor": "#2f5a3e",
+      "pillarSize": 0.08,
+      "pillarSpacing": 2.5,
+      "base": {
+        "height": 0.35,
+        "color": "#b3aea3"
+      },
+      "gates": [
+        {
+          "at": 22.5,
+          "w": 1.2,
+          "type": "mesh",
+          "color": "#2f5a3e"
+        }
+      ]
+    },
+    {
+      "points": [
+        [
+          37,
+          -21
+        ],
+        [
+          37,
+          -36
+        ]
+      ],
+      "type": "mesh",
+      "height": 1.6,
+      "color": "#2f5a3e",
+      "pillarColor": "#2f5a3e",
+      "pillarSize": 0.12,
+      "base": {
+        "height": 0.2,
+        "color": "#b3aea3"
+      },
+      "gates": [
+        {
+          "at": 7.5,
+          "w": 13,
+          "type": "mesh",
+          "color": "#2f5a3e"
+        }
+      ]
+    },
+    {
+      "points": [
+        [
+          44,
+          18
+        ],
+        [
+          44,
+          23.5
+        ],
+        [
+          -36,
+          23.5
+        ]
+      ],
+      "type": "mesh",
+      "height": 1.6,
+      "color": "#2f5a3e",
+      "pillarColor": "#2f5a3e",
+      "pillarSize": 0.08,
+      "pillarSpacing": 3,
+      "base": {
+        "height": 0.25,
+        "color": "#b3aea3"
+      },
+      "gates": [
+        {
+          "at": 9,
+          "w": 4,
+          "type": "mesh",
+          "color": "#2f5a3e"
+        }
+      ]
+    },
+    {
+      "points": [
+        [
+          36.5,
+          -15.5
+        ],
+        [
+          36.5,
+          8
+        ]
+      ],
+      "type": "hedge",
+      "height": 1.1,
+      "color": "#3b5a2e"
+    }
+  ],
+  "props": [
+    {
+      "type": "conifer",
+      "x": 41,
+      "z": -6,
+      "h": 13,
+      "r": 3.6,
+      "color": "#33502f"
+    }
+  ]
+}

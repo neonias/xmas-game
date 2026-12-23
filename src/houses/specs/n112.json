@@ -1,0 +1,23 @@
+{
+  "id": "n112",
+  "note": "Rear part of the n111 row (hidden behind n111 and trees in all photos): single-storey white wing, gable roof along the plot continuing n111's ridge, red-brown tiles.",
+  "photos": ["kasan-opposite.png"],
+  "blocks": [
+    {
+      "x": -0.3, "z": 0, "w": 7.8, "d": 17.7,
+      "floors": 1, "height": 2.9,
+      "plinth": { "height": 0.4, "color": "#9a968e" },
+      "wall": "#ebe9e2",
+      "roof": { "type": "gable", "ridge": "z", "pitch": 40, "color": "#9e5a42", "material": "tiles", "overhang": 0.45 },
+      "walls": {
+        "right": { "openings": [
+          { "type": "window", "at": 2.5, "w": 0.9, "h": 1.2, "sill": 1.0, "frame": "#ffffff", "count": 3, "gap": 3.4 },
+          { "type": "door", "at": 13.5, "w": 1.0, "h": 2.05, "color": "#5d4636" }
+        ] },
+        "left": { "openings": [
+          { "type": "window", "at": 4.0, "w": 0.8, "h": 0.8, "sill": 1.4, "frame": "#ffffff", "count": 2, "gap": 6 }
+        ] }
+      }
+    }
+  ]
+}

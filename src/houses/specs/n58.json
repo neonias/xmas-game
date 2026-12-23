@@ -1,0 +1,142 @@
+{
+  "id": "n58",
+  "note": "Far house on the street towards the cooperative farm (družstvo), only glimpsed at ~60 m beyond the yellow two-storey neighbour in crossroads-druzstvo-to-druzstvo; probably the single-storey beige house with a brown tiled hipped roof, white windows with flower boxes. Small notch at the front-left corner of the footprint ignored. Brown-pillared bar fence along the street.",
+  "photos": [
+    "crossroads-druzstvo-to-druzstvo.png"
+  ],
+  "blocks": [
+    {
+      "x": 0.1,
+      "z": 0,
+      "w": 11.6,
+      "d": 9.8,
+      "floors": 1,
+      "height": 3.4,
+      "plinth": {
+        "height": 0.6,
+        "color": "#9e988d"
+      },
+      "wall": "#dcd0b6",
+      "roof": {
+        "type": "hip",
+        "pitch": 34,
+        "color": "#74402f",
+        "material": "tiles",
+        "overhang": 0.45,
+        "trim": "#5e3426",
+        "gutter": "#7a4030"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 5.4,
+              "w": 1.2,
+              "h": 1.35,
+              "sill": 1.3,
+              "frame": "#f2f1ec",
+              "panes": 2,
+              "count": 3,
+              "gap": 3.2
+            },
+            {
+              "type": "door",
+              "at": 10.6,
+              "w": 1.0,
+              "h": 2.15,
+              "sill": 0.6,
+              "color": "#5a4334"
+            }
+          ]
+        },
+        "left": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 4.9,
+              "w": 1.2,
+              "h": 1.3,
+              "sill": 1.3,
+              "frame": "#f2f1ec",
+              "panes": 2,
+              "count": 2,
+              "gap": 4.0
+            }
+          ]
+        },
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 4.9,
+              "w": 1.2,
+              "h": 1.3,
+              "sill": 1.3,
+              "frame": "#f2f1ec",
+              "panes": 2,
+              "count": 2,
+              "gap": 4.0
+            }
+          ]
+        },
+        "back": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 5.8,
+              "w": 1.2,
+              "h": 1.3,
+              "sill": 1.3,
+              "frame": "#f2f1ec",
+              "panes": 2,
+              "count": 2,
+              "gap": 5.0
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "chimneys": [
+    {
+      "x": 1.0,
+      "z": 0.5,
+      "h": 7.4,
+      "w": 0.5,
+      "d": 0.5,
+      "color": "#b5a48c"
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          -8.0,
+          17.5
+        ],
+        [
+          8.5,
+          17.5
+        ]
+      ],
+      "type": "bars",
+      "height": 1.2,
+      "color": "#3a2e28",
+      "pillarColor": "#8a7a68",
+      "pillarSpacing": 3.0,
+      "base": {
+        "height": 0.3,
+        "color": "#b3aea4"
+      },
+      "gates": [
+        {
+          "at": 13.0,
+          "w": 3.0,
+          "type": "bars",
+          "color": "#3a2e28"
+        }
+      ]
+    }
+  ]
+}

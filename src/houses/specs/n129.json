@@ -1,0 +1,219 @@
+{
+  "id": "n129",
+  "note": "Corner house; its street facade faces the west road (local left wall). Two storeys, flat roof with a thick white fascia, red-brick-clad ground floor, salmon-pink upper floor with a full-width balcony (salmon bar railing). Dark wrought-iron fence with an X pattern on a concrete base, two tall pines in front and a cypress at the driveway.",
+  "photos": [
+    "shop-and-pub-opposite.png"
+  ],
+  "blocks": [
+    {
+      "x": 0,
+      "z": 0,
+      "w": 13.1,
+      "d": 13.0,
+      "floors": 2,
+      "height": 6.2,
+      "plinth": {
+        "height": 0.35,
+        "color": "#8c8780"
+      },
+      "accent": {
+        "height": 2.75,
+        "color": "#b0503e"
+      },
+      "wall": "#d98a7c",
+      "roof": {
+        "type": "flat",
+        "color": "#e9e7e2",
+        "overhang": 0.45,
+        "trim": "#f3f2ee",
+        "gutter": "#f3f2ee"
+      },
+      "walls": {
+        "left": {
+          "openings": [
+            {
+              "type": "door",
+              "at": 2.4,
+              "w": 1.5,
+              "h": 2.15,
+              "sill": 0.35,
+              "color": "#6a3a26",
+              "frame": "#5a3020"
+            },
+            {
+              "type": "window",
+              "at": 5.6,
+              "w": 2.0,
+              "h": 1.1,
+              "sill": 1.1,
+              "frame": "#4a2c20",
+              "panes": 3
+            },
+            {
+              "type": "garage",
+              "at": 10.6,
+              "w": 2.4,
+              "h": 2.15,
+              "sill": 0.35,
+              "color": "#6a3a26"
+            },
+            {
+              "type": "window",
+              "at": 1.9,
+              "w": 1.0,
+              "h": 1.3,
+              "sill": 0.9,
+              "floor": 1,
+              "frame": "#ffffff"
+            },
+            {
+              "type": "french",
+              "at": 5.6,
+              "w": 2.2,
+              "h": 2.1,
+              "sill": 0.15,
+              "floor": 1,
+              "frame": "#ffffff"
+            },
+            {
+              "type": "french",
+              "at": 10.3,
+              "w": 1.9,
+              "h": 2.1,
+              "sill": 0.15,
+              "floor": 1,
+              "frame": "#ffffff"
+            }
+          ]
+        },
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 4.0,
+              "w": 1.4,
+              "h": 1.3,
+              "frame": "#ffffff",
+              "count": 2,
+              "gap": 5,
+              "floor": 1
+            },
+            {
+              "type": "window",
+              "at": 4.0,
+              "w": 1.4,
+              "h": 1.3,
+              "frame": "#4a2c20",
+              "count": 2,
+              "gap": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": -7.1,
+      "z": 0.3,
+      "w": 1.1,
+      "d": 12.2,
+      "base": 3.95,
+      "height": 0.05,
+      "plinth": {
+        "height": 0,
+        "color": "#c4655a"
+      },
+      "wall": "#d98a7c",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          -13.5,
+          -20
+        ],
+        [
+          -13.5,
+          2.5
+        ]
+      ],
+      "type": "bars",
+      "height": 1.35,
+      "color": "#2a2a2a",
+      "pillarColor": "#4a3a30",
+      "pillarSpacing": 3.0,
+      "base": {
+        "height": 0.45,
+        "color": "#b9b4a8"
+      }
+    },
+    {
+      "points": [
+        [
+          -13.5,
+          2.5
+        ],
+        [
+          -13.5,
+          9.0
+        ],
+        [
+          -8,
+          10.5
+        ]
+      ],
+      "type": "bars",
+      "height": 1.35,
+      "color": "#2a2a2a",
+      "pillarColor": "#4a3a30",
+      "pillarSpacing": 3.0,
+      "base": {
+        "height": 0.45,
+        "color": "#b9b4a8"
+      },
+      "gates": [
+        {
+          "at": 3.4,
+          "w": 3.6,
+          "color": "#2a2a2a"
+        }
+      ]
+    }
+  ],
+  "props": [
+    {
+      "type": "tree",
+      "x": -16,
+      "z": -12,
+      "h": 15,
+      "r": 3.2,
+      "color": "#2f4a2a"
+    },
+    {
+      "type": "tree",
+      "x": -15,
+      "z": -4.5,
+      "h": 15,
+      "r": 3.2,
+      "color": "#2f4a2a"
+    },
+    {
+      "type": "conifer",
+      "x": -11.5,
+      "z": 9.0,
+      "h": 8,
+      "r": 1.9
+    },
+    {
+      "type": "dish",
+      "x": -6.7,
+      "z": 1.5,
+      "h": 4.6,
+      "face": -90
+    }
+  ]
+}

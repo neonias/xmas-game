@@ -1,0 +1,278 @@
+{
+  "id": "n190",
+  "note": "Modern cubic two-storey house with flat roofs behind a grey split-block wall. Left: white volume (slightly lower, set back) with a square window on each floor and a narrow slit window upper right; right: wider anthracite-grey volume with two square windows upstairs, the entrance (white jamb) at its left and a window downstairs. All window frames anthracite. Street wall of light grey concrete blocks ~1.7 m, wide anthracite sliding gate with thin silver strips on the left, anthracite pedestrian gate on the right; gravel verge. Large dark conifers on the right of the plot (towards no. 82).",
+  "photos": [
+    "villa-front.png",
+    "old-bytovka-road-left.png"
+  ],
+  "blocks": [
+    {
+      "x": 1.7,
+      "z": 0.0,
+      "w": 6.9,
+      "d": 13.4,
+      "floors": 2,
+      "height": 6.6,
+      "plinth": {
+        "height": 0.25,
+        "color": "#4b4c50"
+      },
+      "wall": "#5c5d62",
+      "roof": {
+        "type": "flat",
+        "color": "#3f4043",
+        "material": "plain",
+        "overhang": 0.06,
+        "trim": "#4a4b4f"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "door",
+              "at": 1.15,
+              "w": 1.05,
+              "h": 2.25,
+              "sill": 0.1,
+              "color": "#2f3033"
+            },
+            {
+              "type": "vent",
+              "at": 1.95,
+              "w": 0.45,
+              "h": 2.4,
+              "sill": 0.05,
+              "color": "#efeeea"
+            },
+            {
+              "type": "window",
+              "at": 4.8,
+              "w": 1.25,
+              "h": 1.35,
+              "sill": 0.95,
+              "frame": "#35373b",
+              "panes": 1
+            },
+            {
+              "type": "window",
+              "at": 2.2,
+              "w": 1.15,
+              "h": 1.3,
+              "sill": 3.85,
+              "frame": "#35373b",
+              "panes": 1
+            },
+            {
+              "type": "window",
+              "at": 5.0,
+              "w": 1.2,
+              "h": 1.3,
+              "sill": 3.85,
+              "frame": "#35373b",
+              "panes": 1
+            }
+          ]
+        },
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 4.0,
+              "w": 1.2,
+              "h": 1.3,
+              "sill": 3.85,
+              "frame": "#35373b",
+              "panes": 1
+            },
+            {
+              "type": "window",
+              "at": 9.0,
+              "w": 1.2,
+              "h": 1.3,
+              "sill": 0.95,
+              "frame": "#35373b",
+              "panes": 1
+            }
+          ]
+        },
+        "back": {
+          "openings": [
+            {
+              "type": "french",
+              "at": 3.0,
+              "w": 2.4,
+              "h": 2.2,
+              "frame": "#35373b"
+            },
+            {
+              "type": "window",
+              "at": 3.0,
+              "w": 1.2,
+              "h": 1.3,
+              "sill": 3.85,
+              "frame": "#35373b",
+              "panes": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": -3.4,
+      "z": 2.55,
+      "w": 3.6,
+      "d": 6.3,
+      "floors": 2,
+      "height": 6.3,
+      "plinth": {
+        "height": 0.25,
+        "color": "#9a9a98"
+      },
+      "wall": "#f1f0ec",
+      "roof": {
+        "type": "flat",
+        "color": "#4a4a4a",
+        "material": "plain",
+        "overhang": 0.06,
+        "trim": "#dcdbd6"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 1.6,
+              "w": 1.15,
+              "h": 1.25,
+              "sill": 0.95,
+              "frame": "#35373b",
+              "panes": 1
+            },
+            {
+              "type": "window",
+              "at": 1.6,
+              "w": 1.15,
+              "h": 1.25,
+              "sill": 3.85,
+              "frame": "#35373b",
+              "panes": 1
+            },
+            {
+              "type": "window",
+              "at": 3.15,
+              "w": 0.35,
+              "h": 0.75,
+              "sill": 4.2,
+              "frame": "#35373b",
+              "panes": 1
+            }
+          ]
+        },
+        "left": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 3.2,
+              "w": 0.9,
+              "h": 1.2,
+              "sill": 3.9,
+              "frame": "#35373b",
+              "panes": 1
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "chimneys": [
+    {
+      "x": -2.4,
+      "z": 0.8,
+      "h": 6.9,
+      "w": 0.6,
+      "d": 0.6,
+      "color": "#4f5054"
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          -16.0,
+          13.4
+        ],
+        [
+          7.9,
+          13.4
+        ]
+      ],
+      "type": "wall",
+      "height": 1.7,
+      "color": "#bdbcb5",
+      "gates": [
+        {
+          "at": 6.35,
+          "w": 5.3,
+          "type": "slats",
+          "color": "#3a3f47"
+        },
+        {
+          "at": 17.8,
+          "w": 1.0,
+          "type": "solid",
+          "color": "#3a3f47"
+        }
+      ]
+    },
+    {
+      "points": [
+        [
+          7.9,
+          13.4
+        ],
+        [
+          9.7,
+          13.4
+        ]
+      ],
+      "type": "mesh",
+      "height": 1.5,
+      "color": "#3f7a52",
+      "pillarColor": "#a29d92",
+      "pillarSize": 0.3
+    }
+  ],
+  "props": [
+    {
+      "type": "conifer",
+      "x": 7.6,
+      "z": 6.2,
+      "h": 8.5,
+      "r": 2.6,
+      "color": "#2e4a2f"
+    },
+    {
+      "type": "conifer",
+      "x": 10.2,
+      "z": 3.0,
+      "h": 9.5,
+      "r": 2.8,
+      "color": "#2b452c"
+    },
+    {
+      "type": "conifer",
+      "x": 11.0,
+      "z": 8.6,
+      "h": 7.5,
+      "r": 2.2,
+      "color": "#34502f"
+    },
+    {
+      "type": "pole",
+      "x": -0.9,
+      "z": 14.2,
+      "h": 10.5,
+      "color": "#a6a5a0"
+    }
+  ]
+}

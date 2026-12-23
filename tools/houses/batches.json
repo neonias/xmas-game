@@ -1,0 +1,3018 @@
+[
+ {
+  "batch": 1,
+  "photos": [
+   "certik.png",
+   "certik-2.png",
+   "certik-home.png",
+   "home-front.png",
+   "home-opposite.png"
+  ],
+  "buildings": [
+   {
+    "id": "n186",
+    "number": "186",
+    "kind": "yes",
+    "area": 198.46,
+    "frame": {
+     "x": -32.14,
+     "z": -50.01,
+     "yaw": -2.0301,
+     "width": 14.77,
+     "depth": 13.79
+    },
+    "local": [
+     [
+      0.81,
+      -6.87
+     ],
+     [
+      0.82,
+      -5.33
+     ],
+     [
+      3.31,
+      -5.34
+     ],
+     [
+      3.28,
+      -6.64
+     ],
+     [
+      7.36,
+      -6.64
+     ],
+     [
+      7.38,
+      6.9
+     ],
+     [
+      -7.38,
+      6.9
+     ],
+     [
+      -7.38,
+      -6.9
+     ]
+    ],
+    "bestPhotos": [
+     "home-opposite.png (53 m, 5\u00b0 off centre)",
+     "certik.png (53 m, 16\u00b0 off centre)",
+     "home-opposite-2.png (52 m, 42\u00b0 off centre)",
+     "certik-2.png (49 m, 51\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "w60978681",
+    "number": null,
+    "kind": "yes",
+    "area": 54.06,
+    "frame": {
+     "x": -59.69,
+     "z": -24.19,
+     "yaw": -0.4415,
+     "width": 4.88,
+     "depth": 11.46
+    },
+    "local": [
+     [
+      2.44,
+      -2.93
+     ],
+     [
+      2.27,
+      5.47
+     ],
+     [
+      -2.44,
+      5.73
+     ],
+     [
+      -2.44,
+      -5.54
+     ],
+     [
+      2.42,
+      -5.73
+     ]
+    ],
+    "bestPhotos": [
+     "certik.png (18 m, 22\u00b0 off centre)",
+     "certik-2.png (15 m, 31\u00b0 off centre)",
+     "home-opposite.png (21 m, 22\u00b0 off centre)",
+     "home-opposite-2.png (43 m, 4\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n39",
+    "number": "39",
+    "kind": "yes",
+    "area": 95.66,
+    "frame": {
+     "x": -75.49,
+     "z": -23.01,
+     "yaw": -0.4031,
+     "width": 11.91,
+     "depth": 8.91
+    },
+    "local": [
+     [
+      -5.95,
+      4.1
+     ],
+     [
+      -5.95,
+      -4.31
+     ],
+     [
+      3.98,
+      -4.45
+     ],
+     [
+      3.75,
+      -0.99
+     ],
+     [
+      5.95,
+      -1.01
+     ],
+     [
+      5.78,
+      4.45
+     ]
+    ],
+    "bestPhotos": [
+     "certik.png (10 m, 14\u00b0 off centre)",
+     "certik-2.png (14 m, 12\u00b0 off centre)",
+     "home-opposite.png (23 m, 54\u00b0 off centre)",
+     "home-opposite-2.png (51 m, 9\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n40",
+    "number": "40",
+    "kind": "yes",
+    "area": 152.77,
+    "frame": {
+     "x": -53.83,
+     "z": -16.23,
+     "yaw": -0.4572,
+     "width": 12.9,
+     "depth": 15.28
+    },
+    "local": [
+     [
+      -6.38,
+      -7.53
+     ],
+     [
+      0.16,
+      -7.64
+     ],
+     [
+      0.41,
+      -0.74
+     ],
+     [
+      6.45,
+      -0.71
+     ],
+     [
+      6.45,
+      7.53
+     ],
+     [
+      -6.45,
+      7.64
+     ],
+     [
+      -6.41,
+      0.88
+     ]
+    ],
+    "bestPhotos": [
+     "home-opposite.png (13 m, 4\u00b0 off centre)",
+     "home-opposite-2.png (29 m, 3\u00b0 off centre)",
+     "certik.png (17 m, 44\u00b0 off centre)",
+     "certik-home.png (19 m, 43\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n168",
+    "number": "168",
+    "kind": "yes",
+    "area": 147.71,
+    "frame": {
+     "x": -102.14,
+     "z": 59.08,
+     "yaw": 2.7066,
+     "width": 10.86,
+     "depth": 16.08
+    },
+    "local": [
+     [
+      -0.74,
+      -8.04
+     ],
+     [
+      0.74,
+      -7.99
+     ],
+     [
+      1.81,
+      -6.84
+     ],
+     [
+      5.43,
+      -6.88
+     ],
+     [
+      5.43,
+      8.04
+     ],
+     [
+      -2.87,
+      7.99
+     ],
+     [
+      -2.86,
+      1.35
+     ],
+     [
+      -5.43,
+      1.36
+     ],
+     [
+      -5.43,
+      -6.92
+     ],
+     [
+      -1.84,
+      -6.95
+     ]
+    ],
+    "bestPhotos": [
+     "home-front.png (64 m, 11\u00b0 off centre)"
+    ]
+   }
+  ]
+ },
+ {
+  "batch": 2,
+  "photos": [
+   "home-2.png",
+   "home-opposite-2.png",
+   "harry-1.png",
+   "harry-front.png",
+   "harry-opposite.png",
+   "behind-harry.png",
+   "behind-harry-2.png",
+   "gulovci.png",
+   "gulovci-front.png",
+   "urad-1.png"
+  ],
+  "buildings": [
+   {
+    "id": "n41",
+    "number": "41",
+    "kind": "yes",
+    "area": 104.54,
+    "frame": {
+     "x": -30.63,
+     "z": -5.9,
+     "yaw": -0.4525,
+     "width": 8.7,
+     "depth": 15.57
+    },
+    "local": [
+     [
+      -4.35,
+      -7.74
+     ],
+     [
+      0.41,
+      -7.79
+     ],
+     [
+      0.46,
+      -0.35
+     ],
+     [
+      4.35,
+      -0.31
+     ],
+     [
+      4.28,
+      7.48
+     ],
+     [
+      -4.35,
+      7.79
+     ]
+    ],
+    "bestPhotos": [
+     "home-opposite-2.png (9 m, 41\u00b0 off centre)",
+     "harry-opposite.png (18 m, 36\u00b0 off centre)",
+     "home-opposite.png (23 m, 51\u00b0 off centre)",
+     "certik-home.png (43 m, 23\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n185",
+    "number": "185",
+    "kind": "yes",
+    "area": 101.6,
+    "frame": {
+     "x": -32.52,
+     "z": 30.43,
+     "yaw": 2.6686,
+     "width": 12.41,
+     "depth": 8.27
+    },
+    "local": [
+     [
+      6.13,
+      -4.13
+     ],
+     [
+      6.2,
+      4.13
+     ],
+     [
+      -6.2,
+      4.13
+     ],
+     [
+      -6.18,
+      -4.04
+     ]
+    ],
+    "bestPhotos": [
+     "harry-front.png (13 m, 14\u00b0 off centre)",
+     "harry-1.png (11 m, 50\u00b0 off centre)",
+     "certik-home.png (54 m, 14\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n42",
+    "number": "42",
+    "kind": "yes",
+    "area": 132.8,
+    "frame": {
+     "x": -4.6,
+     "z": 4.34,
+     "yaw": -0.4486,
+     "width": 6.91,
+     "depth": 19.62
+    },
+    "local": [
+     [
+      -3.45,
+      -9.54
+     ],
+     [
+      3.45,
+      -9.81
+     ],
+     [
+      3.41,
+      9.42
+     ],
+     [
+      -3.45,
+      9.81
+     ]
+    ],
+    "bestPhotos": [
+     "behind-harry-2.png (12 m, 30\u00b0 off centre)",
+     "harry-opposite.png (15 m, 30\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n43",
+    "number": "43",
+    "kind": "yes",
+    "area": 94.97,
+    "frame": {
+     "x": 21.5,
+     "z": 22.39,
+     "yaw": -0.4423,
+     "width": 11.85,
+     "depth": 8.71
+    },
+    "local": [
+     [
+      -5.93,
+      -4.29
+     ],
+     [
+      5.72,
+      -4.35
+     ],
+     [
+      5.93,
+      0.43
+     ],
+     [
+      4.06,
+      0.49
+     ],
+     [
+      4.08,
+      4.35
+     ],
+     [
+      -5.93,
+      4.33
+     ]
+    ],
+    "bestPhotos": [
+     "gulovci.png (11 m, 37\u00b0 off centre)",
+     "gulovci-front.png (12 m, 34\u00b0 off centre)",
+     "behind-harry-2.png (20 m, 49\u00b0 off centre)",
+     "behind-harry.png (27 m, 39\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n44",
+    "number": "44",
+    "kind": "office",
+    "area": 366.01,
+    "frame": {
+     "x": 56.93,
+     "z": 35.54,
+     "yaw": 1.1641,
+     "width": 21.12,
+     "depth": 18.85
+    },
+    "local": [
+     [
+      -7.97,
+      9.43
+     ],
+     [
+      -8,
+      5.93
+     ],
+     [
+      -10.52,
+      5.94
+     ],
+     [
+      -10.56,
+      -3.39
+     ],
+     [
+      -7.4,
+      -3.4
+     ],
+     [
+      -7.43,
+      -9.43
+     ],
+     [
+      10.49,
+      -9.42
+     ],
+     [
+      10.56,
+      5.94
+     ],
+     [
+      9.39,
+      8.19
+     ],
+     [
+      8.32,
+      9.43
+     ]
+    ],
+    "bestPhotos": [
+     "urad-1.png (11 m, 30\u00b0 off centre)",
+     "urad-front.png (13 m, 45\u00b0 off centre)",
+     "gulovci.png (39 m, 2\u00b0 off centre)",
+     "gulovci-front.png (23 m, 53\u00b0 off centre)"
+    ]
+   }
+  ]
+ },
+ {
+  "batch": 3,
+  "photos": [
+   "urad-2.png",
+   "urad-front.png",
+   "pj-1.png",
+   "pj-2.png",
+   "pj-front.png"
+  ],
+  "buildings": [
+   {
+    "id": "n46",
+    "number": "46",
+    "kind": "place_of_worship",
+    "area": 146.16,
+    "frame": {
+     "x": 128.8,
+     "z": 28.87,
+     "yaw": 1.339,
+     "width": 19.54,
+     "depth": 9.25
+    },
+    "local": [
+     [
+      9.77,
+      4.63
+     ],
+     [
+      -9.77,
+      4.63
+     ],
+     [
+      -9.43,
+      -2.85
+     ],
+     [
+      4.68,
+      -2.08
+     ],
+     [
+      4.92,
+      -4.63
+     ],
+     [
+      9.39,
+      -4.52
+     ]
+    ],
+    "bestPhotos": [
+     "pj-front.png (54 m, 18\u00b0 off centre)",
+     "church-up-hill.png (59 m, 7\u00b0 off centre)",
+     "pj-1.png (62 m, 20\u00b0 off centre)",
+     "urad-front.png (64 m, 35\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "w60978549",
+    "number": null,
+    "kind": "yes",
+    "area": 540.43,
+    "frame": {
+     "x": 94.49,
+     "z": 40.15,
+     "yaw": -2.0019,
+     "width": 22.04,
+     "depth": 42.22
+    },
+    "local": [
+     [
+      1.95,
+      -8.94
+     ],
+     [
+      1.93,
+      12.59
+     ],
+     [
+      11.02,
+      12.63
+     ],
+     [
+      11.02,
+      21.11
+     ],
+     [
+      -9.2,
+      21.03
+     ],
+     [
+      -9.2,
+      13.07
+     ],
+     [
+      -11.02,
+      13.06
+     ],
+     [
+      -11.01,
+      7.45
+     ],
+     [
+      -9.24,
+      7.46
+     ],
+     [
+      -9.2,
+      -14.61
+     ],
+     [
+      -4.06,
+      -21.04
+     ],
+     [
+      1.94,
+      -21.11
+     ]
+    ],
+    "bestPhotos": [
+     "pj-front.png (24 m, 7\u00b0 off centre)",
+     "urad-front.png (19 m, 29\u00b0 off centre)",
+     "pj-1.png (20 m, 29\u00b0 off centre)",
+     "urad-1.png (34 m, 8\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n45",
+    "number": "45",
+    "kind": "yes",
+    "area": 235.76,
+    "frame": {
+     "x": 103.31,
+     "z": 57.01,
+     "yaw": 1.1429,
+     "width": 19.39,
+     "depth": 12.18
+    },
+    "local": [
+     [
+      -9.67,
+      6.09
+     ],
+     [
+      -9.7,
+      -6.09
+     ],
+     [
+      9.7,
+      -6.09
+     ],
+     [
+      9.67,
+      6.08
+     ]
+    ],
+    "bestPhotos": [
+     "pj-front.png (14 m, 30\u00b0 off centre)",
+     "pj-1.png (28 m, 1\u00b0 off centre)",
+     "church-up-hill.png (25 m, 30\u00b0 off centre)",
+     "urad-2.png (52 m, 16\u00b0 off centre)"
+    ]
+   }
+  ]
+ },
+ {
+  "batch": 4,
+  "photos": [
+   "pj-opposite.png",
+   "busstop-1.png",
+   "busstop-down-the-hill.png",
+   "church-up-hill.png",
+   "shop-and-pub.png"
+  ],
+  "buildings": [
+   {
+    "id": "n70",
+    "number": "70",
+    "kind": "yes",
+    "area": 349.29,
+    "frame": {
+     "x": 167.04,
+     "z": 51.11,
+     "yaw": -2.1292,
+     "width": 15.35,
+     "depth": 32.73
+    },
+    "local": [
+     [
+      -7.68,
+      -15.85
+     ],
+     [
+      1.55,
+      -16.37
+     ],
+     [
+      1.44,
+      7.55
+     ],
+     [
+      7.68,
+      7.72
+     ],
+     [
+      7.33,
+      16.37
+     ],
+     [
+      -7.68,
+      16.23
+     ]
+    ],
+    "bestPhotos": [
+     "church-up-hill.png (63 m, 28\u00b0 off centre)",
+     "busstop-1.png (61 m, 54\u00b0 off centre)",
+     "pj-2.png (70 m, 38\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n71",
+    "number": "71",
+    "kind": "yes",
+    "area": 115.21,
+    "frame": {
+     "x": 145.83,
+     "z": 63.15,
+     "yaw": -2.0462,
+     "width": 10.14,
+     "depth": 12.8
+    },
+    "local": [
+     [
+      -5.07,
+      6.4
+     ],
+     [
+      -4.91,
+      -6.4
+     ],
+     [
+      1.19,
+      -6.34
+     ],
+     [
+      1.44,
+      -2.85
+     ],
+     [
+      5.06,
+      -2.87
+     ],
+     [
+      5.07,
+      6.4
+     ]
+    ],
+    "bestPhotos": [
+     "church-up-hill.png (44 m, 27\u00b0 off centre)",
+     "busstop-1.png (43 m, 53\u00b0 off centre)",
+     "pj-2.png (55 m, 32\u00b0 off centre)",
+     "pj-front.png (57 m, 52\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n72",
+    "number": "72",
+    "kind": "yes",
+    "area": 117.11,
+    "frame": {
+     "x": 143.64,
+     "z": 85.16,
+     "yaw": -2.0195,
+     "width": 5.52,
+     "depth": 21.34
+    },
+    "local": [
+     [
+      -2.76,
+      -10.45
+     ],
+     [
+      2.76,
+      -10.67
+     ],
+     [
+      2.76,
+      10.65
+     ],
+     [
+      -2.76,
+      10.67
+     ]
+    ],
+    "bestPhotos": [
+     "busstop-1.png (33 m, 27\u00b0 off centre)",
+     "church-up-hill.png (30 m, 51\u00b0 off centre)",
+     "pj-2.png (51 m, 12\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "w1085980062",
+    "number": null,
+    "kind": "shelter",
+    "area": 12.52,
+    "frame": {
+     "x": 114.1,
+     "z": 94.57,
+     "yaw": -2.9437,
+     "width": 2.56,
+     "depth": 4.9
+    },
+    "local": [
+     [
+      1.28,
+      2.45
+     ],
+     [
+      -1.28,
+      2.44
+     ],
+     [
+      -1.28,
+      -2.45
+     ],
+     [
+      1.28,
+      -2.45
+     ]
+    ],
+    "bestPhotos": [
+     "busstop-1.png (14 m, 6\u00b0 off centre)",
+     "busstop-down-the-hill.png (5 m, 47\u00b0 off centre)",
+     "pj-opposite.png (23 m, 31\u00b0 off centre)",
+     "pj-2.png (37 m, 13\u00b0 off centre)"
+    ]
+   }
+  ]
+ },
+ {
+  "batch": 5,
+  "photos": [
+   "shop-and-pub-opposite.png",
+   "shop-and-pub-front.png",
+   "opo-front.png",
+   "katka-front.png",
+   "peto-front.png"
+  ],
+  "buildings": [
+   {
+    "id": "n129",
+    "number": "129",
+    "kind": "yes",
+    "area": 170.83,
+    "frame": {
+     "x": 84.96,
+     "z": 92.74,
+     "yaw": 2.6734,
+     "width": 13.11,
+     "depth": 13.07
+    },
+    "local": [
+     [
+      -6.52,
+      -6.53
+     ],
+     [
+      6.55,
+      -6.53
+     ],
+     [
+      6.53,
+      6.53
+     ],
+     [
+      -6.55,
+      6.53
+     ]
+    ],
+    "bestPhotos": [
+     "shop-and-pub-opposite.png (22 m, 12\u00b0 off centre)",
+     "pj-opposite.png (17 m, 41\u00b0 off centre)",
+     "urad-2.png (52 m, 23\u00b0 off centre)",
+     "urad-1.png (59 m, 42\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n128",
+    "number": "128",
+    "kind": "yes",
+    "area": 300.04,
+    "frame": {
+     "x": 51.47,
+     "z": 123.15,
+     "yaw": 1.2169,
+     "width": 25.81,
+     "depth": 11.66
+    },
+    "local": [
+     [
+      -12.9,
+      -5.83
+     ],
+     [
+      12.85,
+      -5.83
+     ],
+     [
+      12.9,
+      5.83
+     ],
+     [
+      -12.86,
+      5.8
+     ]
+    ],
+    "bestPhotos": [
+     "opo-front.png (44 m, 4\u00b0 off centre)",
+     "shop-and-pub-opposite.png (42 m, 47\u00b0 off centre)",
+     "peto-opposite.png (48 m, 47\u00b0 off centre)",
+     "busstop-down-the-hill.png (55 m, 43\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n73",
+    "number": "73",
+    "kind": "yes",
+    "area": 199.65,
+    "frame": {
+     "x": 122.21,
+     "z": 127.97,
+     "yaw": 1.2665,
+     "width": 18.84,
+     "depth": 10.68
+    },
+    "local": [
+     [
+      -9.42,
+      5.34
+     ],
+     [
+      -9.31,
+      -5.34
+     ],
+     [
+      9.41,
+      -5.24
+     ],
+     [
+      9.42,
+      5.34
+     ]
+    ],
+    "bestPhotos": [
+     "shop-and-pub-front.png (18 m, 2\u00b0 off centre)",
+     "shop-and-pub.png (19 m, 8\u00b0 off centre)",
+     "busstop-down-the-hill.png (31 m, 33\u00b0 off centre)",
+     "busstop-1.png (38 m, 36\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "w60978730",
+    "number": null,
+    "kind": "yes",
+    "area": 65.8,
+    "frame": {
+     "x": 155.32,
+     "z": 129.05,
+     "yaw": -1.9095,
+     "width": 13.89,
+     "depth": 4.75
+    },
+    "local": [
+     [
+      6.94,
+      -2.37
+     ],
+     [
+      6.94,
+      2.37
+     ],
+     [
+      -6.94,
+      2.36
+     ],
+     [
+      -6.94,
+      -2.37
+     ]
+    ],
+    "bestPhotos": [
+     "shop-and-pub-front.png (51 m, 9\u00b0 off centre)",
+     "shop-and-pub.png (53 m, 17\u00b0 off centre)",
+     "busstop-1.png (66 m, 11\u00b0 off centre)",
+     "katka-front.png (65 m, 44\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "w1189404100",
+    "number": null,
+    "kind": "yes",
+    "area": 141.7,
+    "frame": {
+     "x": 120.89,
+     "z": 169.48,
+     "yaw": -1.9141,
+     "width": 9.02,
+     "depth": 17.25
+    },
+    "local": [
+     [
+      -4.48,
+      -4.5
+     ],
+     [
+      -3.46,
+      -4.49
+     ],
+     [
+      -3.47,
+      -8.63
+     ],
+     [
+      3.5,
+      -8.63
+     ],
+     [
+      3.47,
+      -4.45
+     ],
+     [
+      4.51,
+      -4.44
+     ],
+     [
+      4.51,
+      8.63
+     ],
+     [
+      0.37,
+      8.62
+     ],
+     [
+      0.36,
+      7.56
+     ],
+     [
+      -4.51,
+      7.57
+     ]
+    ],
+    "bestPhotos": [
+     "katka-front.png (25 m, 1\u00b0 off centre)",
+     "peto-front.png (25 m, 23\u00b0 off centre)",
+     "shop-and-pub-front.png (42 m, 52\u00b0 off centre)",
+     "shop-and-pub.png (55 m, 36\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n75",
+    "number": "75",
+    "kind": "yes",
+    "area": 119.45,
+    "frame": {
+     "x": 105.98,
+     "z": 177.07,
+     "yaw": -1.9677,
+     "width": 10.24,
+     "depth": 12.19
+    },
+    "local": [
+     [
+      5.12,
+      6.09
+     ],
+     [
+      -4.44,
+      6.07
+     ],
+     [
+      -5.12,
+      -6.09
+     ],
+     [
+      5.12,
+      -5.88
+     ]
+    ],
+    "bestPhotos": [
+     "peto-front.png (15 m, 3\u00b0 off centre)",
+     "katka-front.png (18 m, 30\u00b0 off centre)",
+     "shop-and-pub.png (62 m, 50\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n76",
+    "number": "76",
+    "kind": "yes",
+    "area": 83.2,
+    "frame": {
+     "x": 97.18,
+     "z": 193.3,
+     "yaw": -1.9336,
+     "width": 11,
+     "depth": 7.57
+    },
+    "local": [
+     [
+      5.48,
+      -3.79
+     ],
+     [
+      5.5,
+      3.79
+     ],
+     [
+      -5.49,
+      3.78
+     ],
+     [
+      -5.5,
+      -3.79
+     ]
+    ],
+    "bestPhotos": [
+     "peto-front.png (19 m, 43\u00b0 off centre)"
+    ]
+   }
+  ]
+ },
+ {
+  "batch": 6,
+  "photos": [
+   "peto-opposite.png",
+   "bytovka-front.png",
+   "bytovka-opposite.png",
+   "bytovka-uphill.png",
+   "bridge-uphill.png"
+  ],
+  "buildings": [
+   {
+    "id": "w60978644",
+    "number": null,
+    "kind": "yes",
+    "area": 267.11,
+    "frame": {
+     "x": 29.63,
+     "z": 149.4,
+     "yaw": 1.1738,
+     "width": 11.56,
+     "depth": 23.65
+    },
+    "local": [
+     [
+      5.78,
+      11.83
+     ],
+     [
+      -5.77,
+      11.29
+     ],
+     [
+      -5.78,
+      -11.29
+     ],
+     [
+      5.78,
+      -11.83
+     ]
+    ],
+    "bestPhotos": [
+     "peto-opposite.png (49 m, 13\u00b0 off centre)",
+     "opo-front.png (54 m, 25\u00b0 off centre)",
+     "bytovka-opposite.png (67 m, 49\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n127",
+    "number": "127",
+    "kind": "yes",
+    "area": 141.89,
+    "frame": {
+     "x": 61.44,
+     "z": 159.6,
+     "yaw": 1.1197,
+     "width": 9.41,
+     "depth": 15.5
+    },
+    "local": [
+     [
+      -4.7,
+      -7.75
+     ],
+     [
+      4.7,
+      -7.74
+     ],
+     [
+      4.7,
+      7.59
+     ],
+     [
+      -4.3,
+      7.75
+     ]
+    ],
+    "bestPhotos": [
+     "peto-opposite.png (20 m, 19\u00b0 off centre)",
+     "opo-front.png (31 m, 46\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n126",
+    "number": "126",
+    "kind": "yes",
+    "area": 85.74,
+    "frame": {
+     "x": 58.47,
+     "z": 181.84,
+     "yaw": 1.1894,
+     "width": 11.77,
+     "depth": 8.91
+    },
+    "local": [
+     [
+      -3.45,
+      4.46
+     ],
+     [
+      -3.41,
+      -1.62
+     ],
+     [
+      -5.88,
+      -1.7
+     ],
+     [
+      -5.79,
+      -3.49
+     ],
+     [
+      -3.67,
+      -3.53
+     ],
+     [
+      -3.7,
+      -4.46
+     ],
+     [
+      5.79,
+      -4.13
+     ],
+     [
+      5.88,
+      4.46
+     ]
+    ],
+    "bestPhotos": [
+     "peto-opposite.png (22 m, 28\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n125",
+    "number": "125",
+    "kind": "yes",
+    "area": 106.04,
+    "frame": {
+     "x": 49.66,
+     "z": 197.17,
+     "yaw": 1.1684,
+     "width": 10.73,
+     "depth": 11.67
+    },
+    "local": [
+     [
+      5.36,
+      5.83
+     ],
+     [
+      -5.36,
+      5.83
+     ],
+     [
+      -5.03,
+      -5.64
+     ],
+     [
+      -0.34,
+      -5.83
+     ],
+     [
+      -0.25,
+      -2.97
+     ],
+     [
+      5.23,
+      -3.03
+     ]
+    ],
+    "bestPhotos": [
+     "bytovka-opposite.png (24 m, 30\u00b0 off centre)",
+     "peto-opposite.png (36 m, 44\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n124",
+    "number": "124",
+    "kind": "yes",
+    "area": 180.11,
+    "frame": {
+     "x": 36.86,
+     "z": 214.58,
+     "yaw": 1.1795,
+     "width": 11.65,
+     "depth": 20.07
+    },
+    "local": [
+     [
+      5.83,
+      10.02
+     ],
+     [
+      -2.99,
+      10.03
+     ],
+     [
+      -2.96,
+      6.5
+     ],
+     [
+      -5.83,
+      6.51
+     ],
+     [
+      -5.79,
+      -4.68
+     ],
+     [
+      2.3,
+      -4.65
+     ],
+     [
+      2.23,
+      -10.02
+     ],
+     [
+      5.83,
+      -10.03
+     ]
+    ],
+    "bestPhotos": [
+     "bytovka-opposite.png (26 m, 5\u00b0 off centre)",
+     "peto-opposite.png (55 m, 50\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n146",
+    "number": "146",
+    "kind": "apartments",
+    "area": 316.84,
+    "frame": {
+     "x": 94.49,
+     "z": 220.18,
+     "yaw": -1.9053,
+     "width": 26.84,
+     "depth": 12.89
+    },
+    "local": [
+     [
+      -12.83,
+      -1.13
+     ],
+     [
+      -13.42,
+      -1.19
+     ],
+     [
+      -13.3,
+      -3.39
+     ],
+     [
+      -12.74,
+      -3.39
+     ],
+     [
+      -12.74,
+      -5.89
+     ],
+     [
+      -1.81,
+      -5.87
+     ],
+     [
+      -1.78,
+      -6.45
+     ],
+     [
+      2.31,
+      -6.4
+     ],
+     [
+      2.38,
+      -5.92
+     ],
+     [
+      13.4,
+      -5.75
+     ],
+     [
+      13.42,
+      5.09
+     ],
+     [
+      10.06,
+      5.11
+     ],
+     [
+      9.97,
+      6.45
+     ],
+     [
+      -8.84,
+      6.45
+     ],
+     [
+      -9.07,
+      5.31
+     ],
+     [
+      -12.72,
+      5.29
+     ]
+    ],
+    "bestPhotos": [
+     "bytovka-front.png (18 m, 0\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "w60978590",
+    "number": null,
+    "kind": "yes",
+    "area": 19.78,
+    "frame": {
+     "x": 43.62,
+     "z": 222.5,
+     "yaw": 1.1809,
+     "width": 3.61,
+     "depth": 5.54
+    },
+    "local": [
+     [
+      1.76,
+      0.77
+     ],
+     [
+      1.8,
+      2.76
+     ],
+     [
+      -1.8,
+      2.77
+     ],
+     [
+      -1.8,
+      -2.77
+     ],
+     [
+      -1.07,
+      -2.76
+     ],
+     [
+      1.79,
+      -2.77
+     ]
+    ],
+    "bestPhotos": [
+     "bytovka-opposite.png (28 m, 20\u00b0 off centre)"
+    ]
+   }
+  ]
+ },
+ {
+  "batch": 7,
+  "photos": [
+   "onbridge-left.png",
+   "onbridge-up.png",
+   "zigo-front.png",
+   "zigo-right.png",
+   "zigo-right-ulicka.png"
+  ],
+  "buildings": [
+   {
+    "id": "n78",
+    "number": "78",
+    "kind": "yes",
+    "area": 123.49,
+    "frame": {
+     "x": 98.67,
+     "z": 279.25,
+     "yaw": 2.7173,
+     "width": 12.94,
+     "depth": 10.05
+    },
+    "local": [
+     [
+      -6.46,
+      -5.02
+     ],
+     [
+      6.47,
+      -5.02
+     ],
+     [
+      6.44,
+      5.02
+     ],
+     [
+      -4.68,
+      5.02
+     ],
+     [
+      -4.67,
+      1.5
+     ],
+     [
+      -6.47,
+      1.52
+     ]
+    ],
+    "bestPhotos": [
+     "onbridge-left.png (37 m, 16\u00b0 off centre)",
+     "bytovka-uphill.png (56 m, 1\u00b0 off centre)",
+     "zigo-front.png (48 m, 37\u00b0 off centre)",
+     "bridge-uphill.png (57 m, 47\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n123",
+    "number": "123",
+    "kind": "yes",
+    "area": 213.51,
+    "frame": {
+     "x": 10.94,
+     "z": 296.34,
+     "yaw": -0.4191,
+     "width": 24.96,
+     "depth": 10.77
+    },
+    "local": [
+     [
+      4.79,
+      -2.21
+     ],
+     [
+      4.8,
+      -5.38
+     ],
+     [
+      12.48,
+      -5.38
+     ],
+     [
+      12.45,
+      5.38
+     ],
+     [
+      -12.48,
+      5.38
+     ],
+     [
+      -12.46,
+      -2.19
+     ]
+    ],
+    "bestPhotos": [
+     "zigo-right-ulicka.png (18 m, 23\u00b0 off centre)",
+     "onbridge-up.png (52 m, 26\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n92",
+    "number": "92",
+    "kind": "yes",
+    "area": 134.08,
+    "frame": {
+     "x": 61.3,
+     "z": 309.86,
+     "yaw": -1.9759,
+     "width": 12.18,
+     "depth": 13.06
+    },
+    "local": [
+     [
+      5.21,
+      -2.12
+     ],
+     [
+      5.26,
+      3.33
+     ],
+     [
+      1.48,
+      3.33
+     ],
+     [
+      1.47,
+      6.51
+     ],
+     [
+      -6.09,
+      6.53
+     ],
+     [
+      -6.09,
+      -6.34
+     ],
+     [
+      -0.42,
+      -6.36
+     ],
+     [
+      -0.39,
+      -5.47
+     ],
+     [
+      1.91,
+      -5.53
+     ],
+     [
+      3.4,
+      -6.53
+     ],
+     [
+      5,
+      -6.52
+     ],
+     [
+      6.08,
+      -5.33
+     ],
+     [
+      6.09,
+      -3.72
+     ]
+    ],
+    "bestPhotos": [
+     "zigo-right.png (23 m, 5\u00b0 off centre)",
+     "zigo-front.png (18 m, 22\u00b0 off centre)",
+     "brestocsky-frontleft.png (30 m, 50\u00b0 off centre)",
+     "onbridge-up.png (46 m, 27\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n178",
+    "number": "178",
+    "kind": "yes",
+    "area": 89.02,
+    "frame": {
+     "x": -34.8,
+     "z": 312.64,
+     "yaw": 2.611,
+     "width": 7.5,
+     "depth": 12.94
+    },
+    "local": [
+     [
+      -3.75,
+      -3.6
+     ],
+     [
+      -2.35,
+      -3.6
+     ],
+     [
+      -2.34,
+      -6.44
+     ],
+     [
+      2.45,
+      -6.47
+     ],
+     [
+      2.37,
+      -3.59
+     ],
+     [
+      3.75,
+      -3.6
+     ],
+     [
+      3.75,
+      6.47
+     ],
+     [
+      -3.75,
+      6.46
+     ]
+    ],
+    "bestPhotos": [
+     "zigo-right-ulicka.png (62 m, 18\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n115",
+    "number": "115",
+    "kind": "yes",
+    "area": 92.49,
+    "frame": {
+     "x": 2.36,
+     "z": 325.66,
+     "yaw": 2.7042,
+     "width": 11.68,
+     "depth": 7.94
+    },
+    "local": [
+     [
+      -5.8,
+      -3.96
+     ],
+     [
+      5.84,
+      -3.97
+     ],
+     [
+      5.82,
+      3.97
+     ],
+     [
+      -5.84,
+      3.97
+     ]
+    ],
+    "bestPhotos": [
+     "zigo-right-ulicka.png (24 m, 36\u00b0 off centre)",
+     "kasan-downhill.png (49 m, 24\u00b0 off centre)"
+    ]
+   }
+  ]
+ },
+ {
+  "batch": 8,
+  "photos": [
+   "brestocsky-frontleft.png",
+   "brestovsky-tophill.png",
+   "brestovsky-frontright.png",
+   "brestovsky-opposite-uphillright.png",
+   "kasan-frontview.png"
+  ],
+  "buildings": [
+   {
+    "id": "n94",
+    "number": "94",
+    "kind": "yes",
+    "area": 249.06,
+    "frame": {
+     "x": 73.17,
+     "z": 335.22,
+     "yaw": -2.0023,
+     "width": 19.1,
+     "depth": 15.5
+    },
+    "local": [
+     [
+      3.96,
+      7.75
+     ],
+     [
+      3.95,
+      6.2
+     ],
+     [
+      -8.18,
+      6.14
+     ],
+     [
+      -8.22,
+      2.5
+     ],
+     [
+      -9.55,
+      2.48
+     ],
+     [
+      -9.52,
+      -1.3
+     ],
+     [
+      -8.19,
+      -1.3
+     ],
+     [
+      -8.22,
+      -7.75
+     ],
+     [
+      -3.33,
+      -7.69
+     ],
+     [
+      -3.29,
+      -6.61
+     ],
+     [
+      0.57,
+      -6.58
+     ],
+     [
+      1.68,
+      -7.7
+     ],
+     [
+      3.43,
+      -7.75
+     ],
+     [
+      4.41,
+      -6.55
+     ],
+     [
+      9.55,
+      -6.59
+     ],
+     [
+      9.55,
+      7.73
+     ]
+    ],
+    "bestPhotos": [
+     "brestocsky-frontleft.png (36 m, 12\u00b0 off centre)",
+     "zigo-right.png (39 m, 31\u00b0 off centre)",
+     "brestovsky-frontright.png (43 m, 29\u00b0 off centre)",
+     "zigo-front.png (44 m, 32\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n93",
+    "number": "93",
+    "kind": "yes",
+    "area": 115.36,
+    "frame": {
+     "x": 44.1,
+     "z": 341.79,
+     "yaw": -2.1276,
+     "width": 10.72,
+     "depth": 11.27
+    },
+    "local": [
+     [
+      -5.36,
+      -5.64
+     ],
+     [
+      5.36,
+      -5.44
+     ],
+     [
+      5.36,
+      5.13
+     ],
+     [
+      0.34,
+      4.84
+     ],
+     [
+      0.14,
+      5.64
+     ],
+     [
+      -5.19,
+      5.59
+     ]
+    ],
+    "bestPhotos": [
+     "brestocsky-frontleft.png (16 m, 22\u00b0 off centre)",
+     "brestovsky-frontright.png (17 m, 29\u00b0 off centre)",
+     "kasan-downhill.png (45 m, 26\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "w60978711",
+    "number": null,
+    "kind": "yes",
+    "area": 51.69,
+    "frame": {
+     "x": 54.6,
+     "z": 365.09,
+     "yaw": -2.1341,
+     "width": 8.08,
+     "depth": 6.73
+    },
+    "local": [
+     [
+      4.04,
+      3.37
+     ],
+     [
+      -3.89,
+      3.11
+     ],
+     [
+      -4.04,
+      -3.37
+     ],
+     [
+      3.7,
+      -3.37
+     ]
+    ],
+    "bestPhotos": [
+     "brestovsky-frontright.png (35 m, 11\u00b0 off centre)",
+     "kasan-frontview.png (41 m, 34\u00b0 off centre)",
+     "brestocsky-frontleft.png (42 m, 33\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n96",
+    "number": "96",
+    "kind": "yes",
+    "area": 139.93,
+    "frame": {
+     "x": 30.18,
+     "z": 373.27,
+     "yaw": -2.1417,
+     "width": 7.31,
+     "depth": 19.18
+    },
+    "local": [
+     [
+      3.65,
+      -9.56
+     ],
+     [
+      3.65,
+      9.59
+     ],
+     [
+      -3.65,
+      9.56
+     ],
+     [
+      -3.65,
+      -9.59
+     ]
+    ],
+    "bestPhotos": [
+     "kasan-frontview.png (11 m, 21\u00b0 off centre)",
+     "kasan-downhill.png (13 m, 54\u00b0 off centre)",
+     "brestovsky-frontright.png (18 m, 52\u00b0 off centre)",
+     "brestovsky-tophill.png (36 m, 27\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n95",
+    "number": "95",
+    "kind": "yes",
+    "area": 221.47,
+    "frame": {
+     "x": 69.7,
+     "z": 374.45,
+     "yaw": -2.1341,
+     "width": 7.87,
+     "depth": 28.8
+    },
+    "local": [
+     [
+      -3.94,
+      -14.4
+     ],
+     [
+      3.94,
+      -13.57
+     ],
+     [
+      3.84,
+      14.4
+     ],
+     [
+      -3.89,
+      14.4
+     ]
+    ],
+    "bestPhotos": [
+     "brestovsky-frontright.png (42 m, 13\u00b0 off centre)",
+     "kasan-frontview.png (46 m, 23\u00b0 off centre)",
+     "brestocsky-frontleft.png (48 m, 26\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n97",
+    "number": "97",
+    "kind": "yes",
+    "area": 119.72,
+    "frame": {
+     "x": 22.17,
+     "z": 385.86,
+     "yaw": -2.1217,
+     "width": 10.68,
+     "depth": 14.55
+    },
+    "local": [
+     [
+      1.65,
+      -7.03
+     ],
+     [
+      1.24,
+      -0.54
+     ],
+     [
+      5.34,
+      -0.61
+     ],
+     [
+      5.34,
+      7.27
+     ],
+     [
+      -5.34,
+      7.27
+     ],
+     [
+      -4.11,
+      -7.27
+     ]
+    ],
+    "bestPhotos": [
+     "kasan-frontview.png (11 m, 22\u00b0 off centre)",
+     "brestovsky-opposite-uphillright.png (32 m, 38\u00b0 off centre)",
+     "brestovsky-tophill.png (49 m, 18\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "w60978665",
+    "number": null,
+    "kind": "yes",
+    "area": 39.79,
+    "frame": {
+     "x": 31.85,
+     "z": 390.54,
+     "yaw": -2.1632,
+     "width": 5.77,
+     "depth": 7.1
+    },
+    "local": [
+     [
+      2.88,
+      -3.52
+     ],
+     [
+      2.89,
+      3.55
+     ],
+     [
+      -2.89,
+      3.55
+     ],
+     [
+      -2.58,
+      -3.55
+     ]
+    ],
+    "bestPhotos": [
+     "kasan-frontview.png (26 m, 15\u00b0 off centre)",
+     "brestovsky-opposite-uphillright.png (43 m, 49\u00b0 off centre)",
+     "brestovsky-tophill.png (57 m, 28\u00b0 off centre)"
+    ]
+   }
+  ]
+ },
+ {
+  "batch": 9,
+  "photos": [
+   "kasan-opposite.png",
+   "kasan-downhill.png",
+   "kasan-uphill.png",
+   "behind-kasan-crossroads-before.png",
+   "kasan-crossroads-at-uphill.png"
+  ],
+  "buildings": [
+   {
+    "id": "n114",
+    "number": "114",
+    "kind": "yes",
+    "area": 239.4,
+    "frame": {
+     "x": -9.33,
+     "z": 347.26,
+     "yaw": 1.1067,
+     "width": 13.98,
+     "depth": 24.75
+    },
+    "local": [
+     [
+      0.79,
+      4.74
+     ],
+     [
+      6.98,
+      4.75
+     ],
+     [
+      6.99,
+      12.38
+     ],
+     [
+      -6.99,
+      12.34
+     ],
+     [
+      -6.99,
+      -12.38
+     ],
+     [
+      0.78,
+      -12.34
+     ]
+    ],
+    "bestPhotos": [
+     "kasan-opposite.png (20 m, 36\u00b0 off centre)",
+     "kasan-downhill.png (26 m, 46\u00b0 off centre)",
+     "brestovsky-tophill.png (28 m, 41\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "w60978661",
+    "number": null,
+    "kind": "yes",
+    "area": 67.55,
+    "frame": {
+     "x": -28.43,
+     "z": 356.14,
+     "yaw": 1.1196,
+     "width": 7.32,
+     "depth": 9.34
+    },
+    "local": [
+     [
+      -3.66,
+      4.67
+     ],
+     [
+      -3.63,
+      -4.67
+     ],
+     [
+      3.53,
+      -4.65
+     ],
+     [
+      3.66,
+      4.67
+     ]
+    ],
+    "bestPhotos": [
+     "kasan-opposite.png (38 m, 7\u00b0 off centre)",
+     "brestovsky-opposite-uphillright.png (40 m, 48\u00b0 off centre)",
+     "brestovsky-tophill.png (56 m, 41\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n113",
+    "number": "113",
+    "kind": "yes",
+    "area": 150.23,
+    "frame": {
+     "x": -15.11,
+     "z": 362.4,
+     "yaw": 1.1216,
+     "width": 7.61,
+     "depth": 20.1
+    },
+    "local": [
+     [
+      -3.61,
+      9.85
+     ],
+     [
+      -3.81,
+      -10.05
+     ],
+     [
+      3.51,
+      -10.04
+     ],
+     [
+      3.81,
+      -10.03
+     ],
+     [
+      3.81,
+      10.05
+     ]
+    ],
+    "bestPhotos": [
+     "kasan-opposite.png (18 m, 8\u00b0 off centre)",
+     "brestovsky-opposite-uphillright.png (27 m, 33\u00b0 off centre)",
+     "brestovsky-tophill.png (46 m, 29\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n112",
+    "number": "112",
+    "kind": "yes",
+    "area": 124.18,
+    "frame": {
+     "x": -31.91,
+     "z": 373,
+     "yaw": 1.1166,
+     "width": 8.19,
+     "depth": 17.7
+    },
+    "local": [
+     [
+      -4.09,
+      -8.85
+     ],
+     [
+      1.8,
+      -8.73
+     ],
+     [
+      2.36,
+      -0.18
+     ],
+     [
+      3.5,
+      -0.05
+     ],
+     [
+      4.09,
+      8.82
+     ],
+     [
+      -4.09,
+      8.85
+     ]
+    ],
+    "bestPhotos": [
+     "kasan-opposite.png (31 m, 17\u00b0 off centre)",
+     "brestovsky-opposite-uphillright.png (47 m, 31\u00b0 off centre)",
+     "brestovsky-tophill.png (66 m, 30\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n111",
+    "number": "111",
+    "kind": "yes",
+    "area": 91.9,
+    "frame": {
+     "x": -18.97,
+     "z": 379.4,
+     "yaw": 1.1199,
+     "width": 8.48,
+     "depth": 11.2
+    },
+    "local": [
+     [
+      -4.24,
+      4.17
+     ],
+     [
+      -4,
+      -5.6
+     ],
+     [
+      4.19,
+      -5.6
+     ],
+     [
+      4.24,
+      5.6
+     ],
+     [
+      -3.86,
+      5.29
+     ]
+    ],
+    "bestPhotos": [
+     "kasan-opposite.png (21 m, 28\u00b0 off centre)",
+     "brestovsky-opposite-uphillright.png (43 m, 17\u00b0 off centre)",
+     "brestovsky-tophill.png (63 m, 19\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n110",
+    "number": "110",
+    "kind": "yes",
+    "area": 230.72,
+    "frame": {
+     "x": -16.68,
+     "z": 408.22,
+     "yaw": 2.3029,
+     "width": 17.19,
+     "depth": 21.08
+    },
+    "local": [
+     [
+      -8.6,
+      10.54
+     ],
+     [
+      -8.6,
+      2.79
+     ],
+     [
+      1.23,
+      2.76
+     ],
+     [
+      1.23,
+      -10.51
+     ],
+     [
+      8.6,
+      -10.54
+     ],
+     [
+      8.59,
+      10.47
+     ]
+    ],
+    "bestPhotos": [
+     "kasan-uphill.png (24 m, 22\u00b0 off centre)",
+     "brestovsky-opposite-uphillright.png (58 m, 2\u00b0 off centre)"
+    ]
+   }
+  ]
+ },
+ {
+  "batch": 10,
+  "photos": [
+   "kasan-opposite.png",
+   "kasan-downhill.png",
+   "kasan-uphill.png",
+   "behind-kasan-crossroads-before.png",
+   "kasan-crossroads-at-uphill.png"
+  ],
+  "buildings": [
+   {
+    "id": "n98",
+    "number": "98",
+    "kind": "yes",
+    "area": 139.59,
+    "frame": {
+     "x": 21.41,
+     "z": 410.98,
+     "yaw": -2.2416,
+     "width": 10.83,
+     "depth": 13.65
+    },
+    "local": [
+     [
+      -5.41,
+      -6.41
+     ],
+     [
+      -1.7,
+      -6.42
+     ],
+     [
+      -1.72,
+      -6.79
+     ],
+     [
+      1.79,
+      -6.83
+     ],
+     [
+      1.74,
+      -6.33
+     ],
+     [
+      5.41,
+      -6.34
+     ],
+     [
+      5.39,
+      -1.4
+     ],
+     [
+      4.86,
+      -1.38
+     ],
+     [
+      4.88,
+      1.4
+     ],
+     [
+      5.39,
+      1.39
+     ],
+     [
+      5.32,
+      6.48
+     ],
+     [
+      1.76,
+      6.46
+     ],
+     [
+      1.75,
+      6.83
+     ],
+     [
+      -1.82,
+      6.78
+     ],
+     [
+      -1.83,
+      6.41
+     ],
+     [
+      -5.41,
+      6.36
+     ]
+    ],
+    "bestPhotos": [
+     "kasan-uphill.png (27 m, 44\u00b0 off centre)",
+     "kasan-frontview.png (33 m, 47\u00b0 off centre)",
+     "brestovsky-opposite-uphillright.png (57 m, 34\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "w60978704",
+    "number": null,
+    "kind": "yes",
+    "area": 44.53,
+    "frame": {
+     "x": -27.64,
+     "z": 439.1,
+     "yaw": 0.779,
+     "width": 4.91,
+     "depth": 9.33
+    },
+    "local": [
+     [
+      2.45,
+      4.66
+     ],
+     [
+      -2.45,
+      4.28
+     ],
+     [
+      -2.45,
+      -4.66
+     ],
+     [
+      2.4,
+      -4.63
+     ]
+    ],
+    "bestPhotos": [
+     "kasan-uphill.png (64 m, 13\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "w60978725",
+    "number": null,
+    "kind": "yes",
+    "area": 5.68,
+    "frame": {
+     "x": -24.15,
+     "z": 442.63,
+     "yaw": 0.7694,
+     "width": 4.93,
+     "depth": 1.33
+    },
+    "local": [
+     [
+      2.45,
+      -0.33
+     ],
+     [
+      2.46,
+      0.66
+     ],
+     [
+      -2.43,
+      0.66
+     ],
+     [
+      -2.46,
+      -0.66
+     ]
+    ],
+    "bestPhotos": [
+     "kasan-uphill.png (66 m, 9\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n165",
+    "number": "165",
+    "kind": "yes",
+    "area": 112.86,
+    "frame": {
+     "x": 21.77,
+     "z": 443.91,
+     "yaw": -0.7091,
+     "width": 13.81,
+     "depth": 10.89
+    },
+    "local": [
+     [
+      -3.96,
+      -3.62
+     ],
+     [
+      -3.93,
+      -4.74
+     ],
+     [
+      -1.97,
+      -4.76
+     ],
+     [
+      -2,
+      -5.28
+     ],
+     [
+      3.14,
+      -5.44
+     ],
+     [
+      3.17,
+      -4.92
+     ],
+     [
+      6.8,
+      -4.98
+     ],
+     [
+      6.9,
+      0.04
+     ],
+     [
+      5.42,
+      0.12
+     ],
+     [
+      5.45,
+      4.29
+     ],
+     [
+      3.04,
+      4.4
+     ],
+     [
+      1.48,
+      5.44
+     ],
+     [
+      -0.21,
+      4.08
+     ],
+     [
+      -0.26,
+      3.58
+     ],
+     [
+      -3.77,
+      3.71
+     ],
+     [
+      -3.83,
+      2.49
+     ],
+     [
+      -6.9,
+      2.54
+     ],
+     [
+      -6.9,
+      -3.52
+     ]
+    ],
+    "bestPhotos": [
+     "kasan-uphill.png (58 m, 31\u00b0 off centre)",
+     "kasan-frontview.png (66 m, 55\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n174",
+    "number": "174",
+    "kind": "yes",
+    "area": 69.99,
+    "frame": {
+     "x": -23.02,
+     "z": 450.61,
+     "yaw": 0.7236,
+     "width": 7.21,
+     "depth": 11.55
+    },
+    "local": [
+     [
+      2.71,
+      2.61
+     ],
+     [
+      3.53,
+      3.53
+     ],
+     [
+      3.61,
+      4.84
+     ],
+     [
+      2.64,
+      5.73
+     ],
+     [
+      1.42,
+      5.78
+     ],
+     [
+      0.56,
+      4.84
+     ],
+     [
+      -3.61,
+      4.78
+     ],
+     [
+      -3.57,
+      2.44
+     ],
+     [
+      -3.56,
+      -5.78
+     ],
+     [
+      2.71,
+      -5.78
+     ]
+    ],
+    "bestPhotos": [
+     "behind-kasan-crossroads-before.png (32 m, 44\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n109",
+    "number": "109",
+    "kind": "yes",
+    "area": 135.2,
+    "frame": {
+     "x": -31.02,
+     "z": 456.99,
+     "yaw": 0.7202,
+     "width": 13.31,
+     "depth": 10.61
+    },
+    "local": [
+     [
+      6.65,
+      2.94
+     ],
+     [
+      4.33,
+      2.98
+     ],
+     [
+      4.27,
+      5.3
+     ],
+     [
+      -6.62,
+      5.3
+     ],
+     [
+      -6.65,
+      -5.3
+     ],
+     [
+      6.63,
+      -5.28
+     ]
+    ],
+    "bestPhotos": [
+     "kasan-crossroads-at-uphill.png (27 m, 49\u00b0 off centre)",
+     "cebo-from-crossroads.png (28 m, 54\u00b0 off centre)",
+     "behind-kasan-crossroads-before.png (39 m, 43\u00b0 off centre)"
+    ]
+   }
+  ]
+ },
+ {
+  "batch": 11,
+  "photos": [
+   "cebo-from-crossroads.png",
+   "cebo-neighbor-front.png",
+   "cebos-neighbor-front.png",
+   "cebos-neighbor-uphill.png",
+   "mician-uphill.png"
+  ],
+  "buildings": [
+   {
+    "id": "n166",
+    "number": "166",
+    "kind": "yes",
+    "area": 105.01,
+    "frame": {
+     "x": 42.7,
+     "z": 478.55,
+     "yaw": -0.6302,
+     "width": 9.5,
+     "depth": 11.08
+    },
+    "local": [
+     [
+      4.75,
+      -5.54
+     ],
+     [
+      4.75,
+      5.51
+     ],
+     [
+      -4.75,
+      5.54
+     ],
+     [
+      -4.74,
+      -5.54
+     ]
+    ],
+    "bestPhotos": [
+     "cebo-neighbor-front.png (48 m, 47\u00b0 off centre)",
+     "behind-kasan-crossroads-before.png (54 m, 50\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n99",
+    "number": "99",
+    "kind": "yes",
+    "area": 64.19,
+    "frame": {
+     "x": 3.72,
+     "z": 479.3,
+     "yaw": -2.4078,
+     "width": 8.77,
+     "depth": 7.53
+    },
+    "local": [
+     [
+      -4.38,
+      -3.76
+     ],
+     [
+      4.38,
+      -3.76
+     ],
+     [
+      4.37,
+      3.41
+     ],
+     [
+      -4.32,
+      3.76
+     ]
+    ],
+    "bestPhotos": [
+     "cebo-neighbor-front.png (12 m, 33\u00b0 off centre)",
+     "cebo-from-crossroads.png (18 m, 34\u00b0 off centre)",
+     "kasan-crossroads-at-uphill.png (28 m, 25\u00b0 off centre)",
+     "behind-kasan-crossroads-before.png (43 m, 9\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n100",
+    "number": "100",
+    "kind": "yes",
+    "area": 111.5,
+    "frame": {
+     "x": -10.78,
+     "z": 493.92,
+     "yaw": -2.3907,
+     "width": 11.67,
+     "depth": 9.88
+    },
+    "local": [
+     [
+      -5.64,
+      -4.94
+     ],
+     [
+      5.83,
+      -4.94
+     ],
+     [
+      5.45,
+      4.79
+     ],
+     [
+      -5.83,
+      4.94
+     ]
+    ],
+    "bestPhotos": [
+     "cebos-neighbor-front.png (10 m, 5\u00b0 off centre)",
+     "cebo-neighbor-front.png (13 m, 35\u00b0 off centre)",
+     "cebo-from-crossroads.png (33 m, 13\u00b0 off centre)",
+     "kasan-crossroads-at-uphill.png (42 m, 7\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n101",
+    "number": "101",
+    "kind": "yes",
+    "area": 105.03,
+    "frame": {
+     "x": -21.86,
+     "z": 506.37,
+     "yaw": -2.4105,
+     "width": 9.87,
+     "depth": 13.86
+    },
+    "local": [
+     [
+      -4.94,
+      -6.93
+     ],
+     [
+      0.64,
+      -6.91
+     ],
+     [
+      0.91,
+      0.29
+     ],
+     [
+      4.94,
+      0.73
+     ],
+     [
+      4.93,
+      6.93
+     ],
+     [
+      -4.94,
+      6.77
+     ]
+    ],
+    "bestPhotos": [
+     "cebos-neighbor-front.png (14 m, 42\u00b0 off centre)",
+     "cebo-from-crossroads.png (50 m, 7\u00b0 off centre)",
+     "kasan-crossroads-at-uphill.png (58 m, 0\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n196",
+    "number": "196",
+    "kind": "yes",
+    "area": 144.76,
+    "frame": {
+     "x": 14.3,
+     "z": 527.75,
+     "yaw": 2.2977,
+     "width": 14.11,
+     "depth": 11.78
+    },
+    "local": [
+     [
+      2.29,
+      -5.89
+     ],
+     [
+      2.28,
+      -3.81
+     ],
+     [
+      7.06,
+      -3.83
+     ],
+     [
+      7.05,
+      3.5
+     ],
+     [
+      2.32,
+      3.52
+     ],
+     [
+      2.27,
+      5.88
+     ],
+     [
+      -7.06,
+      5.89
+     ],
+     [
+      -7.02,
+      -5.89
+     ]
+    ],
+    "bestPhotos": [
+     "cebos-neighbor-front.png (49 m, 0\u00b0 off centre)",
+     "cebo-neighbor-front.png (52 m, 12\u00b0 off centre)",
+     "cebo-from-crossroads.png (65 m, 42\u00b0 off centre)"
+    ]
+   }
+  ]
+ },
+ {
+  "batch": 12,
+  "photos": [
+   "mician-left.png",
+   "mician-grandma.png",
+   "grandma.png",
+   "grandma-plastiak-front.png"
+  ],
+  "buildings": [
+   {
+    "id": "n106",
+    "number": "106",
+    "kind": "yes",
+    "area": 138.62,
+    "frame": {
+     "x": -128.25,
+     "z": 491.7,
+     "yaw": 2.9563,
+     "width": 12.3,
+     "depth": 11.29
+    },
+    "local": [
+     [
+      -6.14,
+      -5.63
+     ],
+     [
+      6.15,
+      -5.64
+     ],
+     [
+      6.14,
+      5.64
+     ],
+     [
+      -6.15,
+      5.64
+     ]
+    ],
+    "bestPhotos": [
+     "grandma-plastiak-front.png (10 m, 45\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n105",
+    "number": "105",
+    "kind": "yes",
+    "area": 99.07,
+    "frame": {
+     "x": -110.47,
+     "z": 495.44,
+     "yaw": 2.9571,
+     "width": 9.83,
+     "depth": 10.08
+    },
+    "local": [
+     [
+      -4.91,
+      -5.04
+     ],
+     [
+      4.92,
+      -5.04
+     ],
+     [
+      4.92,
+      5.04
+     ],
+     [
+      -4.92,
+      5.03
+     ]
+    ],
+    "bestPhotos": [
+     "grandma.png (8 m, 20\u00b0 off centre)",
+     "grandma-plastiak-front.png (9 m, 20\u00b0 off centre)",
+     "mician-grandma.png (12 m, 44\u00b0 off centre)",
+     "mician-left.png (59 m, 9\u00b0 off centre)"
+    ]
+   },
+   {
+    "id": "n104",
+    "number": "104",
+    "kind": "yes",
+    "area": 145.46,
+    "frame": {
+     "x": -90.23,
+     "z": 499.35,
+     "yaw": 2.981,
+     "width": 13.44,
+     "depth": 10.83
+    },
+    "local": [
+     [
+      -6.71,
+      -5.41
+     ],
+     [
+      6.72,
+      -5.42
+     ],
+     [
+      6.71,
+      5.42
+     ],
+     [
+      -6.72,
+      5.42
+     ]
+    ],
+    "bestPhotos": [
+     "mician-grandma.png (9 m, 28\u00b0 off centre)",
+     "grandma.png (12 m, 50\u00b0 off centre)",
+     "mician-left.png (37 m, 16\u00b0 off centre)",
+     "mician-uphill.png (54 m, 11\u00b0 off centre)"
+    ]
+   }
+  ]
+ }
+]

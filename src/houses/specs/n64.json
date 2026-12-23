@@ -1,0 +1,205 @@
+{
+  "id": "n64",
+  "note": "Old single-storey cream bungalow with a grey fibre-cement (eternit) almost pyramidal hip roof, red-brown gutters/downpipes and a pinkish-brown plinth; two large white two-pane windows on the front, a small window and a satellite dish on the left side; lower rear wing. Brown metal fence of rail frames with thin vertical bars on a low concrete base, driveway gate on the left, an inner fence on the right towards the walnut tree; tall spruces behind the left.",
+  "photos": [
+    "kindergarden-opposite.png",
+    "colors-left-opposite-right.png"
+  ],
+  "blocks": [
+    {
+      "x": 0,
+      "z": 1.25,
+      "w": 10.26,
+      "d": 9.4,
+      "height": 3.1,
+      "plinth": {
+        "height": 0.45,
+        "color": "#b08578"
+      },
+      "wall": "#e6dece",
+      "roof": {
+        "type": "hip",
+        "ridge": "z",
+        "pitch": 24,
+        "color": "#7c7f7f",
+        "material": "shingles",
+        "overhang": 0.45,
+        "gutter": "#a0503c",
+        "trim": "#8a8c8a"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 2.4,
+              "w": 1.4,
+              "h": 1.35,
+              "sill": 1,
+              "frame": "#ffffff",
+              "panes": 2
+            },
+            {
+              "type": "window",
+              "at": 7.2,
+              "w": 1.4,
+              "h": 1.35,
+              "sill": 1,
+              "frame": "#ffffff",
+              "panes": 2
+            }
+          ]
+        },
+        "left": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 2.4,
+              "w": 0.6,
+              "h": 0.8,
+              "sill": 1.4,
+              "frame": "#ffffff",
+              "panes": 1
+            }
+          ]
+        },
+        "right": {
+          "openings": [
+            {
+              "type": "door",
+              "at": 4.5,
+              "w": 1,
+              "h": 2.1,
+              "sill": 0.3,
+              "color": "#7a5a45"
+            },
+            {
+              "type": "window",
+              "at": 7.2,
+              "w": 1.2,
+              "h": 1.3,
+              "frame": "#ffffff"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": 2.4,
+      "z": -4.4,
+      "w": 5.36,
+      "d": 3.4,
+      "height": 2.7,
+      "plinth": {
+        "height": 0.4,
+        "color": "#b08578"
+      },
+      "wall": "#e6dece",
+      "roof": {
+        "type": "gable",
+        "ridge": "z",
+        "pitch": 25,
+        "color": "#7c7f7f",
+        "material": "shingles",
+        "overhang": 0.3
+      }
+    }
+  ],
+  "chimneys": [
+    {
+      "x": 0.6,
+      "z": -0.5,
+      "h": 5.9,
+      "w": 0.45,
+      "d": 0.45,
+      "color": "#8a5b3e"
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          -15,
+          11.4
+        ],
+        [
+          10.5,
+          11.4
+        ]
+      ],
+      "type": "bars",
+      "height": 1.3,
+      "color": "#946457",
+      "pillarColor": "#946457",
+      "pillarSize": 0.08,
+      "pillarSpacing": 2.5,
+      "base": {
+        "height": 0.2,
+        "color": "#b7b2a7"
+      },
+      "gates": [
+        {
+          "at": 10.5,
+          "w": 3.4,
+          "type": "bars",
+          "color": "#946457"
+        }
+      ]
+    },
+    {
+      "points": [
+        [
+          5.8,
+          11.4
+        ],
+        [
+          5.4,
+          6.2
+        ]
+      ],
+      "type": "bars",
+      "height": 1.2,
+      "color": "#946457",
+      "pillarColor": "#946457",
+      "pillarSize": 0.08,
+      "pillarSpacing": 2.5
+    }
+  ],
+  "props": [
+    {
+      "type": "dish",
+      "x": -5.4,
+      "z": 4,
+      "h": 2.9,
+      "face": -50
+    },
+    {
+      "type": "conifer",
+      "x": -9.5,
+      "z": -2,
+      "h": 15,
+      "r": 3.4,
+      "color": "#2f4a2f"
+    },
+    {
+      "type": "conifer",
+      "x": -13.5,
+      "z": 3,
+      "h": 14,
+      "r": 3,
+      "color": "#34502f"
+    },
+    {
+      "type": "tree",
+      "x": 9,
+      "z": 5,
+      "h": 10,
+      "r": 3.8
+    },
+    {
+      "type": "pole",
+      "x": -0.5,
+      "z": 12.2
+    }
+  ]
+}

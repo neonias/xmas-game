@@ -1,0 +1,25 @@
+{
+  "id": "n178",
+  "note": "Only glimpsed far up the side street (zigo-right-ulicka). Narrow traditional gable-front house: white walls, red-brown tiled gable roof with ridge perpendicular to the street; small rear extension.",
+  "photos": ["zigo-right-ulicka.png"],
+  "blocks": [
+    {
+      "x": 0, "z": 1.43, "w": 7.5, "d": 10.07,
+      "floors": 1, "height": 3.0,
+      "plinth": { "height": 0.4, "color": "#9a958c" },
+      "wall": "#ebe8e1",
+      "roof": { "type": "gable", "ridge": "z", "pitch": 40, "color": "#8c5444", "material": "tiles", "overhang": 0.35 },
+      "walls": {
+        "front": { "openings": [ { "type": "window", "at": 2.2, "w": 1.1, "h": 1.3, "sill": 0.95, "frame": "#ffffff", "count": 2, "gap": 3.1 } ] },
+        "right": { "openings": [ { "type": "window", "at": 2.5, "w": 1.1, "h": 1.3, "frame": "#ffffff" }, { "type": "door", "at": 6.0, "w": 1.0, "h": 2.1, "color": "#5a4232" } ] }
+      }
+    },
+    {
+      "x": 0.05, "z": -5.0, "w": 4.8, "d": 2.9,
+      "floors": 1, "height": 2.6,
+      "plinth": { "height": 0.4, "color": "#9a958c" },
+      "wall": "#e4e0d7",
+      "roof": { "type": "shed", "slopeTo": "back", "pitch": 12, "color": "#8c5444", "material": "tiles" }
+    }
+  ]
+}

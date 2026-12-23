@@ -1,0 +1,20 @@
+{
+  "id": "n166",
+  "note": "No. 166, off the egg route on the side street; only glimpsed at a steep angle far away in the photos. Generic single-storey house with a hip roof in the satellite roof colour.",
+  "photos": [],
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 9.5, "d": 11.08,
+      "height": 3.0,
+      "plinth": { "height": 0.45, "color": "#8a857d" },
+      "wall": "#e6e1d6",
+      "roof": { "type": "hip", "ridge": "z", "pitch": 33, "color": "#8a6a5c", "material": "tiles", "overhang": 0.5 },
+      "walls": {
+        "front": { "openings": [{ "type": "window", "at": 2.4, "w": 1.3, "h": 1.4, "sill": 0.95, "frame": "#ffffff", "panes": 2, "count": 2, "gap": 4.7 }] },
+        "left": { "openings": [{ "type": "window", "at": 3.0, "w": 1.2, "h": 1.4, "sill": 0.95, "frame": "#ffffff", "count": 2, "gap": 4.5 }] },
+        "right": { "openings": [{ "type": "door", "at": 4.0, "w": 1.0, "h": 2.1, "sill": 0.45, "color": "#5a3a2a" }, { "type": "window", "at": 7.5, "w": 1.2, "h": 1.4, "sill": 0.95, "frame": "#ffffff" }] }
+      }
+    }
+  ],
+  "chimneys": [{ "x": 0.8, "z": -1.5, "h": 6.4, "w": 0.45, "d": 0.45, "color": "#8a5b3e" }]
+}

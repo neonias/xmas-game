@@ -1,0 +1,150 @@
+{
+  "id": "n61",
+  "note": "Majo's house: newer single-storey bungalow set far back from the circuit road, light grey render with white gable trims and an orange-red tile roof. From the street: a gable-front garage wing on the left (dark grey sectional door), the main body in the middle with its eave and long ridge parallel to the street, a smaller cross gable on the right. Tall pinkish split-face concrete block wall along the whole street frontage with a dark steel double gate and a pedestrian gate at its left end (bins in front), grey block side wall at the north boundary. Blue spruce in front of the garage, golden-green junipers and thujas fill the front garden on the right.",
+  "photos": [
+    "majo-front.png",
+    "majo-uphill.png",
+    "majo-downhill.png",
+    "majo-neighbor-left-empty-space.png"
+  ],
+  "blocks": [
+    {
+      "x": 2.05,
+      "z": -0.65,
+      "w": 15.1,
+      "d": 11.1,
+      "floors": 1,
+      "height": 3.1,
+      "plinth": { "height": 0.3, "color": "#9a968e" },
+      "wall": "#d3d0c9",
+      "roof": {
+        "type": "hip",
+        "ridge": "x",
+        "pitch": 28,
+        "color": "#b85a36",
+        "material": "tiles",
+        "overhang": 0.6,
+        "trim": "#efece4",
+        "gutter": "#8a5a40"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            { "type": "window", "at": 6.3, "w": 1.2, "h": 1.3, "sill": 1.0, "frame": "#f4f3ef", "panes": 2 },
+            { "type": "door", "at": 4.0, "w": 1.0, "h": 2.15, "color": "#5a4a3c" }
+          ]
+        },
+        "left": {
+          "openings": [
+            { "type": "window", "at": 2.5, "w": 1.2, "h": 1.3, "sill": 1.0, "frame": "#f4f3ef", "panes": 2 }
+          ]
+        },
+        "back": {
+          "openings": [
+            { "type": "french", "at": 4.5, "w": 1.8, "h": 2.2, "frame": "#f4f3ef" },
+            { "type": "window", "at": 9.0, "w": 1.2, "h": 1.3, "sill": 1.0, "frame": "#f4f3ef", "panes": 2 },
+            { "type": "window", "at": 12.5, "w": 1.2, "h": 1.3, "sill": 1.0, "frame": "#f4f3ef", "panes": 2 }
+          ]
+        },
+        "right": {
+          "openings": [
+            { "type": "window", "at": 3.0, "w": 1.2, "h": 1.3, "sill": 1.0, "frame": "#f4f3ef", "panes": 2 },
+            { "type": "window", "at": 7.5, "w": 1.2, "h": 1.3, "sill": 1.0, "frame": "#f4f3ef", "panes": 2 }
+          ]
+        }
+      }
+    },
+    {
+      "x": 6.5,
+      "z": 1.0,
+      "w": 6.2,
+      "d": 7.9,
+      "floors": 1,
+      "height": 3.1,
+      "plinth": { "height": 0.3, "color": "#9a968e" },
+      "wall": "#d3d0c9",
+      "roof": {
+        "type": "gable",
+        "ridge": "z",
+        "pitch": 38,
+        "color": "#b85a36",
+        "material": "tiles",
+        "overhang": 0.55,
+        "gableColor": "#d3d0c9",
+        "trim": "#efece4",
+        "gutter": "#8a5a40"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            { "type": "window", "at": 3.1, "w": 1.5, "h": 1.4, "sill": 0.95, "frame": "#f4f3ef", "panes": 2 }
+          ]
+        }
+      }
+    },
+    {
+      "x": -7.4,
+      "z": 3.6,
+      "w": 4.6,
+      "d": 8.7,
+      "floors": 1,
+      "height": 3.0,
+      "plinth": { "height": 0.2, "color": "#9a968e" },
+      "wall": "#d3d0c9",
+      "roof": {
+        "type": "gable",
+        "ridge": "z",
+        "pitch": 36,
+        "color": "#b85a36",
+        "material": "tiles",
+        "overhang": 0.55,
+        "gableColor": "#d3d0c9",
+        "trim": "#efece4",
+        "gutter": "#8a5a40"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            { "type": "garage", "at": 2.3, "w": 2.6, "h": 2.25, "color": "#4b4c4f" }
+          ]
+        },
+        "left": {
+          "openings": [
+            { "type": "window", "at": 3.0, "w": 1.0, "h": 0.6, "sill": 1.7, "frame": "#f4f3ef" }
+          ]
+        }
+      }
+    }
+  ],
+  "chimneys": [
+    { "x": 1.2, "z": -1.2, "h": 7.0, "w": 0.45, "d": 0.45, "color": "#b0573a" }
+  ],
+  "fences": [
+    {
+      "points": [[-17.0, 24.2], [18.0, 17.3]],
+      "type": "wall",
+      "height": 1.85,
+      "color": "#b9a59b",
+      "gates": [
+        { "at": 4.2, "w": 3.6, "type": "bars", "color": "#2f3436" },
+        { "at": 6.6, "w": 1.1, "type": "bars", "color": "#2f3436" }
+      ]
+    },
+    {
+      "points": [[-17.0, 24.2], [-17.0, -9.0], [12.0, -11.0]],
+      "type": "wall",
+      "height": 1.8,
+      "color": "#a3a19c"
+    }
+  ],
+  "props": [
+    { "type": "conifer", "x": -4.4, "z": 10.0, "h": 6.5, "r": 1.0, "color": "#5f7f86" },
+    { "type": "conifer", "x": 1.5, "z": 9.5, "h": 4.5, "r": 1.6, "color": "#7e9a3c" },
+    { "type": "conifer", "x": 4.5, "z": 12.5, "h": 6.0, "r": 2.0, "color": "#6f8f38" },
+    { "type": "conifer", "x": 10.5, "z": 11.0, "h": 6.5, "r": 2.2, "color": "#3e5f30" },
+    { "type": "conifer", "x": 15.0, "z": 9.0, "h": 8.0, "r": 2.2, "color": "#34532c" },
+    { "type": "bush", "x": 7.5, "z": 14.5, "r": 1.6, "h": 2.0, "color": "#5f7f36" },
+    { "type": "bush", "x": 13.0, "z": 14.0, "r": 1.8, "h": 2.4, "color": "#4c6e34" },
+    { "type": "tree", "x": -15.0, "z": 14.0, "h": 5.5, "r": 2.6, "color": "#8a8a3c" }
+  ]
+}

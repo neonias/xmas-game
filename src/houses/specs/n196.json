@@ -1,0 +1,31 @@
+{
+  "id": "n196",
+  "note": "No. 196, behind no. 101, set back from the egg route; only a white wall and a brown roof are glimpsed between the houses (~50 m). L/T-shaped single-storey house: main block plus a narrower wing on the right; brown tiled roofs.",
+  "photos": ["cebos-neighbor-front.png"],
+  "blocks": [
+    {
+      "x": -2.37, "z": 0, "w": 9.38, "d": 11.78,
+      "height": 3.0,
+      "plinth": { "height": 0.45, "color": "#8a857d" },
+      "wall": "#eceae4",
+      "roof": { "type": "hip", "ridge": "z", "pitch": 33, "color": "#7d4a3c", "material": "tiles", "overhang": 0.5 },
+      "walls": {
+        "front": { "openings": [{ "type": "window", "at": 2.3, "w": 1.3, "h": 1.4, "sill": 0.95, "frame": "#ffffff", "panes": 2, "count": 2, "gap": 4.8 }] },
+        "left": { "openings": [{ "type": "window", "at": 2.5, "w": 1.2, "h": 1.4, "sill": 0.95, "frame": "#ffffff", "count": 3, "gap": 3.4 }] },
+        "back": { "openings": [{ "type": "window", "at": 4.7, "w": 1.2, "h": 1.4, "sill": 0.95, "frame": "#ffffff" }] }
+      }
+    },
+    {
+      "x": 4.67, "z": -0.16, "w": 4.78, "d": 7.33,
+      "height": 2.8,
+      "plinth": { "height": 0.45, "color": "#8a857d" },
+      "wall": "#eceae4",
+      "roof": { "type": "gable", "ridge": "x", "pitch": 30, "color": "#7d4a3c", "material": "tiles", "overhang": 0.4, "gableColor": "#eceae4" },
+      "walls": {
+        "front": { "openings": [{ "type": "door", "at": 1.5, "w": 1.0, "h": 2.1, "sill": 0.45, "color": "#5a3a2a" }, { "type": "window", "at": 3.4, "w": 1.2, "h": 1.3, "sill": 1.0, "frame": "#ffffff" }] },
+        "right": { "openings": [{ "type": "window", "at": 3.6, "w": 1.2, "h": 1.3, "sill": 1.0, "frame": "#ffffff" }] }
+      }
+    }
+  ],
+  "chimneys": [{ "x": -2.0, "z": -1.0, "h": 6.4, "w": 0.45, "d": 0.45, "color": "#8a5b3e" }]
+}

@@ -1,0 +1,35 @@
+{
+  "id": "n76",
+  "note": "Derelict old village house, long side to the street: peeling ochre-yellow render, low brown tiled hip roof whose left part has collapsed (bare rafters, a gable of old boards - approximated by a dark wooden gable block), three white-framed windows and a door at the right on the street side. No fence, open grass in front.",
+  "photos": ["peto-front.png", "katka-front.png"],
+  "blocks": [
+    {
+      "x": 0.8, "z": 0, "w": 9.4, "d": 7.5,
+      "height": 3.0,
+      "plinth": { "height": 0.4, "color": "#9a9283" },
+      "accent": { "height": 0.9, "color": "#b9a57a" },
+      "wall": "#d2bc84",
+      "roof": { "type": "hip", "ridge": "x", "pitch": 33, "color": "#6e4f40", "material": "tiles", "overhang": 0.4, "gutter": "#6e4f40" },
+      "walls": {
+        "front": {
+          "openings": [
+            { "type": "window", "at": 1.6, "w": 0.95, "h": 1.35, "sill": 1.0, "frame": "#efece4", "panes": 2 },
+            { "type": "window", "at": 5.2, "w": 0.95, "h": 1.35, "sill": 1.0, "frame": "#efece4", "panes": 2, "count": 2, "gap": 1.6 },
+            { "type": "door", "at": 8.6, "w": 0.9, "h": 2.0, "color": "#5a4a3a", "frame": "#efece4" }
+          ]
+        }
+      }
+    },
+    {
+      "x": -4.6, "z": 0, "w": 1.8, "d": 7.5,
+      "height": 3.0,
+      "plinth": { "height": 0.4, "color": "#9a9283" },
+      "wall": "#cbb57e",
+      "roof": { "type": "gable", "ridge": "z", "pitch": 33, "color": "#5b4535", "material": "plain", "overhang": 0.2, "gableColor": "#6a5440" }
+    }
+  ],
+  "props": [
+    { "type": "bush", "x": -2.0, "z": 4.6, "r": 1.0, "color": "#5f6e3a" },
+    { "type": "tree", "x": -8.5, "z": 4.0, "h": 7, "r": 2.5 }
+  ]
+}

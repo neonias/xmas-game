@@ -1,0 +1,227 @@
+{
+  "id": "n114",
+  "note": "Old long village house on the street line: ridge along the road, white walls, red-brown tiles, half-hip ends; the north (right) gable end is clad in red-brown sheets with a grey boarded gable. Front: two small windows, grey barn/garage door, window. Long back wing on the uphill (left) side. Green pedestrian gate + grey solid gate in the gap towards n113. White mesh-panel fence on a concrete base north of the house with a dark conifer.",
+  "photos": [
+    "brestovsky-opposite-uphillright.png",
+    "brestovsky-tophill.png",
+    "kasan-opposite.png",
+    "kasan-downhill.png"
+  ],
+  "blocks": [
+    {
+      "x": 0,
+      "z": 8.57,
+      "w": 13.98,
+      "d": 7.62,
+      "floors": 1,
+      "height": 2.85,
+      "plinth": {
+        "height": 0.4,
+        "color": "#9a958b"
+      },
+      "wall": "#ecebe4",
+      "roof": {
+        "type": "halfhip",
+        "ridge": "x",
+        "pitch": 42,
+        "color": "#a3583e",
+        "material": "tiles",
+        "overhang": 0.45,
+        "gableColor": "#b9b2a2",
+        "gutter": "#7d7a74"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 1.5,
+              "w": 0.85,
+              "h": 1.15,
+              "sill": 1,
+              "frame": "#ffffff",
+              "panes": 2
+            },
+            {
+              "type": "window",
+              "at": 3.4,
+              "w": 0.85,
+              "h": 1.15,
+              "sill": 1,
+              "frame": "#ffffff",
+              "panes": 2
+            },
+            {
+              "type": "garage",
+              "at": 6.6,
+              "w": 1.9,
+              "h": 2.05,
+              "color": "#8e918d"
+            },
+            {
+              "type": "window",
+              "at": 10.8,
+              "w": 0.85,
+              "h": 1.25,
+              "sill": 0.95,
+              "frame": "#ffffff",
+              "panes": 2
+            }
+          ]
+        },
+        "right": {
+          "color": "#8e4a3a",
+          "openings": []
+        },
+        "back": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 3,
+              "w": 0.9,
+              "h": 1.1,
+              "sill": 1,
+              "frame": "#ffffff"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": -3.1,
+      "z": -3.82,
+      "w": 7.8,
+      "d": 17.12,
+      "floors": 1,
+      "height": 2.85,
+      "plinth": {
+        "height": 0.4,
+        "color": "#9a958b"
+      },
+      "wall": "#ecebe4",
+      "roof": {
+        "type": "gable",
+        "ridge": "z",
+        "pitch": 42,
+        "color": "#a3583e",
+        "material": "tiles",
+        "overhang": 0.45,
+        "gutter": "#7d7a74"
+      },
+      "walls": {
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 7,
+              "w": 0.9,
+              "h": 1.2,
+              "sill": 1,
+              "frame": "#ffffff",
+              "count": 3,
+              "gap": 3.2
+            },
+            {
+              "type": "door",
+              "at": 15,
+              "w": 1,
+              "h": 2.05,
+              "color": "#6a5a48"
+            }
+          ]
+        },
+        "left": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 4,
+              "w": 0.9,
+              "h": 1.2,
+              "sill": 1,
+              "frame": "#ffffff",
+              "count": 3,
+              "gap": 3.5
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "chimneys": [
+    {
+      "x": -3.1,
+      "z": -2,
+      "h": 6.4,
+      "w": 0.45,
+      "d": 0.45,
+      "color": "#8c6a58"
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          -12.2,
+          11.6
+        ],
+        [
+          -7,
+          11.6
+        ]
+      ],
+      "type": "panels",
+      "height": 1.8,
+      "color": "#8c8f8e",
+      "gates": [
+        {
+          "at": 0.8,
+          "w": 1.1,
+          "type": "bars",
+          "color": "#4f8c62"
+        },
+        {
+          "at": 3.2,
+          "w": 2.6,
+          "type": "panels",
+          "color": "#8c8f8e"
+        }
+      ]
+    },
+    {
+      "points": [
+        [
+          10.6,
+          6.5
+        ],
+        [
+          10.6,
+          -2
+        ]
+      ],
+      "type": "mesh",
+      "height": 1.6,
+      "color": "#dcdedb",
+      "pillarColor": "#e4e4e0",
+      "pillarSpacing": 2.6,
+      "base": {
+        "height": 0.5,
+        "color": "#d6d6d1"
+      }
+    }
+  ],
+  "props": [
+    {
+      "type": "conifer",
+      "x": 10.9,
+      "z": -3.4,
+      "h": 6.5
+    },
+    {
+      "type": "tree",
+      "x": 2.5,
+      "z": 16.5,
+      "h": 4,
+      "r": 1.3
+    }
+  ]
+}

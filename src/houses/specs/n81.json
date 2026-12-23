@@ -1,0 +1,158 @@
+{
+  "id": "n81",
+  "note": "Old white single-storey house (no. 81): near-pyramidal hip roof of dark-brown clay tiles, two dark-brown wooden windows on the street, on the left a narrower recessed wing (the '81' strip) under a low shed roof. Low concrete fence base with rust-brown posts and a yellow-green welded mesh in front; rust-orange mesh fence around the open lawn to the right.",
+  "photos": [
+    "new-second-opposite.png",
+    "new-second-road.png",
+    "old-bytovka-road-back.png"
+  ],
+  "blocks": [
+    {
+      "x": 1.67,
+      "z": 0,
+      "w": 9.48,
+      "d": 10.0,
+      "height": 3.1,
+      "plinth": {
+        "height": 0.4,
+        "color": "#a9a69f"
+      },
+      "wall": "#efeeea",
+      "roof": {
+        "type": "hip",
+        "ridge": "x",
+        "pitch": 35,
+        "color": "#4a2b25",
+        "material": "tiles",
+        "overhang": 0.45,
+        "gutter": "#4a3b33"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 2.6,
+              "w": 1.45,
+              "h": 1.35,
+              "sill": 0.9,
+              "frame": "#4b2e22",
+              "panes": 2
+            },
+            {
+              "type": "window",
+              "at": 6.6,
+              "w": 1.45,
+              "h": 1.35,
+              "sill": 0.9,
+              "frame": "#4b2e22",
+              "panes": 2
+            }
+          ]
+        },
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 3.0,
+              "w": 1.2,
+              "h": 1.3,
+              "sill": 0.9,
+              "frame": "#4b2e22",
+              "count": 2,
+              "gap": 4.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": -4.74,
+      "z": -1.0,
+      "w": 3.34,
+      "d": 8.0,
+      "height": 2.7,
+      "plinth": {
+        "height": 0.4,
+        "color": "#a9a69f"
+      },
+      "wall": "#efeeea",
+      "roof": {
+        "type": "shed",
+        "slopeTo": "left",
+        "pitch": 14,
+        "color": "#4a2b25",
+        "material": "tiles",
+        "overhang": 0.35,
+        "gutter": "#4a3b33"
+      },
+      "walls": {
+        "left": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 4.0,
+              "w": 1.2,
+              "h": 1.3,
+              "sill": 0.9,
+              "frame": "#4b2e22"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "chimneys": [],
+  "fences": [
+    {
+      "points": [
+        [
+          -9.0,
+          6.3
+        ],
+        [
+          7.0,
+          6.3
+        ]
+      ],
+      "type": "mesh",
+      "height": 1.25,
+      "color": "#9a9a58",
+      "pillarColor": "#7a3a28",
+      "pillarSpacing": 2.5,
+      "pillarSize": 0.07,
+      "base": {
+        "height": 0.35,
+        "color": "#b4b0a6"
+      }
+    },
+    {
+      "points": [
+        [
+          7.0,
+          6.3
+        ],
+        [
+          22.0,
+          6.3
+        ]
+      ],
+      "type": "mesh",
+      "height": 1.4,
+      "color": "#a0623a",
+      "pillarColor": "#a0532e",
+      "pillarSpacing": 3.0,
+      "pillarSize": 0.07
+    }
+  ],
+  "props": [
+    {
+      "type": "tree",
+      "x": 12.0,
+      "z": -4.0,
+      "h": 4.0,
+      "r": 2.0,
+      "color": "#6f7a50"
+    }
+  ]
+}

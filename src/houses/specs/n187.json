@@ -1,0 +1,56 @@
+{
+  "id": "n187",
+  "note": "Renovated single-storey bungalow in the back plot behind n47, reached by the drive along n47's left side. Light grey-white render with salmon-pink accents (plinth, eave band, two pilasters and lintel of the recessed entrance), terracotta hip roof with two small chimneys. Front: wide window with orange-brown frame on the left, brown wooden door in the pink porch, window on the right. Purple barberry and a yellow shrub in front. Only seen from ~30 m through fruit trees; sides and back are guesses.",
+  "photos": ["house-next-to-church.png"],
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 9.3, "d": 13.9,
+      "floors": 1, "height": 3.1, "base": 0.3,
+      "plinth": { "height": 0.45, "color": "#d58f86" },
+      "wall": "#e6e4e6",
+      "roof": { "type": "hip", "ridge": "z", "pitch": 30, "color": "#a8473a", "material": "tiles", "overhang": 0.6, "trim": "#d58f86", "gutter": "#b4594a" },
+      "walls": {
+        "front": {
+          "openings": [
+            { "type": "window", "at": 2.2, "w": 1.6, "h": 1.4, "sill": 0.9, "frame": "#b5652f", "panes": 2 },
+            { "type": "door", "at": 5.0, "w": 1.0, "h": 2.2, "color": "#a0632f", "frame": "#c46a5c" },
+            { "type": "window", "at": 7.5, "w": 1.3, "h": 1.3, "sill": 0.95, "frame": "#b5652f", "panes": 2 }
+          ]
+        },
+        "left": {
+          "openings": [
+            { "type": "window", "at": 3.5, "w": 1.2, "h": 1.3, "sill": 0.95, "frame": "#b5652f", "panes": 2 },
+            { "type": "window", "at": 9.5, "w": 1.2, "h": 1.3, "sill": 0.95, "frame": "#b5652f", "panes": 2 }
+          ]
+        },
+        "right": {
+          "openings": [
+            { "type": "window", "at": 3.0, "w": 1.2, "h": 1.3, "sill": 0.95, "frame": "#b5652f", "panes": 2 },
+            { "type": "window", "at": 7.5, "w": 0.6, "h": 0.6, "sill": 1.6, "frame": "#b5652f" },
+            { "type": "window", "at": 11.0, "w": 1.2, "h": 1.3, "sill": 0.95, "frame": "#b5652f", "panes": 2 }
+          ]
+        },
+        "back": {
+          "openings": [
+            { "type": "door", "at": 3.0, "w": 0.9, "h": 2.1, "color": "#a0632f" },
+            { "type": "window", "at": 6.5, "w": 1.2, "h": 1.3, "sill": 0.95, "frame": "#b5652f", "panes": 2 }
+          ]
+        }
+      }
+    },
+    { "x": -0.6, "z": 7.0, "w": 0.35, "d": 0.3, "height": 2.85, "base": 0.3, "sink": 0.3, "wall": "#d58f86", "roof": { "type": "none" } },
+    { "x": 1.6, "z": 7.0, "w": 0.35, "d": 0.3, "height": 2.85, "base": 0.3, "sink": 0.3, "wall": "#d58f86", "roof": { "type": "none" } },
+    { "x": 0.5, "z": 7.0, "w": 2.6, "d": 0.32, "height": 0.45, "base": 2.95, "sink": 0, "wall": "#d58f86", "roof": { "type": "none" } }
+  ],
+  "chimneys": [
+    { "x": -1.7, "z": 2.0, "h": 6.7, "w": 0.45, "d": 0.45, "color": "#c99a8f" },
+    { "x": 1.0, "z": 0.5, "h": 6.6, "w": 0.45, "d": 0.45, "color": "#c99a8f" }
+  ],
+  "props": [
+    { "type": "bush", "x": 1.1, "z": 7.9, "r": 0.6, "color": "#6a2a35" },
+    { "type": "bush", "x": 4.0, "z": 8.3, "r": 0.5, "color": "#b9b23a" },
+    { "type": "bush", "x": -2.5, "z": 7.8, "r": 0.5, "color": "#5f7a3c" },
+    { "type": "tree", "x": -5.5, "z": 12, "h": 5.5, "r": 2.2 },
+    { "type": "tree", "x": -2, "z": 16, "h": 5, "r": 2.0 }
+  ]
+}

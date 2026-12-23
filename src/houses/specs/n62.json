@@ -1,0 +1,330 @@
+{
+  "id": "n62",
+  "note": "Kindergarten (Materská škola): white single-storey building with a red-brown tiled hip roof (ridge along the street), a slightly projecting centre with a curved baroque-style attic gable (small vent window), tall white windows with dark security grilles, grey stone-tiled plinth; chimney on the left. Fence at the road: blue double posts with red sunburst bar panels on a low concrete base, gates at the left end. Big spruce behind the left, two small conifers in the front lawn, big pines on the right.",
+  "photos": [
+    "kindergarden-front.png",
+    "kindergarden-left.png"
+  ],
+  "blocks": [
+    {
+      "x": 0,
+      "z": 0.4,
+      "w": 19.04,
+      "d": 12.9,
+      "height": 3.7,
+      "plinth": {
+        "height": 0.5,
+        "color": "#c9c8c1"
+      },
+      "wall": "#f1efea",
+      "roof": {
+        "type": "hip",
+        "ridge": "x",
+        "pitch": 32,
+        "color": "#9b3b33",
+        "material": "tiles",
+        "overhang": 0.5,
+        "gutter": "#8a3a2c"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 2.9,
+              "w": 1.1,
+              "h": 1.5,
+              "sill": 1.15,
+              "frame": "#ffffff",
+              "panes": 2,
+              "grille": "#3a3a3a"
+            },
+            {
+              "type": "window",
+              "at": 16,
+              "w": 1.1,
+              "h": 1.5,
+              "sill": 1.15,
+              "frame": "#ffffff",
+              "panes": 2,
+              "grille": "#3a3a3a"
+            }
+          ]
+        },
+        "left": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 10.6,
+              "w": 1.1,
+              "h": 1.5,
+              "sill": 1.15,
+              "frame": "#ffffff",
+              "panes": 2,
+              "grille": "#3a3a3a"
+            },
+            {
+              "type": "window",
+              "at": 4,
+              "w": 1.1,
+              "h": 1.5,
+              "sill": 1.15,
+              "frame": "#ffffff",
+              "panes": 2,
+              "grille": "#3a3a3a"
+            },
+            {
+              "type": "door",
+              "at": 1.6,
+              "w": 1,
+              "h": 2.1,
+              "sill": 0.5,
+              "color": "#6b4a32"
+            }
+          ]
+        },
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 2.8,
+              "w": 1.1,
+              "h": 1.5,
+              "sill": 1.15,
+              "frame": "#ffffff",
+              "panes": 2,
+              "grille": "#3a3a3a",
+              "count": 3,
+              "gap": 3.6
+            }
+          ]
+        },
+        "back": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 4,
+              "w": 1.1,
+              "h": 1.5,
+              "sill": 1.15,
+              "frame": "#ffffff",
+              "panes": 2,
+              "count": 4,
+              "gap": 3.7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": -0.39,
+      "z": 7.3,
+      "w": 7.54,
+      "d": 1.2,
+      "height": 3.7,
+      "plinth": {
+        "height": 0.5,
+        "color": "#c9c8c1"
+      },
+      "wall": "#f1efea",
+      "roof": {
+        "type": "shed",
+        "slopeTo": "front",
+        "pitch": 32,
+        "color": "#9b3b33",
+        "material": "tiles",
+        "overhang": 0.5,
+        "gutter": "#8a3a2c"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 2.5,
+              "w": 1,
+              "h": 1.5,
+              "sill": 1.15,
+              "frame": "#ffffff",
+              "panes": 2,
+              "grille": "#3a3a3a"
+            },
+            {
+              "type": "window",
+              "at": 5,
+              "w": 1,
+              "h": 1.5,
+              "sill": 1.15,
+              "frame": "#ffffff",
+              "panes": 2,
+              "grille": "#3a3a3a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": -0.6,
+      "z": 7.75,
+      "w": 4.4,
+      "d": 0.4,
+      "base": 3.75,
+      "height": 1,
+      "sink": 0,
+      "wall": "#f4f2ee",
+      "roof": {
+        "type": "gable",
+        "ridge": "z",
+        "pitch": 22,
+        "color": "#f4f2ee",
+        "material": "plain",
+        "overhang": 0.1,
+        "gableColor": "#f4f2ee"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "vent",
+              "at": 2.2,
+              "w": 0.9,
+              "h": 0.45,
+              "sill": 0.45,
+              "frame": "#ffffff"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": -0.2,
+      "z": -6.9,
+      "w": 2.2,
+      "d": 2.2,
+      "height": 2.8,
+      "plinth": {
+        "height": 0.4,
+        "color": "#c9c8c1"
+      },
+      "wall": "#f1efea",
+      "roof": {
+        "type": "shed",
+        "slopeTo": "back",
+        "pitch": 15,
+        "color": "#9b3b33",
+        "material": "metal",
+        "overhang": 0.3
+      }
+    }
+  ],
+  "chimneys": [
+    {
+      "x": -5,
+      "z": -0.6,
+      "h": 8,
+      "w": 0.55,
+      "d": 0.55,
+      "color": "#8b8a86"
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          -16.5,
+          20
+        ],
+        [
+          14,
+          20
+        ]
+      ],
+      "type": "bars",
+      "height": 1.25,
+      "color": "#a8503f",
+      "pillarColor": "#3a6db0",
+      "pillarSize": 0.12,
+      "pillarSpacing": 2.9,
+      "base": {
+        "height": 0.3,
+        "color": "#a9a69c"
+      },
+      "gates": [
+        {
+          "at": 2.2,
+          "w": 2.8,
+          "type": "bars",
+          "color": "#a8503f"
+        },
+        {
+          "at": 5.4,
+          "w": 2.2,
+          "type": "solid",
+          "color": "#3a6db0"
+        }
+      ]
+    }
+  ],
+  "props": [
+    {
+      "type": "conifer",
+      "x": -12,
+      "z": -6,
+      "h": 16,
+      "r": 3.4,
+      "color": "#2f4a33"
+    },
+    {
+      "type": "conifer",
+      "x": 1.6,
+      "z": 10,
+      "h": 4.5,
+      "r": 1.4,
+      "color": "#3e5a35"
+    },
+    {
+      "type": "conifer",
+      "x": -8.3,
+      "z": 9.5,
+      "h": 4.8,
+      "r": 1.2,
+      "color": "#3e5a35"
+    },
+    {
+      "type": "conifer",
+      "x": -10,
+      "z": 11,
+      "h": 6.5,
+      "r": 2.3,
+      "color": "#3a5532"
+    },
+    {
+      "type": "conifer",
+      "x": 11.5,
+      "z": 14.5,
+      "h": 12,
+      "r": 4,
+      "color": "#33502f"
+    },
+    {
+      "type": "conifer",
+      "x": 11.5,
+      "z": 3,
+      "h": 11,
+      "r": 3.2,
+      "color": "#33502f"
+    },
+    {
+      "type": "tree",
+      "x": -11,
+      "z": 17,
+      "h": 9,
+      "r": 3
+    },
+    {
+      "type": "pole",
+      "x": -3.5,
+      "z": 21
+    }
+  ]
+}

@@ -3,6 +3,36 @@
 import { circuitMarks, circuitRoute, eggRoute, type Route } from '../../src/route';
 import { eggHouses, eggRoutePoints, eggSideRoads, eggTrees } from '../../src/egg-map';
 import { circuitHouses, circuitSideRoads, circuitTrees } from '../../src/circuit-map';
+import buildingsData from '../../src/houses/buildings.json';
+import type { Building, HouseSpec } from '../../src/houses/kit';
+import { readdirSync, readFileSync } from 'node:fs';
+
+// Real buildings (OpenStreetMap) with the roof colour of their spec, if any; traced boxes only where OSM has none.
+// Run from the repository root (see build-maps.mjs).
+const specDir = new URL(`file://${process.cwd()}/src/houses/specs/`);
+const specs = new Map<string, HouseSpec>(
+  readdirSync(specDir).filter((f) => f.endsWith('.json')).map((f) => {
+    const s = JSON.parse(readFileSync(new URL(f, specDir), 'utf8')) as HouseSpec;
+    return [s.id, s];
+  }),
+);
+const buildings = buildingsData as Building[];
+function polygons(range: (b: Building) => boolean) {
+  return buildings.filter(range).map((b) => {
+    const spec = specs.get(b.id);
+    return { points: b.polygon, roof: spec?.blocks[0]?.roof.color ?? b.roofHint ?? '#a0523a', described: !!spec, number: b.number };
+  });
+}
+const insidePoly = (poly: P[], x: number, z: number) => {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+  }
+  return c;
+};
+const uncovered = (list: number[][]) =>
+  list.filter(([x, z]) => !buildings.some((b) => insidePoly(b.polygon, x, z) || Math.hypot(b.frame.x - x, b.frame.z - z) < 6));
 
 type P = [number, number];
 type Street = { halfWidth: number; points: P[] };
@@ -77,7 +107,8 @@ export function maps() {
       title: 'Vajcia (2. príbehový level)',
       road: egg,
       streets: streets(eggSideRoads as never),
-      houses: houses(eggHouses),
+      houses: houses(uncovered(eggHouses)),
+      osm: polygons((b) => b.frame.x > -330 && b.frame.x < 330 && b.frame.z > -80 && b.frame.z < 560),
       trees: trees(eggTrees),
       labels: landmarks(eggRoute),
     },
@@ -87,7 +118,8 @@ export function maps() {
       road: loop,
       // On the circuit the egg route south of the stream is a side street like the others.
       streets: streets([...eggSideRoads, ...circuitSideRoads, [3.4, ...eggRoutePoints.slice(11)]] as never),
-      houses: houses([...eggHouses, ...circuitHouses]),
+      houses: houses(uncovered([...eggHouses, ...circuitHouses])),
+      osm: polygons((b) => b.frame.x > -330 && b.frame.x < 700 && b.frame.z > -200 && b.frame.z < 560),
       trees: trees([...eggTrees, ...circuitTrees]),
       labels: [
         ...landmarks(circuitRoute),

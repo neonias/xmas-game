@@ -1,0 +1,195 @@
+{
+  "id": "w60978691",
+  "note": "Outbuilding / summer house in the yard between n50 (green flat-roofed house) and n51, at the end of n50's driveway. Light grey-white render: a taller flat-roofed front part and a long lower rear wing with a shed roof draining to the driveway (brown gutter), dark grey, teal and blue doors on the driveway side. In front of it, filling the street frontage up to n51, a new timber carport with a dark-grey metal-tile gable roof (ridge along the street, wooden gables and braces). Street (the rail gates left of it are in n50's spec): a black privacy screen in front of the carport with a clipped box hedge on the verge. Frame shifted 3.5 m back like n51 (game road runs too close to the cadastre footprints; annotated cameras stand ~5 m in front of it).",
+  "photos": [
+    "zahorski-front.png",
+    "behind-stipcakovi-firther.png"
+  ],
+  "shift": {
+    "x": 0,
+    "z": -3.5
+  },
+  "blocks": [
+    {
+      "x": 0,
+      "z": 4.2,
+      "w": 6.0,
+      "d": 3.5,
+      "floors": 1,
+      "height": 3.6,
+      "plinth": {
+        "height": 0.35,
+        "color": "#9b9893"
+      },
+      "wall": "#e2dfd8",
+      "roof": {
+        "type": "flat",
+        "color": "#8e8b86",
+        "overhang": 0.15,
+        "trim": "#d8d5ce",
+        "gutter": "#7a4a30"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 4.1,
+              "w": 1.1,
+              "h": 1.1,
+              "sill": 1.3,
+              "frame": "#f4f3ef",
+              "panes": 2
+            }
+          ]
+        },
+        "left": {
+          "openings": [
+            {
+              "type": "door",
+              "at": 1.6,
+              "w": 0.9,
+              "h": 2.0,
+              "sill": 0.2,
+              "color": "#2f4a6e"
+            }
+          ]
+        },
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 1.8,
+              "w": 0.9,
+              "h": 1.0,
+              "sill": 1.4,
+              "frame": "#f4f3ef"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": 0,
+      "z": -1.75,
+      "w": 5.9,
+      "d": 8.4,
+      "floors": 1,
+      "height": 2.75,
+      "plinth": {
+        "height": 0.3,
+        "color": "#9b9893"
+      },
+      "wall": "#dedbd3",
+      "roof": {
+        "type": "shed",
+        "slopeTo": "left",
+        "pitch": 8,
+        "color": "#86837e",
+        "material": "metal",
+        "overhang": 0.35,
+        "gutter": "#7a4a30"
+      },
+      "walls": {
+        "left": {
+          "openings": [
+            {
+              "type": "garage",
+              "at": 1.8,
+              "w": 1.6,
+              "h": 2.1,
+              "color": "#44494d"
+            },
+            {
+              "type": "door",
+              "at": 3.9,
+              "w": 0.9,
+              "h": 2.0,
+              "sill": 0.15,
+              "color": "#2e6f6a"
+            },
+            {
+              "type": "window",
+              "at": 6.1,
+              "w": 0.7,
+              "h": 0.7,
+              "sill": 1.4,
+              "frame": "#f4f3ef"
+            }
+          ]
+        },
+        "back": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 3.0,
+              "w": 0.8,
+              "h": 0.8,
+              "sill": 1.3,
+              "frame": "#f4f3ef"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": 2.35,
+      "z": 7.1,
+      "w": 10.3,
+      "d": 3.2,
+      "height": 2.4,
+      "open": {
+        "postColor": "#a8693a",
+        "postSize": 0.18,
+        "postSpacing": 2.6
+      },
+      "wall": "#b77a45",
+      "roof": {
+        "type": "gable",
+        "ridge": "x",
+        "pitch": 28,
+        "color": "#3b3d41",
+        "material": "tiles",
+        "overhang": 0.35,
+        "gableColor": "#b77a45",
+        "trim": "#a8693a",
+        "gutter": "#3b3d41"
+      }
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          -4.8,
+          9.0
+        ],
+        [
+          8.5,
+          9.0
+        ]
+      ],
+      "type": "panels",
+      "height": 1.8,
+      "color": "#36373b",
+      "pillarColor": "#c9c6bf",
+      "pillarSpacing": 14,
+      "pillarSize": 0.4
+    },
+    {
+      "points": [
+        [
+          -2.9,
+          9.65
+        ],
+        [
+          8.5,
+          9.65
+        ]
+      ],
+      "type": "hedge",
+      "height": 0.9,
+      "color": "#4a6a32"
+    }
+  ]
+}

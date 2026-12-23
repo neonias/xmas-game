@@ -1,0 +1,274 @@
+{
+  "id": "n84",
+  "note": "Two-storey 1970s/80s cube house on the corner where the side road leaves the 1325 main road southwards (front +z faces the side road, left side faces the main road). Greige/grey render, the upper floor of the front has a recessed loggia over the left two thirds with a brown metal balcony railing, the right third is a plain grey wall; very low hipped roof with a deep grey fascia, almost flat from the street. Black wrought picket fence on a low concrete base along both roads, a dark spruce and a tall conifer on the main-road side, a bare fruit tree in the front garden. Only seen from new-last-road at ~35 m, partly hidden by the pole and trees.",
+  "photos": [
+    "new-last-road.png"
+  ],
+  "blocks": [
+    {
+      "x": 0,
+      "z": 0,
+      "w": 12.0,
+      "d": 10.4,
+      "floors": 2,
+      "height": 6.1,
+      "plinth": {
+        "height": 0.5,
+        "color": "#8f8b84"
+      },
+      "cornice": "#a3a09b",
+      "wall": "#b3aca3",
+      "roof": {
+        "type": "hip",
+        "pitch": 12,
+        "color": "#7d7468",
+        "material": "metal",
+        "overhang": 0.7,
+        "trim": "#9c9893",
+        "gutter": "#8a8781"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "vent",
+              "at": 3.9,
+              "w": 7.4,
+              "h": 2.6,
+              "sill": 3.2,
+              "color": "#c2b29c"
+            },
+            {
+              "type": "window",
+              "at": 2.3,
+              "w": 1.2,
+              "h": 1.35,
+              "sill": 3.95,
+              "frame": "#f2f1ec",
+              "panes": 2
+            },
+            {
+              "type": "french",
+              "at": 5.2,
+              "w": 1.5,
+              "h": 2.2,
+              "sill": 3.3,
+              "frame": "#f2f1ec"
+            },
+            {
+              "type": "window",
+              "at": 2.3,
+              "w": 1.4,
+              "h": 1.35,
+              "sill": 1.1,
+              "frame": "#f2f1ec",
+              "panes": 2
+            },
+            {
+              "type": "door",
+              "at": 5.6,
+              "w": 1.0,
+              "h": 2.15,
+              "sill": 0.5,
+              "color": "#5a4334",
+              "canopy": true
+            },
+            {
+              "type": "window",
+              "at": 9.6,
+              "w": 1.4,
+              "h": 1.35,
+              "sill": 1.1,
+              "frame": "#f2f1ec",
+              "panes": 2
+            },
+            {
+              "type": "window",
+              "at": 9.6,
+              "w": 1.2,
+              "h": 1.35,
+              "sill": 3.95,
+              "frame": "#f2f1ec",
+              "panes": 2
+            }
+          ]
+        },
+        "left": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 5.2,
+              "w": 1.2,
+              "h": 1.35,
+              "sill": 1.1,
+              "frame": "#f2f1ec",
+              "panes": 2,
+              "count": 2,
+              "gap": 4.2
+            },
+            {
+              "type": "window",
+              "at": 5.2,
+              "w": 1.2,
+              "h": 1.35,
+              "sill": 3.95,
+              "frame": "#f2f1ec",
+              "panes": 2,
+              "count": 2,
+              "gap": 4.2
+            }
+          ]
+        },
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 5.2,
+              "w": 1.2,
+              "h": 1.35,
+              "sill": 1.1,
+              "frame": "#f2f1ec",
+              "panes": 2
+            },
+            {
+              "type": "window",
+              "at": 5.2,
+              "w": 1.2,
+              "h": 1.35,
+              "sill": 3.95,
+              "frame": "#f2f1ec",
+              "panes": 2
+            }
+          ]
+        },
+        "back": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 6.0,
+              "w": 1.2,
+              "h": 1.35,
+              "sill": 1.1,
+              "frame": "#f2f1ec",
+              "panes": 2,
+              "count": 3,
+              "gap": 3.0
+            },
+            {
+              "type": "window",
+              "at": 6.0,
+              "w": 1.2,
+              "h": 1.35,
+              "sill": 3.95,
+              "frame": "#f2f1ec",
+              "panes": 2,
+              "count": 3,
+              "gap": 3.0
+            }
+          ]
+        }
+      },
+      "balconies": [
+        {
+          "side": "front",
+          "at": 3.9,
+          "w": 7.4,
+          "depth": 0.9,
+          "floor": 1,
+          "rail": "#5b3e30",
+          "solid": false
+        }
+      ]
+    }
+  ],
+  "chimneys": [
+    {
+      "x": 2.0,
+      "z": -1.5,
+      "h": 7.6,
+      "w": 0.45,
+      "d": 0.45,
+      "color": "#9a958d"
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          -16.8,
+          10.6
+        ],
+        [
+          9.0,
+          10.6
+        ]
+      ],
+      "type": "bars",
+      "height": 1.35,
+      "color": "#262626",
+      "base": {
+        "height": 0.35,
+        "color": "#b3aea4"
+      },
+      "gates": [
+        {
+          "at": 21.0,
+          "w": 1.1,
+          "type": "bars",
+          "color": "#262626"
+        },
+        {
+          "at": 23.6,
+          "w": 3.2,
+          "type": "bars",
+          "color": "#262626"
+        }
+      ]
+    },
+    {
+      "points": [
+        [
+          -16.8,
+          10.6
+        ],
+        [
+          -16.8,
+          -12.0
+        ]
+      ],
+      "type": "bars",
+      "height": 1.35,
+      "color": "#262626",
+      "base": {
+        "height": 0.35,
+        "color": "#b3aea4"
+      }
+    }
+  ],
+  "props": [
+    {
+      "type": "conifer",
+      "x": -12.5,
+      "z": 6.5,
+      "h": 7.5,
+      "r": 2.0,
+      "color": "#2f4a2c"
+    },
+    {
+      "type": "conifer",
+      "x": -12.0,
+      "z": -4.0,
+      "h": 14.0,
+      "r": 2.8,
+      "color": "#33502e"
+    },
+    {
+      "type": "tree",
+      "x": 4.5,
+      "z": 8.0,
+      "h": 6.0,
+      "r": 2.2,
+      "color": "#6d7a4a"
+    }
+  ]
+}

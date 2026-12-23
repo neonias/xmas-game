@@ -1,0 +1,199 @@
+{
+  "id": "n128",
+  "note": "Long white 1.5-storey building (looks like a converted public building / apartments) behind a field: brown tiled hip roof with four gabled dormers and a white curved central front gable, several white doors and windows on the ground floor. Green mesh fence along the field in front.",
+  "photos": [
+    "opo-front.png"
+  ],
+  "blocks": [
+    {
+      "x": 0,
+      "z": 0,
+      "w": 25.8,
+      "d": 11.6,
+      "height": 3.4,
+      "plinth": {
+        "height": 0.35,
+        "color": "#9a958c"
+      },
+      "wall": "#eeede6",
+      "roof": {
+        "type": "hip",
+        "ridge": "x",
+        "pitch": 42,
+        "color": "#6e3f36",
+        "material": "tiles",
+        "overhang": 0.5,
+        "gutter": "#8a5a44",
+        "dormers": [
+          {
+            "side": "front",
+            "at": 3.1,
+            "w": 1.5,
+            "h": 1.4,
+            "color": "#eeede6"
+          },
+          {
+            "side": "front",
+            "at": 5.8,
+            "w": 1.5,
+            "h": 1.4,
+            "color": "#eeede6"
+          },
+          {
+            "side": "front",
+            "at": 18.5,
+            "w": 1.5,
+            "h": 1.4,
+            "color": "#eeede6"
+          },
+          {
+            "side": "front",
+            "at": 21.5,
+            "w": 1.5,
+            "h": 1.4,
+            "color": "#eeede6"
+          }
+        ]
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 1.6,
+              "w": 1.4,
+              "h": 1.2,
+              "frame": "#ffffff"
+            },
+            {
+              "type": "door",
+              "at": 3.6,
+              "w": 0.95,
+              "h": 2.1,
+              "color": "#f4f4f2",
+              "frame": "#ffffff"
+            },
+            {
+              "type": "window",
+              "at": 5.5,
+              "w": 1.0,
+              "h": 1.2,
+              "frame": "#ffffff",
+              "count": 3,
+              "gap": 1.6
+            },
+            {
+              "type": "window",
+              "at": 9.6,
+              "w": 0.8,
+              "h": 1.2,
+              "frame": "#ffffff"
+            },
+            {
+              "type": "door",
+              "at": 12.9,
+              "w": 1.3,
+              "h": 2.2,
+              "color": "#f4f4f2",
+              "frame": "#ffffff"
+            },
+            {
+              "type": "window",
+              "at": 16.2,
+              "w": 0.8,
+              "h": 1.2,
+              "frame": "#ffffff"
+            },
+            {
+              "type": "door",
+              "at": 18.0,
+              "w": 0.95,
+              "h": 2.1,
+              "color": "#f4f4f2",
+              "frame": "#ffffff"
+            },
+            {
+              "type": "door",
+              "at": 21.6,
+              "w": 0.95,
+              "h": 2.1,
+              "color": "#f4f4f2",
+              "frame": "#ffffff"
+            },
+            {
+              "type": "window",
+              "at": 24.0,
+              "w": 1.5,
+              "h": 1.2,
+              "frame": "#ffffff"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": -0.4,
+      "z": 4.4,
+      "w": 5.6,
+      "d": 3.0,
+      "height": 4.4,
+      "plinth": {
+        "height": 0.35,
+        "color": "#9a958c"
+      },
+      "wall": "#eeede6",
+      "roof": {
+        "type": "gable",
+        "ridge": "z",
+        "pitch": 40,
+        "color": "#6e3f36",
+        "material": "tiles",
+        "overhang": 0.3,
+        "gableColor": "#eeede6"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 1.6,
+              "w": 0.9,
+              "h": 1.0,
+              "frame": "#ffffff",
+              "sill": 3.2,
+              "count": 2,
+              "gap": 2.4
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          -14,
+          29
+        ],
+        [
+          28,
+          29
+        ]
+      ],
+      "type": "mesh",
+      "height": 1.6,
+      "color": "#2f6a46",
+      "pillarSpacing": 3.2
+    }
+  ],
+  "props": [
+    {
+      "type": "tree",
+      "x": 6.5,
+      "z": 9,
+      "h": 6,
+      "r": 2.2
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "id": "x-c1-garage181",
+  "note": "Detached white garage of no. 181 (not in OSM), left of the house behind the brick fence: gable facing the street, burgundy metal-tile roof, brown wooden garage door.",
+  "photos": [
+    "new-second-front.png",
+    "skalicanka-neighbor-opposite.png"
+  ],
+  "frame": {
+    "x": 171.86,
+    "z": 276.06,
+    "yaw": -0.4988
+  },
+  "blocks": [
+    {
+      "x": 0,
+      "z": 0,
+      "w": 5.8,
+      "d": 6.5,
+      "height": 2.7,
+      "plinth": {
+        "height": 0.2,
+        "color": "#a3a19a"
+      },
+      "wall": "#f2f1ed",
+      "roof": {
+        "type": "gable",
+        "ridge": "z",
+        "pitch": 30,
+        "color": "#93302e",
+        "material": "tiles",
+        "overhang": 0.5,
+        "trim": "#f2f1ed",
+        "gutter": "#7a2e28"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "garage",
+              "at": 2.9,
+              "w": 2.6,
+              "h": 2.1,
+              "color": "#9a5f36"
+            }
+          ]
+        },
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 2.0,
+              "w": 0.6,
+              "h": 0.6,
+              "sill": 1.5,
+              "frame": "#7a4a28",
+              "panes": 1
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

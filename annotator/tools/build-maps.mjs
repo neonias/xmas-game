@@ -99,6 +99,15 @@ for (const map of maps()) {
       `<rect x="${(-h.w / 2) * k}" y="${(-h.d / 2) * k}" width="${h.w * k}" height="${h.d * k}" fill="${roofColour(h.roof)}" stroke="#4b3f35" stroke-width="1.5" transform="translate(${px(h.x)} ${pz(h.z)}) rotate(${deg.toFixed(2)})"/>`,
     );
   }
+  // Real buildings: OpenStreetMap footprints, roof colour from their spec (outlined darker when described).
+  for (const o of map.osm) {
+    const fill = o.roof.startsWith('#') ? roofColour(parseInt(o.roof.slice(1), 16)) : o.roof;
+    svg.push(`<polygon points="${pts(o.points)}" fill="${fill}" stroke="${o.described ? '#1f1a16' : '#4b3f35'}" stroke-width="${o.described ? 2.5 : 1.5}"/>`);
+    if (o.number) {
+      const cx = o.points.reduce((a, p) => a + p[0], 0) / o.points.length, cz = o.points.reduce((a, p) => a + p[1], 0) / o.points.length;
+      svg.push(`<text x="${px(cx)}" y="${+pz(cz) + 5}" text-anchor="middle" font-size="14" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke">${o.number}</text>`);
+    }
+  }
   // Landmarks and the circuit's views.
   for (const l of map.labels) {
     const colour = l.kind === 'view' ? '#2563eb' : '#b91c1c';

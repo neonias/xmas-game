@@ -1,0 +1,51 @@
+{
+  "id": "n181",
+  "note": "New white bungalow (no. 181) behind the creek, same developer type as 182/180: burgundy metal-tile gable roof with ridge along the street and wide wooden-soffit gable overhangs, timber porch on two posts with its own front gable, wood-brown windows (two narrow ones beside the porch), grey block plinth. Tall brick-panel fence with concrete pillars on the left with a dark-framed wooden sliding gate; detached white garage behind it is x-c1-garage181. Thuja hedge on the right along the street towards 180.",
+  "photos": ["new-second-front.png", "old-bytovka-road-back.png", "skalicanka-neighbor-opposite.png"],
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 12.62, "d": 8.89,
+      "height": 3.25,
+      "plinth": { "height": 0.45, "color": "#9b9a94" },
+      "wall": "#f1f0ec",
+      "roof": { "type": "gable", "ridge": "x", "pitch": 30, "color": "#93302e", "material": "tiles", "overhang": 0.75, "trim": "#7a4426", "gutter": "#7a2e28", "gableColor": "#f1f0ec" },
+      "walls": {
+        "front": {
+          "openings": [
+            { "type": "window", "at": 1.27, "w": 0.9, "h": 1.45, "sill": 0.85, "frame": "#7a4a28", "panes": 1 },
+            { "type": "window", "at": 2.55, "w": 0.9, "h": 1.45, "sill": 0.85, "frame": "#7a4a28", "panes": 1 },
+            { "type": "window", "at": 4.65, "w": 0.5, "h": 1.45, "sill": 0.85, "frame": "#7a4a28", "panes": 1 },
+            { "type": "door", "at": 6.55, "w": 0.95, "h": 2.25, "color": "#a0622e", "frame": "#7a4a28" },
+            { "type": "window", "at": 8.15, "w": 0.45, "h": 1.45, "sill": 0.85, "frame": "#7a4a28", "panes": 1 },
+            { "type": "window", "at": 10.8, "w": 0.9, "h": 1.45, "sill": 0.85, "frame": "#7a4a28", "panes": 1 }
+          ]
+        },
+        "right": { "openings": [ { "type": "window", "at": 2.6, "w": 0.6, "h": 0.9, "sill": 1.4, "frame": "#7a4a28", "panes": 1 }, { "type": "window", "at": 6.5, "w": 0.6, "h": 0.9, "sill": 1.4, "frame": "#7a4a28", "panes": 1 } ] },
+        "back": { "openings": [ { "type": "window", "at": 6.3, "w": 1.2, "h": 1.45, "frame": "#7a4a28", "count": 3, "gap": 3.2 } ] }
+      }
+    },
+    {
+      "x": 0.44, "z": 5.34, "w": 3.4, "d": 1.8,
+      "height": 3.25,
+      "sink": 0,
+      "open": { "postColor": "#a0662e", "postSize": 0.2, "postSpacing": 5, "floor": "#b8b2a8" },
+      "wall": "#f1f0ec",
+      "roof": { "type": "gable", "ridge": "z", "pitch": 35, "color": "#93302e", "material": "tiles", "overhang": 1.2, "gableColor": "#f1f0ec", "trim": "#8a5026", "gutter": "#7a2e28" }
+    }
+  ],
+  "chimneys": [
+    { "x": 1.0, "z": -0.3, "h": 6.4, "w": 0.4, "d": 0.4, "color": "#9a9792" },
+    { "x": 2.4, "z": 1.6, "h": 5.4, "w": 0.15, "d": 0.15, "color": "#2b2b2b" }
+  ],
+  "fences": [
+    {
+      "points": [[-36, 4.9], [-6.4, 4.9]], "type": "panels", "height": 1.9, "color": "#b46b55",
+      "pillarColor": "#cbc8bf", "pillarSpacing": 2.5, "pillarSize": 0.3,
+      "gates": [ { "at": 23.3, "w": 4.0, "type": "slats", "color": "#8a5a3a" } ]
+    },
+    { "points": [[6.5, 5.5], [19.5, 5.5]], "type": "hedge", "height": 2.5, "color": "#3e5c30" }
+  ],
+  "props": [
+    { "type": "bush", "x": 6.6, "z": 4.9, "r": 0.8, "h": 2.6, "color": "#4b6a34" }
+  ]
+}

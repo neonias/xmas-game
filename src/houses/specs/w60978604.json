@@ -1,0 +1,18 @@
+{
+  "id": "w60978604",
+  "note": "Small outbuilding (shed/summer kitchen) in the back yard of no. 64, hidden behind it in the photos: plain cream walls, grey gable roof (satellite hint #847c78).",
+  "photos": ["kindergarden-opposite.png"],
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 6.6, "d": 4.3,
+      "height": 2.6,
+      "plinth": { "height": 0.3, "color": "#9e968a" },
+      "wall": "#ded6c6",
+      "roof": { "type": "gable", "ridge": "x", "pitch": 25, "color": "#847c78", "material": "shingles", "overhang": 0.35 },
+      "walls": {
+        "left": { "openings": [{ "type": "door", "at": 2.2, "w": 0.9, "h": 1.95, "sill": 0.2, "color": "#6e5a48" }] },
+        "front": { "openings": [{ "type": "window", "at": 4.5, "w": 0.8, "h": 0.8, "sill": 1.1, "frame": "#ffffff", "panes": 1 }] }
+      }
+    }
+  ]
+}

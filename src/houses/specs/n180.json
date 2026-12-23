@@ -1,0 +1,66 @@
+{
+  "id": "n180",
+  "note": "New white bungalow (no. 180) behind the creek, same type as 181/182 but deeper: burgundy metal-tile gable roof along the street with wide gable overhangs, timber porch on two posts with its own front gable, windows with dark roller blinds (mostly down), salmon tiled plinth. Thuja hedges along the street on both sides; dark wooden arched swing gate between concrete pillars on the left with a thuja clump, gravel drive and a dark steel carport on the right; tall spruces behind the house.",
+  "photos": ["new-third-front.png", "old-bytovka-road-back.png", "new-second-road.png"],
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 12.63, "d": 10.9,
+      "height": 3.2,
+      "plinth": { "height": 0.45, "color": "#c99a88" },
+      "wall": "#f2f1ee",
+      "roof": { "type": "gable", "ridge": "x", "pitch": 27, "color": "#9a3534", "material": "tiles", "overhang": 0.75, "trim": "#7a4426", "gutter": "#7a2e28", "gableColor": "#f2f1ee" },
+      "walls": {
+        "front": {
+          "openings": [
+            { "type": "window", "at": 1.7, "w": 0.95, "h": 1.55, "sill": 0.6, "frame": "#3c3633", "panes": 1, "blind": "#3a3431" },
+            { "type": "window", "at": 3.95, "w": 0.42, "h": 1.55, "sill": 0.6, "frame": "#3c3633", "panes": 1, "blind": "#3a3431" },
+            { "type": "door", "at": 5.9, "w": 0.95, "h": 2.25, "color": "#a3622f", "frame": "#7a4a28" },
+            { "type": "window", "at": 7.95, "w": 0.4, "h": 1.55, "sill": 0.6, "frame": "#3c3633", "panes": 1, "blind": "#3a3431" },
+            { "type": "window", "at": 10.0, "w": 0.95, "h": 1.55, "sill": 0.6, "frame": "#3c3633", "panes": 1, "blind": "#3a3431" },
+            { "type": "window", "at": 11.25, "w": 0.95, "h": 1.55, "sill": 0.6, "frame": "#3c3633", "panes": 1, "blind": "#3a3431" }
+          ]
+        },
+        "left": { "openings": [ { "type": "window", "at": 3.5, "w": 0.9, "h": 1.3, "frame": "#3c3633", "panes": 1, "count": 2, "gap": 4.0 } ] },
+        "right": { "openings": [ { "type": "window", "at": 5.4, "w": 0.9, "h": 1.3, "frame": "#3c3633", "panes": 1, "count": 2, "gap": 4.0 } ] },
+        "back": { "openings": [ { "type": "french", "at": 6.3, "w": 2.0, "h": 2.2, "frame": "#3c3633" }, { "type": "window", "at": 2.5, "w": 1.2, "h": 1.4, "frame": "#3c3633" }, { "type": "window", "at": 10.2, "w": 1.2, "h": 1.4, "frame": "#3c3633" } ] }
+      }
+    },
+    {
+      "x": -0.3, "z": 6.35, "w": 3.4, "d": 1.8,
+      "height": 3.2,
+      "sink": 0,
+      "open": { "postColor": "#9e632e", "postSize": 0.2, "postSpacing": 5, "floor": "#caa493" },
+      "wall": "#f2f1ee",
+      "roof": { "type": "gable", "ridge": "z", "pitch": 35, "color": "#9a3534", "material": "tiles", "overhang": 1.2, "gableColor": "#f2f1ee", "trim": "#8a5026", "gutter": "#7a2e28" }
+    },
+    {
+      "x": 8.4, "z": 1.0, "w": 3.4, "d": 6.0,
+      "height": 2.5,
+      "sink": 0,
+      "open": { "postColor": "#3d4043", "postSize": 0.12, "postSpacing": 6 },
+      "wall": "#3d4043",
+      "roof": { "type": "flat", "color": "#4a4e52", "material": "metal", "overhang": 0.1 }
+    }
+  ],
+  "chimneys": [ { "x": -2.8, "z": 1.6, "h": 5.6, "w": 0.15, "d": 0.15, "color": "#2b2b2b" } ],
+  "fences": [
+    { "points": [[-22.6, 6.5], [-14.3, 6.5]], "type": "hedge", "height": 2.5, "color": "#3e5c30" },
+    {
+      "points": [[-14.3, 6.5], [-10.0, 6.5]], "type": "panels", "height": 1.6, "color": "#4a3028",
+      "pillarColor": "#cfcac0", "pillarSpacing": 4.3, "pillarSize": 0.3,
+      "gates": [ { "at": 2.15, "w": 3.7, "type": "slats", "color": "#4a3028" } ]
+    },
+    { "points": [[-9.9, 6.6], [-7.2, 6.6]], "type": "hedge", "height": 3.0, "color": "#3f6131" },
+    { "points": [[9.9, 6.5], [35, 6.5]], "type": "hedge", "height": 2.4, "color": "#3e5c30" }
+  ],
+  "props": [
+    { "type": "bush", "x": -7.4, "z": 6.3, "r": 1.0, "h": 1.3, "color": "#5f7a48" },
+    { "type": "bush", "x": -2.8, "z": 6.6, "r": 0.8, "h": 0.6, "color": "#8a9a88" },
+    { "type": "tree", "x": -4.7, "z": 6.5, "h": 2.3, "r": 0.4, "color": "#6a5a40" },
+    { "type": "tree", "x": 4.2, "z": 6.4, "h": 2.4, "r": 0.5, "color": "#6a5a40" },
+    { "type": "bush", "x": 5.0, "z": 6.6, "r": 0.8, "h": 0.6, "color": "#7f8a6a" },
+    { "type": "conifer", "x": 3.8, "z": -10, "h": 11, "r": 2.6, "color": "#2f4a2c" },
+    { "type": "conifer", "x": 7.6, "z": -9, "h": 12.5, "r": 2.8, "color": "#2f4a2c" },
+    { "type": "dish", "x": -2.4, "z": -0.4, "h": 6.2, "face": 0 }
+  ]
+}

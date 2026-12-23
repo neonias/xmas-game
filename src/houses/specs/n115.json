@@ -1,0 +1,25 @@
+{
+  "id": "n115",
+  "note": "Seen only from a distance (kasan-downhill, zigo-right-ulicka mostly hidden by bushes). Traditional single-storey village house: white plaster, brownish tiled gable roof (satellite #998575), ridge along the side street; gable end with two windows faces the main road.",
+  "photos": ["kasan-downhill.png", "zigo-right-ulicka.png"],
+  "blocks": [
+    {
+      "x": 0, "z": 0, "w": 11.66, "d": 7.94,
+      "floors": 1, "height": 3.0,
+      "plinth": { "height": 0.45, "color": "#8c877e" },
+      "wall": "#ebe8e2",
+      "roof": { "type": "gable", "ridge": "x", "pitch": 40, "color": "#9a5f4b", "material": "tiles", "overhang": 0.4 },
+      "walls": {
+        "front": { "openings": [
+          { "type": "window", "at": 2.4, "w": 1.1, "h": 1.3, "sill": 0.95, "frame": "#ffffff", "count": 3, "gap": 2.6 },
+          { "type": "door", "at": 9.9, "w": 1.0, "h": 2.1, "color": "#6a4b35" }
+        ] },
+        "left": { "openings": [ { "type": "window", "at": 2.4, "w": 1.1, "h": 1.3, "sill": 0.95, "frame": "#ffffff", "count": 2, "gap": 3.1 } ] }
+      }
+    }
+  ],
+  "chimneys": [{ "x": 1.5, "z": -0.5, "h": 6.9, "w": 0.45, "d": 0.45, "color": "#8a7e72" }],
+  "props": [
+    { "type": "tree", "x": -9, "z": 6, "h": 7, "r": 3 }
+  ]
+}

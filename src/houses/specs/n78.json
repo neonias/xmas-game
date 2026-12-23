@@ -1,0 +1,125 @@
+{
+  "id": "n78",
+  "note": "Old single-storey house by the bridge road: gable end (2 windows) facing the bridge, long side to the street, light grey-beige plaster with a worn darker band at the bottom, anthracite gable roof with ridge along the street. Small lower annex in the front-left notch.",
+  "photos": [
+    "onbridge-left.png",
+    "bytovka-uphill.png"
+  ],
+  "blocks": [
+    {
+      "x": 0.9,
+      "z": 0,
+      "w": 11.14,
+      "d": 10.05,
+      "floors": 1,
+      "height": 3.1,
+      "plinth": {
+        "height": 0.3,
+        "color": "#8f8b83"
+      },
+      "accent": {
+        "height": 1,
+        "color": "#b3ada2"
+      },
+      "wall": "#d3cdbf",
+      "roof": {
+        "type": "gable",
+        "ridge": "x",
+        "pitch": 40,
+        "color": "#46484c",
+        "material": "tiles",
+        "overhang": 0.35,
+        "gableColor": "#d3cdbf",
+        "gutter": "#7d7b76"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 2.6,
+              "w": 1,
+              "h": 1.2,
+              "sill": 1,
+              "frame": "#6b5543",
+              "count": 3,
+              "gap": 2.6
+            },
+            {
+              "type": "door",
+              "at": 9.6,
+              "w": 1,
+              "h": 2.1,
+              "color": "#5a4636"
+            }
+          ]
+        },
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 3,
+              "w": 0.9,
+              "h": 1.2,
+              "sill": 1,
+              "frame": "#6b5543"
+            },
+            {
+              "type": "window",
+              "at": 6.8,
+              "w": 0.9,
+              "h": 1.2,
+              "sill": 1,
+              "frame": "#6b5543"
+            }
+          ]
+        },
+        "back": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 4,
+              "w": 1,
+              "h": 1.2,
+              "sill": 1,
+              "frame": "#6b5543",
+              "count": 2,
+              "gap": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": -5.57,
+      "z": -1.76,
+      "w": 1.9,
+      "d": 6.54,
+      "floors": 1,
+      "height": 2.6,
+      "plinth": {
+        "height": 0.3,
+        "color": "#8f8b83"
+      },
+      "wall": "#cfc8b8",
+      "roof": {
+        "type": "shed",
+        "slopeTo": "left",
+        "pitch": 15,
+        "color": "#46484c",
+        "material": "tiles",
+        "overhang": 0.3
+      }
+    }
+  ],
+  "chimneys": [
+    {
+      "x": 2,
+      "z": -0.8,
+      "h": 7.4,
+      "w": 0.45,
+      "d": 0.45,
+      "color": "#7e7a74"
+    }
+  ]
+}

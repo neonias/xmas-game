@@ -1,0 +1,204 @@
+{
+  "id": "n98",
+  "note": "Modern bungalow, gable facing the street; pale pinkish-beige render, slightly darker central projection with French door and a fan window in the gable; dark brown-grey tiles; weathered white picket fence along the road.",
+  "photos": [
+    "kasan-uphill.png",
+    "kasan-frontview.png"
+  ],
+  "blocks": [
+    {
+      "x": 0,
+      "z": -0.05,
+      "w": 10.8,
+      "d": 12.8,
+      "floors": 1,
+      "height": 2.9,
+      "plinth": {
+        "height": 0.3,
+        "color": "#8b8580"
+      },
+      "wall": "#ecd9c8",
+      "roof": {
+        "type": "gable",
+        "ridge": "z",
+        "pitch": 33,
+        "color": "#4f4845",
+        "material": "tiles",
+        "overhang": 0.6,
+        "gableColor": "#ecd9c8",
+        "trim": "#6b4e3a",
+        "gutter": "#5a4a40"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 2.0,
+              "w": 1.2,
+              "h": 1.35,
+              "sill": 0.95,
+              "frame": "#ffffff",
+              "panes": 2
+            },
+            {
+              "type": "window",
+              "at": 8.8,
+              "w": 1.0,
+              "h": 1.3,
+              "sill": 0.95,
+              "frame": "#ffffff",
+              "panes": 2
+            }
+          ]
+        },
+        "left": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 3.5,
+              "w": 1.2,
+              "h": 1.3,
+              "frame": "#ffffff"
+            },
+            {
+              "type": "window",
+              "at": 8.5,
+              "w": 1.2,
+              "h": 1.3,
+              "frame": "#ffffff"
+            }
+          ]
+        },
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 3.0,
+              "w": 1.2,
+              "h": 1.3,
+              "frame": "#ffffff"
+            },
+            {
+              "type": "door",
+              "at": 7.5,
+              "w": 1.0,
+              "h": 2.1,
+              "color": "#6b4e3a"
+            },
+            {
+              "type": "window",
+              "at": 10.0,
+              "w": 1.2,
+              "h": 1.3,
+              "frame": "#ffffff"
+            }
+          ]
+        },
+        "back": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 3.0,
+              "w": 1.2,
+              "h": 1.3,
+              "frame": "#ffffff",
+              "count": 2,
+              "gap": 4.8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "x": 0,
+      "z": 6.6,
+      "w": 3.6,
+      "d": 0.4,
+      "height": 4.7,
+      "plinth": {
+        "height": 0.3,
+        "color": "#8b8580"
+      },
+      "wall": "#dcbfa8",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "french",
+              "at": 1.8,
+              "w": 1.7,
+              "h": 2.2,
+              "sill": 0.3,
+              "frame": "#ffffff",
+              "panes": 2
+            },
+            {
+              "type": "window",
+              "at": 1.8,
+              "w": 1.5,
+              "h": 0.75,
+              "sill": 3.55,
+              "frame": "#ffffff",
+              "panes": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "chimneys": [
+    {
+      "x": -1.4,
+      "z": 2.8,
+      "h": 7.4,
+      "w": 0.5,
+      "d": 0.5,
+      "color": "#8a6b58"
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          -8.5,
+          23.2
+        ],
+        [
+          -6.6,
+          22.4
+        ],
+        [
+          3.5,
+          17.4
+        ],
+        [
+          10.5,
+          12.6
+        ]
+      ],
+      "type": "picket",
+      "height": 1.15,
+      "color": "#d9d8d2"
+    }
+  ],
+  "props": [
+    {
+      "type": "bush",
+      "x": -4,
+      "z": 9.5,
+      "r": 0.6
+    },
+    {
+      "type": "tree",
+      "x": 5,
+      "z": -11,
+      "h": 7,
+      "r": 2.5
+    }
+  ]
+}

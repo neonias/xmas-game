@@ -1,0 +1,250 @@
+{
+  "id": "w1189404100",
+  "note": "New-build family house (2024-25): white render, anthracite steep gable roof with the gable to the street, dark corner panels and plinth, ground floor window + dark door + anthracite garage door, upper floor two French doors on a balcony with a light steel railing. Modern fence: anthracite square pillars with white rendered panels, open driveway with paved strip. One-storey annex at the back.",
+  "photos": [
+    "katka-front.png",
+    "peto-front.png"
+  ],
+  "blocks": [
+    {
+      "x": 0,
+      "z": 2.09,
+      "w": 9.02,
+      "d": 13.08,
+      "height": 5.9,
+      "plinth": {
+        "height": 0.3,
+        "color": "#3a3b3d"
+      },
+      "wall": "#efefec",
+      "roof": {
+        "type": "gable",
+        "ridge": "z",
+        "pitch": 40,
+        "color": "#2e3033",
+        "material": "tiles",
+        "overhang": 0.6,
+        "trim": "#2e3033",
+        "gutter": "#2e3033",
+        "gableColor": "#efefec"
+      },
+      "walls": {
+        "front": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 2.3,
+              "w": 1.3,
+              "h": 1.1,
+              "sill": 1.0,
+              "frame": "#2e3033",
+              "panes": 2
+            },
+            {
+              "type": "door",
+              "at": 4.5,
+              "w": 1.0,
+              "h": 2.2,
+              "sill": 0.3,
+              "color": "#2e3033",
+              "frame": "#2e3033"
+            },
+            {
+              "type": "garage",
+              "at": 6.9,
+              "w": 2.4,
+              "h": 2.3,
+              "sill": 0.3,
+              "color": "#3d3f42"
+            },
+            {
+              "type": "french",
+              "at": 3.8,
+              "w": 0.95,
+              "h": 2.2,
+              "sill": 3.15,
+              "frame": "#2e3033"
+            },
+            {
+              "type": "french",
+              "at": 5.6,
+              "w": 0.95,
+              "h": 2.2,
+              "sill": 3.15,
+              "frame": "#2e3033"
+            }
+          ]
+        },
+        "left": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 5.0,
+              "w": 1.2,
+              "h": 1.3,
+              "frame": "#2e3033",
+              "count": 3,
+              "gap": 3.5
+            },
+            {
+              "type": "window",
+              "at": 5.0,
+              "w": 1.2,
+              "h": 1.3,
+              "frame": "#2e3033",
+              "count": 3,
+              "gap": 3.5,
+              "floor": 1
+            }
+          ]
+        },
+        "right": {
+          "openings": [
+            {
+              "type": "window",
+              "at": 7.0,
+              "w": 1.2,
+              "h": 1.3,
+              "frame": "#2e3033",
+              "count": 2,
+              "gap": 3.5
+            },
+            {
+              "type": "window",
+              "at": 7.0,
+              "w": 1.2,
+              "h": 1.3,
+              "frame": "#2e3033",
+              "count": 2,
+              "gap": 3.5,
+              "floor": 1
+            }
+          ]
+        }
+      },
+      "floors": 2
+    },
+    {
+      "x": -4.45,
+      "z": 8.0,
+      "w": 0.3,
+      "d": 1.3,
+      "height": 5.9,
+      "plinth": {
+        "height": 0.3,
+        "color": "#3a3b3d"
+      },
+      "wall": "#3a3b3d",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": 0.1,
+      "z": 8.72,
+      "w": 8.3,
+      "d": 0.05,
+      "base": 4.05,
+      "height": 0.05,
+      "plinth": {
+        "height": 0,
+        "color": "#b8bcbf"
+      },
+      "wall": "#b8bcbf",
+      "roof": {
+        "type": "none",
+        "color": "#000000"
+      }
+    },
+    {
+      "x": 0,
+      "z": -6.55,
+      "w": 6.97,
+      "d": 4.2,
+      "height": 3.2,
+      "plinth": {
+        "height": 0.3,
+        "color": "#3a3b3d"
+      },
+      "wall": "#efefec",
+      "roof": {
+        "type": "flat",
+        "color": "#3a3b3d",
+        "overhang": 0.2,
+        "trim": "#2e3033"
+      }
+    }
+  ],
+  "fences": [
+    {
+      "points": [
+        [
+          -4.58,
+          21.5
+        ],
+        [
+          -4.220000000000001,
+          21.5
+        ]
+      ],
+      "type": "wall",
+      "height": 2.0,
+      "color": "#2e3033"
+    },
+    {
+      "points": [
+        [
+          -2.58,
+          21.5
+        ],
+        [
+          -2.2199999999999998,
+          21.5
+        ]
+      ],
+      "type": "wall",
+      "height": 2.0,
+      "color": "#2e3033"
+    },
+    {
+      "points": [
+        [
+          1.62,
+          21.5
+        ],
+        [
+          1.98,
+          21.5
+        ]
+      ],
+      "type": "wall",
+      "height": 2.0,
+      "color": "#2e3033"
+    },
+    {
+      "points": [
+        [
+          1.8,
+          21.5
+        ],
+        [
+          6.2,
+          21.5
+        ]
+      ],
+      "type": "panels",
+      "height": 1.55,
+      "color": "#f2f2f0",
+      "pillarColor": "#2e3033",
+      "pillarSpacing": 1.5
+    }
+  ],
+  "props": [
+    {
+      "type": "bench",
+      "x": 0.8,
+      "z": 9.4
+    }
+  ]
+}
