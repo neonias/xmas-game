@@ -188,4 +188,4 @@ Spolu asi 9–11 h. Ak by nebol čas, najprv 1, 2 a 5 (hra je potom hrateľná s
 - Nový kód: `src/hangglide/events.ts` (udalosti), `src/hangglide/harry.ts` (Harry a Ohnivá strela). Body, nitro, pretek a stupeň víťazov sú vo `flight.ts`.
 - Hrebeň medzi vetvami stojí vpravo od stredu: kto neriadi, ostane na pôvodnej ceste, do Harryho vetvy sa treba zámerne stočiť doprava.
 - Ohnivá strela letí najviac tak rýchlo ako rogalo, ktoré sa naplno spúšťa dole. Chytiť sa dá len rachejtľou, keď je strela blízko (asi 15 m) a v rovnakom smere.
-- Úprava (2026-12-23): Ohnivá strela je zlatá loptička s trepotajúcimi rebrovanými krídlami (ako Golden Snitch), nie metla; metla ostala len Harrymu. Harry čaká pri špičke hrebeňa, kde sa kaňon rozdeľuje.
+- Úprava (2026-12-23): Ohnivá strela je zlatá loptička s trepotajúcimi rebrovanými krídlami (ako Golden Snitch), nie metla; metla ostala len Harrymu. Harry čaká priamo v ústí svojej vetvy, hneď pri špičke hrebeňa; Ohnivá strela sa vznáša pred prvou obručou.

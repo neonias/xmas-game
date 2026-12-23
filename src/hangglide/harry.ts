@@ -67,6 +67,8 @@ export class BroomRider extends Group {
     this.mixer = new AnimationMixer(rider);
     const ride = clips.find((clip) => clip.name === 'Ride') ?? clips[0];
     if (ride) this.mixer.clipAction(ride).play();
+    // A little larger than life, so he is easy to see waiting at his branch.
+    this.scale.setScalar(1.6);
     shadows(this);
   }
 

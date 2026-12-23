@@ -567,7 +567,12 @@ export class GlideFlight {
     bolt.update(dt);
     const S = this.progress;
     const nearest = Math.max(this.sOf(0), this.sOf(1));
-    const gate = SPLIT_FROM + 8;
+    // Harry waits in the mouth of his branch, just past the tip of the ridge.
+    const gate = SPLIT_FROM + 55;
+    const mouth = RIDGE_U + RIDGE + 8;
+    // The ball waits in front of the first hoop.
+    const hoop = this.scenery.rings.find((ring) => ring.kind === 'hoop');
+    const ball = hoop ? { s: hoop.s - 4, u: hoop.u, h: hoop.h + 1.5 } : { s: gate + 45, u: 44, h: 5 };
     if (S > SPLIT_TO + 80) {
       harry.visible = bolt.visible = false;
       return;
@@ -576,10 +581,10 @@ export class GlideFlight {
       // At the way into his branch, facing the gliders, the Firebolt circling by him.
       const hs = gate;
       // Right where the canyon splits, by the tip of the ridge, on the side of his branch.
-      point(hs, RIDGE_U + 7, baseY(hs) + 4 + Math.sin(this.clock * 2) * 0.3, harry.position);
+      point(hs, mouth, baseY(hs) + 4 + Math.sin(this.clock * 2) * 0.3, harry.position);
       harry.rotation.y = headingAt(hs) + Math.PI;
-      point(hs - 2, RIDGE_U + 11 + Math.sin(this.clock * 2.5) * 2.5, baseY(hs) + 6 + Math.cos(this.clock * 2.5) * 1.5, bolt.position);
-      bolt.rotation.y = headingAt(hs) + Math.PI;
+      point(ball.s, ball.u + Math.sin(this.clock * 2.5) * 1.5, baseY(ball.s) + ball.h + Math.cos(this.clock * 2.5) * 0.8, bolt.position);
+      bolt.rotation.y = headingAt(ball.s) + Math.PI;
       if (hs - nearest < 140 && this.first('harry')) this.say('harry', 'Hej, chytíte Ohnivú strelu skôr ako ja? #flex', 4.5);
       // Once both have picked their way round the ridge (it begins a little further on).
       if (Math.min(this.sOf(0), this.sOf(1)) > SPLIT_FROM + 60 || nearest > SPLIT_FROM + 75) {
@@ -587,8 +592,8 @@ export class GlideFlight {
         race.state = racing ? 'race' : 'idle';
         race.start = S;
         race.t = 0;
-        race.bolt = { d: hs + 2 - S + 40, u: 46, h: 5 };
-        race.rider = { d: hs - S, u: RIDGE_U + 7, h: 4 };
+        race.bolt = { d: ball.s - S, u: ball.u, h: ball.h };
+        race.rider = { d: hs - S, u: mouth, h: 4 };
         if (!racing) this.say('harry', 'Strachopudi! Tak si ju chytím sám.', 3);
         else this.say('harry', 'Tak poďme! Kto prvý, ten chytač!', 3);
       }
@@ -610,7 +615,7 @@ export class GlideFlight {
         race.jink = (b.u > 44 ? -1 : 1) * 7;
       }
       race.jink *= Math.exp(-0.9 * dt);
-      b.u = MathUtils.clamp(44 + 9 * Math.sin(t * 1.1) + 3 * Math.sin(t * 2.7) + race.jink, 30, 58);
+      b.u = MathUtils.damp(b.u, MathUtils.clamp(44 + 9 * Math.sin(t * 1.1) + 3 * Math.sin(t * 2.7) + race.jink, 30, 58), 4, dt);
       // Up and down round the chasers' height, so it is a matter of aim and a well-timed rocket.
       const chaseH = Math.max(...chasers.map((i) => this.places[i].h));
       b.h = MathUtils.damp(b.h, chaseH + 1.5 * Math.sin(t * 1.7), 2, dt);
