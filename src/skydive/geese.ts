@@ -1,5 +1,5 @@
-import { Group, Mesh, Vector3 } from 'three';
-import { box, oval, rod } from '../art';
+import { ConeGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { box, drum, oval, rod } from '../art';
 
 /** One goose, about twice the real size so it can be seen in time. Faces +z. */
 function goose() {
@@ -28,6 +28,23 @@ function goose() {
   return g;
 }
 
+const hatCone = new ConeGeometry(0.1, 0.3, 10);
+const hatRed = new MeshStandardMaterial({ color: 0xc8202a, roughness: 0.8 });
+
+/** A Santa hat for the leader, sitting on the head of a goose (before its scale), its tip flopping back. */
+function santaHat() {
+  const hat = new Group();
+  hat.position.set(0, 0.2, 0.79);
+  hat.rotation.x = -0.35;
+  drum(hat, 0xf6f4ef, 0, 0, 0, 0.1, 0.05);
+  const cone = new Mesh(hatCone, hatRed);
+  cone.position.set(0, 0.11, -0.08);
+  cone.rotation.x = -0.75;
+  hat.add(cone);
+  oval(hat, 0xf6f4ef, 0, 0.22, -0.19, 0.045, 0.045, 0.045);
+  return hat;
+}
+
 /** Seven geese in a V. The flock flies along its own +z. */
 export class GooseFlock extends Group {
   readonly geese: Group[] = [];
@@ -43,6 +60,8 @@ export class GooseFlock extends Group {
       const row = Math.ceil(i / 2);
       const side = i === 0 ? 0 : i % 2 ? -1 : 1;
       bird.position.set(side * row * 3.2, Math.sin(i) * 0.4, -row * 3);
+      // The leader dresses for Christmas.
+      if (i === 0) bird.add(santaHat());
       this.add(bird);
       this.geese.push(bird);
     }

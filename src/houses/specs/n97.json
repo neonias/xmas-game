@@ -241,10 +241,10 @@
   ],
   "props": [
     {
-      "type": "conifer",
+      "type": "juniper", "r": 2.2,
       "x": -7.4,
       "z": 9.0,
-      "h": 5.0
+      "h": 2.2
     },
     {
       "type": "bush",

@@ -1,4 +1,6 @@
 import { MathUtils, Vector3 } from 'three';
+import { villageGround } from '../houses/standalone-village';
+import { eggRoute } from '../route';
 
 /**
  * The flight's path from the hill to the home in Dolné Otrokovce. Everything along it is measured by
@@ -27,6 +29,35 @@ export const SPLIT_TO = 1150;
 export const RIDGE = 9;
 export const RIDGE_U = 16;
 export const TARGET_RADIUS = 9;
+/**
+ * The real Dolné Otrokovce lies in the valley (src/houses/standalone-village.ts): the egg route's straight
+ * street, flown backwards from the bend by the bus stop, leads to our gate, where the target is (it reaches
+ * over the fence into the yard). The path keeps to the middle of the street, between the neighbours'
+ * fences and trees, and so do the landing, the podium and the crowd around the target. The village's own
+ * coordinates (x east, z south) are turned and moved so that this street is the path's end.
+ */
+const STREET_FROM = 172;
+const yard = eggRoute.coord(18).position;
+const streetStart = eggRoute.coord(STREET_FROM).position;
+/** Where the path comes over the street's start, at the bend; before it the gliders fly over the bend. */
+export const STREET_S = TARGET_S - Math.hypot(yard.x - streetStart.x, yard.z - streetStart.z);
+export const VILLAGE = {
+  /** The village group's turn about y and its position. */
+  yaw: -Math.atan2(yard.x - streetStart.x, yard.z - streetStart.z),
+  ground: villageGround(yard.z),
+  offset: new Vector3(),
+  /** A point of the village (its x, z, and the height over its ground) in the flight's world. */
+  toWorld(x: number, z: number, y = 0, out = new Vector3()) {
+    const c = Math.cos(this.yaw),
+      s = Math.sin(this.yaw);
+    return out.set(x * c + z * s + this.offset.x, y, -x * s + z * c + this.offset.z);
+  },
+};
+{
+  const turned = VILLAGE.toWorld(yard.x, yard.z);
+  VILLAGE.offset.set(-turned.x, -VILLAGE.ground, TARGET_S - turned.z);
+}
+
 /** Where the scenery starts and ends. */
 export const S_MIN = -170;
 export const S_MAX = 3800;
@@ -153,8 +184,11 @@ export function bounds(s: number) {
   const base = baseY(s);
   const w = halfWidth(s);
   const top = Math.min(rimY(s) - base - 4, ceilingY(s) - base - 2.6, 45);
+  // Over the village only the street (and the line over the bend before it) is free of houses.
+  const wide = Math.max(3, w - 4.6);
+  const street = MathUtils.lerp(6, 3, smooth(s, STREET_S - 20, STREET_S + 10));
   return {
-    u: Math.max(3, w - 4.6),
+    u: MathUtils.lerp(wide, Math.min(wide, street), smooth(s, OPEN_TO - 130, OPEN_TO - 20)),
     low: floorY(s) - base + 2.6,
     high: top,
   };

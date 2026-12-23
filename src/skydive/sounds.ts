@@ -4,6 +4,8 @@ import { assetUrl } from '../packed-asset';
 export class SkydiveSounds {
   private readonly recordings = new Map<string, AudioBuffer | Promise<void>>();
   private voice: AudioBufferSourceNode | null = null;
+  /** A longer recording under everything else (music), apart from the voices. */
+  private music: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
   private windGain: GainNode | null = null;
@@ -89,8 +91,11 @@ export class SkydiveSounds {
     }
   }
 
-  /** Plays a loaded recording, stopping the one before. Returns its length in seconds, or 0 if it is not loaded. */
-  play(url: string) {
+  /**
+   * Plays a loaded recording, stopping the one before. Returns its length in seconds, or 0 if it is not loaded.
+   * `radio`: as from the village's loudspeakers: thin, with an echo off the hills.
+   */
+  play(url: string, { radio = false }: { radio?: boolean } = {}) {
     const ctx = this.context;
     const buffer = this.recordings.get(url);
     if (!ctx || !this.master || !(buffer instanceof AudioBuffer)) return 0;
@@ -99,7 +104,26 @@ export class SkydiveSounds {
     source.buffer = buffer;
     const gain = ctx.createGain();
     gain.gain.value = 1.25;
-    source.connect(gain).connect(this.master);
+    if (radio) {
+      const high = ctx.createBiquadFilter();
+      high.type = 'highpass';
+      high.frequency.value = 420;
+      const low = ctx.createBiquadFilter();
+      low.type = 'lowpass';
+      low.frequency.value = 3200;
+      const delay = ctx.createDelay(1);
+      delay.delayTime.value = 0.32;
+      const feedback = ctx.createGain();
+      feedback.gain.value = 0.38;
+      const wet = ctx.createGain();
+      wet.gain.value = 0.55;
+      source.connect(high).connect(low);
+      low.connect(gain);
+      low.connect(delay).connect(feedback).connect(delay);
+      delay.connect(wet).connect(gain);
+      gain.gain.value = 1.4;
+    } else source.connect(gain);
+    gain.connect(this.master);
     source.start();
     this.voice = source;
     this.voiceUntil = ctx.currentTime + buffer.duration;
@@ -116,18 +140,56 @@ export class SkydiveSounds {
     this.voiceUntil = 0;
   }
 
+  /** Plays a loaded recording as music, fading out any music before. Returns its length, or 0 if not loaded. */
+  playMusic(url: string, volume = 0.8) {
+    const ctx = this.context;
+    const buffer = this.recordings.get(url);
+    if (!ctx || !this.master || !(buffer instanceof AudioBuffer)) return 0;
+    this.stopMusic(0.3);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.value = volume;
+    source.connect(gain).connect(this.master);
+    source.start();
+    const music = { source, gain };
+    this.music = music;
+    source.onended = () => {
+      if (this.music === music) this.music = null;
+    };
+    return buffer.duration;
+  }
+
+  /** Fades the music out over about `fade` seconds. */
+  stopMusic(fade = 1.2) {
+    const music = this.music;
+    const ctx = this.context;
+    this.music = null;
+    if (!music || !ctx) return;
+    music.gain.gain.setTargetAtTime(0, ctx.currentTime, Math.max(0.01, fade / 4));
+    try {
+      music.source.stop(ctx.currentTime + fade);
+    } catch {
+      // Already stopped.
+    }
+  }
+
+  get playingMusic() {
+    return this.music !== null;
+  }
+
   setMuted(muted: boolean) {
     this.muted = muted;
     if (this.master && this.context) this.master.gain.setTargetAtTime(muted ? 0 : 0.8, this.context.currentTime, 0.05);
   }
 
-  /** `speed` 0–1 for the wind's strength; `plane` 0–1 for the engines. */
-  ambience(speed: number, plane: number) {
+  /** `speed` 0–1 for the wind's strength; `plane` 0–1 for the engines; `wind` scales the wind's volume (0 silences it). */
+  ambience(speed: number, plane: number, wind = 1) {
     if (!this.context || !this.windGain || !this.windFilter || !this.planeGain) return;
     const now = this.context.currentTime;
     // Quieter while someone speaks from a recording, so they can be heard.
     const duck = now < this.voiceUntil ? 0.3 : 1;
-    this.windGain.gain.setTargetAtTime((0.05 + speed * 0.45) * duck, now, duck < 1 ? 0.08 : 0.4);
+    this.windGain.gain.setTargetAtTime((0.05 + speed * 0.45) * duck * wind, now, duck < 1 || wind === 0 ? 0.08 : 0.4);
     this.windFilter.frequency.setTargetAtTime(250 + speed * 900, now, 0.15);
     this.planeGain.gain.setTargetAtTime(plane * 0.6, now, 0.2);
   }
@@ -223,6 +285,7 @@ export class SkydiveSounds {
 
   dispose() {
     this.stopVoice();
+    this.stopMusic(0.05);
     for (const loop of this.loops) {
       try {
         loop.stop();

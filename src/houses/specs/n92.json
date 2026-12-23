@@ -315,19 +315,19 @@
   ],
   "props": [
     {
-      "type": "conifer",
+      "type": "spruce",
       "x": -12,
       "z": 9,
       "h": 15
     },
     {
-      "type": "conifer",
+      "type": "spruce",
       "x": -7.5,
       "z": 9.5,
       "h": 9
     },
     {
-      "type": "conifer",
+      "type": "spruce",
       "x": 7.5,
       "z": 4.5,
       "h": 12

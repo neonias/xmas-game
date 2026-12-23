@@ -19,17 +19,39 @@ import {
   SRGBColorSpace,
   Vector3,
 } from 'three';
-import { box, drum, house, oval, rod, tree } from '../art';
+import { drum, oval, rod } from '../art';
+import { homePlacement, realVillage } from '../houses/standalone-village';
 import { sky } from '../world';
 
 /** Metres shown on the altimeter for one world unit of height: the jump starts at 4 000 m. */
 export const ALTITUDE_SCALE = 4000 / 1400;
 export const EXIT_HEIGHT = 1400;
-/** Where the haystack stands, next to the target. */
-export const HAYSTACK = new Vector3(34, 0, -22);
 export const TARGET_RADIUS = 14;
 const GROUND_SIZE = 9000;
-const MEADOW_SIZE = 700;
+const MEADOW_SIZE = 1000;
+
+/**
+ * The jump lands in the real Dolné Otrokovce (src/houses/standalone-village.ts): the village is built in the
+ * story's metres on flat ground and moved so that the target is the origin here. The target lies in the garden
+ * behind our home (no. 130): the front yard is a strip between the house and the street fence, far too small
+ * for a target this size.
+ */
+const HOME = homePlacement();
+/** Our home's facing (+z of the house, towards the street) and its side, in the village's coordinates. */
+const FRONT = new Vector3(Math.sin(HOME.yaw), 0, Math.cos(HOME.yaw));
+const SIDE = new Vector3(FRONT.z, 0, -FRONT.x);
+/** Where the target lies in the village: 22 m behind the middle of the house, clear of buildings and roads. */
+const TARGET_SPOT = HOME.position.clone().setY(0).addScaledVector(FRONT, -22).addScaledVector(SIDE, 1);
+/** A point of the village (x east, z south, story metres) in the jump's world. */
+function fromVillage(at: Vector3) {
+  return new Vector3(at.x - TARGET_SPOT.x, 0, at.z - TARGET_SPOT.z);
+}
+/** Where the haystack stands: in the garden beside the target, further from the street. */
+export const HAYSTACK = fromVillage(TARGET_SPOT.clone().addScaledVector(FRONT, -6).addScaledVector(SIDE, -19));
+/** The wind sock, at the target's edge on the house's side. */
+const WINDSOCK = fromVillage(TARGET_SPOT.clone().addScaledVector(FRONT, 6).addScaledVector(SIDE, TARGET_RADIUS + 3));
+/** How far round the village is built; beyond it the patchwork landscape. */
+const VILLAGE_RADIUS = 420;
 
 function random(seed: number) {
   let s = seed;
@@ -122,7 +144,7 @@ function landTexture() {
   return texture;
 }
 
-function grassTexture() {
+function grassTexture(across: number) {
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -137,7 +159,7 @@ function grassTexture() {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.repeat.set(MEADOW_SIZE / 6, MEADOW_SIZE / 6);
+  texture.repeat.set(across / 6, across / 6);
   texture.anisotropy = 8;
   return texture;
 }
@@ -250,7 +272,7 @@ export class SkydiveScenery {
 
     const meadow = new Mesh(
       new PlaneGeometry(MEADOW_SIZE, MEADOW_SIZE),
-      new MeshStandardMaterial({ map: grassTexture(), roughness: 1 }),
+      new MeshStandardMaterial({ map: grassTexture(MEADOW_SIZE), roughness: 1 }),
     );
     meadow.rotation.x = -Math.PI / 2;
     meadow.receiveShadow = true;
@@ -266,7 +288,7 @@ export class SkydiveScenery {
     this.scene.add(target);
 
     const sock = windsock();
-    sock.position.set(-TARGET_RADIUS - 6, 0, 6);
+    sock.position.copy(WINDSOCK);
     this.scene.add(sock);
 
     this.hay.position.copy(HAYSTACK);
@@ -277,36 +299,28 @@ export class SkydiveScenery {
     this.scene.add(this.clouds);
   }
 
-  /** Trees round the meadow and a few houses: the neighbour's garden is where bad landings end up. */
+  /** The real village round our home: houses, roads and trees; the neighbours' gardens catch bad landings. */
   private addVillage() {
-    const rnd = random(5);
-    const props = new Group();
-    for (let i = 0; i < 70; i++) {
-      const a = rnd() * Math.PI * 2;
-      const r = 90 + rnd() * 240;
-      const t = tree(6 + rnd() * 6, 3 + rnd() * 2.5, i, rnd() < 0.4);
-      t.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-      props.add(t);
-    }
-    const homes: [number, number, number][] = [
-      [-120, 70, 0.3],
-      [-135, 95, 0.4],
-      [130, -60, -1.2],
-      [110, 140, 2.1],
-      [-60, -150, 1.6],
+    // No trees on the target, on the haystack or by the wind sock.
+    const clear = [
+      [0, 0, TARGET_RADIUS + 1.5],
+      [HAYSTACK.x, HAYSTACK.z, 7],
+      [WINDSOCK.x, WINDSOCK.z, 2],
     ];
-    for (const [x, z, yaw] of homes) {
-      const h = house('village');
-      h.position.set(x, 0, z);
-      h.rotation.y = yaw;
-      props.add(h);
-      // A garden fence.
-      for (let k = -3; k <= 3; k++) box(props, 0x8a6a45, x + k * 2, 0.5, z + 9, 0.1, 1, 0.1);
-    }
-    props.traverse((part) => {
-      if (part instanceof Mesh) part.castShadow = part.receiveShadow = true;
+    const village = realVillage({
+      center: [TARGET_SPOT.x, TARGET_SPOT.z],
+      radius: VILLAGE_RADIUS,
+      detailRadius: 130,
+      // Flat, as the meadow under it: the real slopes are a few metres, too little to see from up here.
+      ground: () => 0,
+      keep: (x, z, size) =>
+        clear.every(([cx, cz, r]) => Math.hypot(x - TARGET_SPOT.x - cx, z - TARGET_SPOT.z - cz) > r + size),
     });
-    this.scene.add(props);
+    village.group.position.set(-TARGET_SPOT.x, 0, -TARGET_SPOT.z);
+    village.group.traverse((part) => {
+      if (part instanceof Mesh) part.receiveShadow = true;
+    });
+    this.scene.add(village.group);
   }
 
   private makeClouds() {

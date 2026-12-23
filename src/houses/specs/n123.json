@@ -125,35 +125,35 @@
   ],
   "props": [
     {
-      "type": "tree",
+      "type": "fruit", "blossom": "#f3f0ea",
       "x": -6,
       "z": 6,
       "h": 6.5,
       "r": 3.5
     },
     {
-      "type": "tree",
+      "type": "fruit", "blossom": "#f3f0ea",
       "x": 1,
       "z": 6.5,
       "h": 7,
       "r": 3.8
     },
     {
-      "type": "tree",
+      "type": "fruit", "blossom": "#f1ece6",
       "x": 7.5,
       "z": 6.3,
       "h": 7,
       "r": 3.8
     },
     {
-      "type": "tree",
+      "type": "fruit", "blossom": "#f3f0ea",
       "x": 12,
       "z": 5.5,
       "h": 7.5,
       "r": 3.5
     },
     {
-      "type": "tree",
+      "type": "fruit", "blossom": "#f1ece6",
       "x": 16.5,
       "z": 1,
       "h": 7,

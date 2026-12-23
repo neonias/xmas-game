@@ -14,6 +14,8 @@ import grannyBoy from '../../assets/audio/parachute-game/granny-boy-you-also-wen
 import grannyGirl from '../../assets/audio/parachute-game/granny-girl-you-also-went-for-butter.mp3';
 import grannyBag from '../../assets/audio/parachute-game/granny-full-bag-of-butter.mp3';
 import grannyHay from '../../assets/audio/parachute-game/granny-if-you-went-for-butter-with-me.mp3';
+import snitchCatch from '../../assets/audio/parachute-game/snitch-catch.mp3';
+import villageRadio from '../../assets/audio/parachute-game/rozhlas-bra-over-village.mp3';
 import voucher from '../../assets/skydive/hurricane-duo-voucher.webp';
 import { BroomGrandma } from '../skydive/grandma';
 import { jumperColors, SkydiveHud } from '../skydive/hud';
@@ -53,6 +55,7 @@ import {
 } from './course';
 import { BraWing, HangGlider, miniBra } from './glider';
 import { lines } from './lines';
+import { atHome, flash, photoCamera, photoHtml, shutterSound, snapshot, stageFence } from './photo';
 
 type Phase =
   | 'hill'
@@ -91,6 +94,8 @@ const total = (p: Points) => Object.values(p).reduce((sum, value) => sum + value
 const NITRO_TIME = 1.5;
 const NITRO_PUSH = 20;
 const MAX_ROCKETS = 3;
+/** How loud the wind is here, against the skydive's. */
+const WIND_VOLUME = 0.3;
 
 const CENTER = 1.0;
 /** Cruising speed along the course. */
@@ -160,7 +165,8 @@ export class GlideFlight {
   private togetherY = 0;
   private cutIndex: 0 | 1 | null = null;
   private landY = 0;
-  private landSink = 0;
+  /** The speed of the last glide, after letting go: enough to reach the target from wherever it was. */
+  private landSpeed = 12;
   private flaring = 0;
   private landedAt = -1;
   private landDistance: number | null = null;
@@ -192,6 +198,9 @@ export class GlideFlight {
   /** A sock or a bat stuck on a glider for a while. */
   private stuck: ({ object: Object3D; until: number } | null)[] = [null, null];
   private harry: BroomRider | null = null;
+  /** The chase music plays (and the wind is silent) while someone is in Harry's branch. */
+  private harryMusic = false;
+  private radioPlayed = false;
   private firebolt: Snitch | null = null;
   private race = {
     state: 'waiting' as 'waiting' | 'race' | 'idle' | 'done',
@@ -268,7 +277,7 @@ export class GlideFlight {
     // The crowd for the podium loads meanwhile.
     void this.loadCrowd();
     this.sounds.start();
-    this.sounds.load([grannyHurry, grannyAbove, grannyBump, grannyBoy, grannyGirl, grannyBag, grannyHay]);
+    this.sounds.load([grannyHurry, grannyAbove, grannyBump, grannyBoy, grannyGirl, grannyBag, grannyHay, snitchCatch, villageRadio]);
   }
 
   private async loadCrowd() {
@@ -509,7 +518,16 @@ export class GlideFlight {
     for (const i of [0, 1] as const) this.chase(i, dt);
     this.updateDirector(dt);
     this.updateHud(prompts, center);
-    this.sounds.ambience(Math.min(1, this.speed / SPEED) * 0.45 + Math.abs(this.wind) * 0.03 + (this.nitroFov[0] + this.nitroFov[1]) * 0.01, 0);
+    // The wind is one for both screens: silent while at least one of them is in Harry's branch.
+    if (this.harryMusic && !this.side.some((side) => side > 0)) {
+      this.harryMusic = false;
+      this.sounds.stopMusic();
+    }
+    this.sounds.ambience(
+      Math.min(1, this.speed / SPEED) * 0.45 + Math.abs(this.wind) * 0.03 + (this.nitroFov[0] + this.nitroFov[1]) * 0.01,
+      0,
+      this.harryMusic ? 0 : WIND_VOLUME,
+    );
   }
 
   /** Nitro flames, things stuck on the gliders, the snowmen's aim, and the lines for the events. */
@@ -595,7 +613,11 @@ export class GlideFlight {
         race.bolt = { d: ball.s - S, u: ball.u, h: ball.h };
         race.rider = { d: hs - S, u: mouth, h: 4 };
         if (!racing) this.say('harry', 'Strachopudi! Tak si ju chytím sám.', 3);
-        else this.say('harry', 'Tak poďme! Kto prvý, ten chytač!', 3);
+        else {
+          this.say('harry', 'Tak poďme! Kto prvý, ten chytač!', 3);
+          this.harryMusic = true;
+          this.sounds.playMusic(snitchCatch);
+        }
       }
       return;
     }
@@ -1019,6 +1041,11 @@ export class GlideFlight {
       if ((gap < 6 && this.pt > 4.4) || this.pt > 13) this.catchMima();
     }
 
+    // Out of the cave on Mima's bra: the village's loudspeakers have noticed.
+    if (!this.radioPlayed && S >= MARKS.wind && this.bra.parent === this.jumpers[0].root && !this.bra.snapped) {
+      this.radioPlayed = true;
+      this.sounds.play(villageRadio, { radio: true });
+    }
     // After her part grandma just flies on ahead until she is gone.
     if (this.grandmaActive && phase !== 'grandma') {
       this.grandmaPassed = [true, true];
@@ -1351,7 +1378,7 @@ export class GlideFlight {
     this.fallSpeed = 2;
     this.landY = this.jumpers[stay].position.y;
     const remaining = Math.max(30, TARGET_S - this.sOf(stay));
-    this.landSink = (this.landY - CENTER) / (remaining / this.speed);
+    this.landSpeed = MathUtils.clamp(remaining / 13, 11, 20);
     this.go('cut');
   }
 
@@ -1371,23 +1398,25 @@ export class GlideFlight {
         this.hud.halves[s].ring.show(this.key(s), 'Brzdi!', this.flaring);
         prompts[s] = `Tesne nad zemou podrž ${this.key(s)}!`;
       } else prompts[s] = `Leť k terču pred domom! ${this.arrows(s)} zatáčanie · v terči +10`;
-      this.speed = MathUtils.damp(this.speed, 12 * (1 - 0.35 * this.flaring), 2, dt);
+      this.speed = MathUtils.damp(this.speed, this.landSpeed * (1 - 0.35 * this.flaring), 2, dt);
       this.progress += this.speed * dt;
-      // Always down at a steady pace: the flare only softens the last metres, it never holds them up.
-      let sink = Math.max(1.2, this.landSink * (1 + 0.35 * control.push));
-      if (height < 2.5 && this.flaring > 0.3) sink = Math.max(0.8, sink * 0.6);
+      // Down onto the target from wherever they let go: level while under the final approach (1 in 6),
+      // then along it to the ground just past the target. Braking in the last metres stretches the glide
+      // a little, so with it they come down in the middle; without it, hard and a bit past.
+      const ahead = TARGET_S + 5 - this.sOf(s);
+      const approach = Math.max(0, ahead) / 6;
+      let sink = ahead > 3 ? (this.speed * height) / ahead : 3;
+      if (height < approach) sink *= MathUtils.lerp(0.15, 1, MathUtils.smoothstep(height / Math.max(approach, 0.01), 0.8, 1));
+      sink *= 1 + 0.35 * control.push;
+      if (height < 2.5 && this.flaring > 0.3) sink *= 0.6;
+      sink = MathUtils.clamp(sink, 0.15, 7);
       this.landY = Math.max(CENTER, this.landY - sink * dt);
       this.fly(s, dt, { ...control, push: 0, nitro: false });
       this.places[s].h = this.landY - baseY(this.sOf(s));
       this.placeGlider(s, control.steer, control.push);
       stay.flare = this.flaring;
-      const overTarget = Math.hypot(this.sOf(s) - TARGET_S, this.places[s].u) < TARGET_RADIUS;
       const past = this.sOf(s) > TARGET_S + 25;
-      if (
-        this.landY <= CENTER + 0.01 ||
-        (height < 1.5 && (overTarget || this.flaring > 0.5 || past)) ||
-        this.clock - this.landStart > 22
-      ) {
+      if (this.landY <= CENTER + 0.01 || (height < 1.5 && (this.flaring > 0.5 || past)) || this.clock - this.landStart > 32) {
         this.touchDown(s);
       }
     }
@@ -1413,7 +1442,8 @@ export class GlideFlight {
         if (seat.distanceTo(falling.position) < 2.5 || this.pt > 2.6 || falling.position.y < 5) {
           this.rescueAt = this.clock;
           this.rescueFrom.copy(this.grandma.position);
-          this.rescueSpot.copy(TARGET).addScaledVector(right(TARGET_S), -12).add(new Vector3(0, 0, -4));
+          // On the street a little before the target: beside it stand the houses.
+          point(TARGET_S - 16, 1.5, 0, this.rescueSpot);
           const offset = this.rescueFrom.clone().sub(this.rescueSpot).setY(0);
           this.rescueAngle = Math.atan2(offset.x, offset.z);
           falling.pose = 'ride';
@@ -1479,9 +1509,12 @@ export class GlideFlight {
     jumper.position.y = CENTER;
     const distance = Math.hypot(this.sOf(i) - TARGET_S, p.u);
     this.landDistance = distance;
-    if (distance <= TARGET_RADIUS) this.score(i, 'landing', 10);
-    this.say(i, distance < 2.5 ? lines.landBullseye : distance < TARGET_RADIUS * 1.6 ? lines.landClose : lines.landFar, 4);
-    if (distance < 2.5) this.sounds.ding();
+    // Only a landing with the brakes on counts.
+    const soft = this.flaring > 0.3;
+    if (distance <= TARGET_RADIUS && soft) this.score(i, 'landing', 10);
+    if (!soft) this.say(i, `Au! ${JUMPERS[i].male ? 'Zabudol' : 'Zabudla'} som brzdiť…`, 4);
+    else this.say(i, distance < 2.5 ? lines.landBullseye : distance < TARGET_RADIUS * 1.6 ? lines.landClose : lines.landFar, 4);
+    if (distance < 2.5 && soft) this.sounds.ding();
   }
 
   // ——— Nobody let go: the haystack by the home ———
@@ -1835,7 +1868,7 @@ export class GlideFlight {
     // Grandma came to watch too.
     this.grandma.visible = true;
     this.grandma.bag.visible = true;
-    point(TARGET_S - 1, -8.5, 1.3, this.grandma.position);
+    point(TARGET_S - 3, 4, 1.3, this.grandma.position);
     this.grandma.rotation.y = heading + 0.9;
     this.grandma.shout = 0;
     // The crowd, clapping, and the dogs.
@@ -1957,6 +1990,37 @@ export class GlideFlight {
       live: true,
       text: `${table}${earned}`,
       focus: 0,
+      items: [{ label: 'Pokračovať k odmene', action: () => this.showPhoto() }],
+    });
+  }
+
+  /** A photo from the street before the reward: the two of them caught on our fence. */
+  private showPhoto() {
+    let src = '';
+    try {
+      const hidden = [this.podium, ...(this.crowd ? [...this.crowd.people, ...this.crowd.dogs.map((dog) => dog.root)] : [])].filter(
+        (part): part is NonNullable<typeof part> => !!part?.visible,
+      );
+      for (const part of hidden) part.visible = false;
+      const restore = stageFence(this.jumpers, this.gliders[1], this.scenery.scene);
+      const canvas = this.world.renderer.domElement;
+      const camera = photoCamera(canvas.clientWidth / Math.max(1, canvas.clientHeight));
+      this.scenery.prepare(camera.position, atHome(-1, 1, 5.45), camera.position.z);
+      src = snapshot(this.world.renderer, this.scenery.scene, camera);
+      restore();
+      for (const part of hidden) part.visible = true;
+    } catch (error) {
+      console.error('Fotka sa nepodarila.', error);
+    }
+    if (!src) return this.showReward();
+    if (!this.sounds.muted) shutterSound();
+    flash(this.root);
+    this.openMenu({
+      title: '📸 Spomienka z pristátia',
+      className: 'sd-gift',
+      live: true,
+      text: photoHtml(src, 'Dolné Otrokovce, december 2026 — pristátie'),
+      focus: 0,
       items: [{ label: 'Pokračovať k odmene', action: () => this.showReward() }],
     });
   }
@@ -2059,6 +2123,7 @@ export class GlideFlight {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.sounds.stopMusic(0.1);
     this.menuNode?.remove();
     this.hud.dispose();
     this.scenery.scene.clear();

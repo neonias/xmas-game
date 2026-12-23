@@ -57,7 +57,7 @@
     { "points": [[-8.0, 6.0], [-8.0, -6.0]], "type": "rails", "height": 1.1, "color": "#4a3a30" }
   ],
   "props": [
-    { "type": "conifer", "x": 15.0, "z": -2.0, "h": 12, "r": 3.2, "color": "#2f4a2c" },
+    { "type": "spruce", "x": 15.0, "z": -2.0, "h": 12, "r": 3.8, "color": "#2f4a2c" },
     { "type": "bush", "x": 1.0, "z": 5.6, "r": 0.8, "h": 0.9, "color": "#6f8a4a" },
     { "type": "tree", "x": -6.0, "z": -2.0, "h": 3.5, "r": 1.6, "color": "#6a6a48" },
     { "type": "pole", "x": 3.0, "z": 0.5, "h": 7.5 }

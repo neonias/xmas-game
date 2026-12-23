@@ -258,19 +258,19 @@
   ],
   "props": [
     {
-      "type": "conifer",
+      "type": "thuja", "r": 0.7,
       "x": 1.6,
       "z": 9.8,
       "h": 6.5
     },
     {
-      "type": "conifer",
+      "type": "thuja", "r": 0.8,
       "x": 2.5,
       "z": 10.6,
       "h": 7.5
     },
     {
-      "type": "conifer",
+      "type": "thuja", "r": 0.7,
       "x": 3.4,
       "z": 9.9,
       "h": 7.0
@@ -301,7 +301,7 @@
       "r": 1.8
     },
     {
-      "type": "conifer",
+      "type": "spruce",
       "x": -8.0,
       "z": 26.0,
       "h": 9

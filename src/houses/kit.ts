@@ -12,6 +12,7 @@ import {
   IcosahedronGeometry,
   LatheGeometry,
   Matrix4,
+  Quaternion,
   Vector2,
   Vector3,
 } from 'three';
@@ -123,7 +124,25 @@ export interface Fence {
   gates?: { at: number; w: number; color?: Hex; type?: 'bars' | 'solid' | 'mesh' | 'slats' }[];
 }
 export interface Prop {
-  type: 'conifer' | 'tree' | 'bush' | 'dish' | 'bench' | 'lamp' | 'cross' | 'pole' | 'onion' | 'crucifix';
+  type:
+    | 'conifer'
+    | 'tree'
+    | 'bush'
+    | 'spruce'
+    | 'pine'
+    | 'thuja'
+    | 'birch'
+    | 'willow'
+    | 'juniper'
+    | 'fruit'
+    | 'linden'
+    | 'dish'
+    | 'bench'
+    | 'lamp'
+    | 'cross'
+    | 'pole'
+    | 'onion'
+    | 'crucifix';
   x: number;
   z: number;
   /** Height above ground (or, for a dish, height of its mount). */
@@ -134,7 +153,14 @@ export interface Prop {
   face?: number;
   /** Rotation in degrees (bench, lamp). */
   rot?: number;
+  /** For a fruit tree: the colour of its blossom (spring look; in winter it is bare anyway). */
+  blossom?: Hex;
+  /** For a deciduous tree (tree, birch, fruit, linden, willow): leafless even in summer (dead or late tree). */
+  bare?: boolean;
 }
+
+/** Prop types that are trees: they are kept on low-detail houses too. */
+export const TREE_PROPS = ['tree', 'conifer', 'spruce', 'pine', 'thuja', 'birch', 'willow', 'fruit', 'linden'];
 export interface HouseSpec {
   id: string;
   note?: string;
@@ -256,6 +282,12 @@ const unitBox = new BoxGeometry(1, 1, 1);
 const coneGeo = new ConeGeometry(1, 1, 8, 1);
 const cylGeo = new CylinderGeometry(1, 1, 1, 8, 1);
 const ballGeo = new IcosahedronGeometry(1, 1);
+// Tree parts: a rough low ball for crowns, a tapering trunk and a six-sided cone for spruce tiers.
+const lumpGeo = new IcosahedronGeometry(1, 0);
+const trunkGeo = new CylinderGeometry(0.62, 1, 1, 6, 1).toNonIndexed();
+const tierGeo = new ConeGeometry(1, 1, 7, 1).toNonIndexed();
+const twigGeo = new CylinderGeometry(1, 1, 1, 4, 1).toNonIndexed();
+const yUp = new Vector3(0, 1, 0);
 const dishGeo = new CylinderGeometry(1, 0.7, 0.12, 12, 1);
 // An onion dome of radius 1: a neck, the bulb, and a point at y = 1.95.
 const onionGeo = new LatheGeometry(
@@ -343,6 +375,14 @@ export function buildHouse(
     S.geometry(geo, new Matrix4().multiplyMatrices(space, m4), c);
   };
   const P = (space: Matrix4, x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(space);
+  /** A rod from a to b (local points) of radius r: branches and leaning trunks. */
+  const limb = (space: Matrix4, a: [number, number, number], b: [number, number, number], r: number, c: Color, geo: BufferGeometry = twigGeo) => {
+    const from = new Vector3(...a), d = new Vector3(...b).sub(from);
+    const len = d.length();
+    if (len <= 0 || r <= 0) return;
+    const q = new Quaternion().setFromUnitVectors(yUp, d.clone().divideScalar(len));
+    S.geometry(geo, new Matrix4().multiplyMatrices(space, new Matrix4().compose(from.addScaledVector(d, 0.5), q, new Vector3(r, len, r))), c);
+  };
   const quad = (batch: Batch, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) => {
     batch.triangle(a, b, c, col);
     batch.triangle(a, c, d, col);
@@ -877,8 +917,35 @@ export function buildHouse(
     }
   }
 
+  // ---- trees
+  /** Leafless crown: n limbs from the trunk at (x, y0, z) out to radius r and up to height h, each with a fork; snow on top in winter. */
+  const bareCrown = (space: Matrix4, x: number, z: number, y0: number, h: number, r: number, n: number, seedA: number, bark: Color, thick: number) => {
+    for (let k = 0; k < n; k++) {
+      const a = seedA * 6.28 + (k * Math.PI * 2) / n + hash(seedA * 31 + k) * 0.6;
+      const reach = r * (0.6 + hash(seedA * 17 + k) * 0.4);
+      const from: [number, number, number] = [x, y0 + (k % 3) * (h - y0) * 0.1, z];
+      const tip: [number, number, number] = [x + Math.cos(a) * reach, y0 + (h - y0) * (0.4 + hash(seedA * 7 + k) * 0.5), z + Math.sin(a) * reach];
+      limb(space, from, tip, thick, bark);
+      const mid: [number, number, number] = [from[0] + (tip[0] - from[0]) * 0.55, from[1] + (tip[1] - from[1]) * 0.55, from[2] + (tip[2] - from[2]) * 0.55];
+      const side = a + (k % 2 ? 0.8 : -0.8);
+      limb(space, mid, [mid[0] + Math.cos(side) * r * 0.4, tip[1] + (h - y0) * 0.12, mid[2] + Math.sin(side) * r * 0.4], thick * 0.55, bark);
+      if (winter) limb(space, [mid[0], mid[1] + thick * 0.9, mid[2]], [tip[0], tip[1] + thick * 0.8, tip[2]], thick * 0.75, snow);
+    }
+  };
+  /**
+   * A conifer tier: a cone from y0 up to y0 + th. In winter (`snowFrom` set) the cone above that fraction of its
+   * height is snowed over, so the shelf between this tier's rim and the next one's shows white over a green fringe.
+   */
+  const tier = (space: Matrix4, x: number, y0: number, z: number, rr: number, th: number, c: Color, rot: number, snowFrom?: number) => {
+    shape(tierGeo, space, x, y0 + th / 2, z, rr, th, rr, c, rot);
+    if (snowFrom !== undefined) {
+      const k = (1 - snowFrom) * 1.04;
+      shape(tierGeo, space, x, y0 + th - (th * k) / 2 + 0.02, z, rr * k, th * k, rr * k, snow, rot);
+    }
+  };
+
   // ---- props
-  for (const prop of (spec.props ?? []).filter((p) => !low || ['tree', 'conifer', 'onion'].includes(p.type))) {
+  for (const prop of (spec.props ?? []).filter((p) => !low || p.type === 'onion' || TREE_PROPS.includes(p.type))) {
     const j = hash(seed * 13 + prop.x * 3.1 + prop.z * 1.7);
     if (prop.type !== 'dish') {
       const w = P(frame, prop.x, 0, prop.z);
@@ -917,6 +984,147 @@ export function buildHouse(
       case 'bush': {
         const r = prop.r ?? 0.8;
         shape(ballGeo, pf, prop.x, (prop.h ?? r) * 0.55, prop.z, r, prop.h ?? r, r, winter ? snow : colour(prop.color, 0x4e7038));
+        break;
+      }
+      case 'spruce': {
+        // Broad, shaggy, layered: the real spruces here are wide at the bottom, not slim cones.
+        const h = prop.h ?? 12, r = prop.r ?? h * 0.3;
+        const c = colour(prop.color, 0x2e4a32);
+        shape(trunkGeo, pf, prop.x, h * 0.1, prop.z, 0.2 + h * 0.012, h * 0.2, 0.2 + h * 0.012, new Color(0x4a3a2e));
+        const tiers = 5;
+        for (let k = 0; k < tiers; k++) {
+          const t = k / tiers;
+          const y0 = h * (0.05 + t * 0.74);
+          const th = k === tiers - 1 ? h - y0 : h * (0.34 - t * 0.06);
+          const rr = r * (1 - t * 0.74) * (0.9 + hash(j * 50 + k) * 0.2);
+          const dx = (hash(j * 70 + k) - 0.5) * r * 0.12, dz = (hash(j * 90 + k) - 0.5) * r * 0.12;
+          tier(pf, prop.x + dx, y0, prop.z + dz, rr, th, c.clone().multiplyScalar(0.86 + t * 0.2 + (k % 2) * 0.05), j * 6 + k * 0.9, winter ? 0.3 : undefined);
+        }
+        break;
+      }
+      case 'pine': {
+        // A tall bare trunk and a high, flat, irregular crown of a few clumps (black or Scots pine).
+        const h = prop.h ?? 14, r = prop.r ?? h * 0.24;
+        const c = colour(prop.color, 0x35512f);
+        const bark = new Color(0x6a4a36);
+        const lx = (j - 0.5) * 0.08 * h, lz = (hash(j * 11) - 0.5) * 0.08 * h;
+        limb(pf, [prop.x, 0, prop.z], [prop.x + lx, h * 0.84, prop.z + lz], 0.16 + h * 0.012, bark, trunkGeo);
+        for (let k = 0; k < 5; k++) {
+          const a = j * 6.28 + k * 2.3;
+          const d = k === 4 ? 0 : r * (0.35 + hash(j * 13 + k) * 0.35);
+          const y = h * (k === 4 ? 0.9 : 0.54 + k * 0.085);
+          const t = y / h / 0.84;
+          const cx = prop.x + lx * t + Math.cos(a) * d, cz = prop.z + lz * t + Math.sin(a) * d;
+          const sx = r * (k === 4 ? 0.5 : 0.62 - k * 0.05), sy = h * (k === 4 ? 0.1 : 0.085);
+          if (d > 0) limb(pf, [prop.x + lx * t, y - sy * 1.2, prop.z + lz * t], [cx, y, cz], 0.07 + h * 0.004, bark);
+          shape(ballGeo, pf, cx, y, cz, sx, sy, sx * (0.8 + hash(j * 3 + k) * 0.3), c.clone().multiplyScalar(0.88 + (k % 3) * 0.08), a);
+          if (winter) shape(ballGeo, pf, cx, y + sy * 0.5, cz, sx * 0.78, sy * 0.55, sx * 0.7, snow, a);
+        }
+        break;
+      }
+      case 'thuja': {
+        // Columnar arborvitae / cypress: a narrow dense column with a pointed top.
+        const h = prop.h ?? 5, r = prop.r ?? Math.max(0.4, h * 0.15);
+        const c = colour(prop.color, 0x35552c);
+        shape(ballGeo, pf, prop.x, h * 0.42, prop.z, r, h * 0.44, r, c, j * 6);
+        tier(pf, prop.x, h * 0.5, prop.z, r * 0.78, h * 0.5, c.clone().multiplyScalar(1.06), j * 6, winter ? 0.62 : undefined);
+        break;
+      }
+      case 'birch': {
+        // A slim, slightly leaning white trunk with dark marks and a light, airy crown.
+        const h = prop.h ?? 12, r = prop.r ?? h * 0.22;
+        const bark = new Color(0xe6e2d8), mark = new Color(0x34302c);
+        const lx = (j - 0.5) * 0.12 * h, lz = (hash(j * 9) - 0.5) * 0.08 * h, top = h * 0.88;
+        const tr = 0.09 + h * 0.008;
+        limb(pf, [prop.x, 0, prop.z], [prop.x + lx, top, prop.z + lz], tr, bark, trunkGeo);
+        for (const t of [0.12, 0.27, 0.41]) box(pf, prop.x + lx * t, top * t, prop.z + lz * t, tr * 2.1 * (1 - 0.38 * t), 0.14, tr * 2.1 * (1 - 0.38 * t), mark, j * 6 + t * 9);
+        if (winter || prop.bare) bareCrown(pf, prop.x + lx * 0.45, prop.z + lz * 0.45, h * 0.4, h, r, 6, j, new Color(0x6e625a), 0.05 + h * 0.003);
+        else {
+          const c = colour(prop.color, 0x8aa853);
+          for (let k = 0; k < 4; k++) {
+            const a = j * 6.28 + k * 1.7, t = 0.55 + k * 0.12;
+            const cx = prop.x + lx * t + Math.cos(a) * r * 0.45, cz = prop.z + lz * t + Math.sin(a) * r * 0.45;
+            shape(lumpGeo, pf, cx, h * t, cz, r * (0.62 - k * 0.06), h * 0.15, r * (0.55 - k * 0.05), c.clone().multiplyScalar(0.92 + (k % 2) * 0.12), a);
+          }
+        }
+        break;
+      }
+      case 'willow': {
+        // Weeping willow: a short thick trunk, a dome and a curtain of hanging twigs to near the ground.
+        const h = prop.h ?? 11, r = prop.r ?? h * 0.42;
+        const bark = new Color(0x5a4a3a);
+        shape(trunkGeo, pf, prop.x, h * 0.22, prop.z, 0.28 + h * 0.02, h * 0.44, 0.28 + h * 0.02, bark);
+        if (winter || prop.bare) {
+          bareCrown(pf, prop.x, prop.z, h * 0.4, h * 0.95, r * 0.7, 6, j, bark, 0.09 + h * 0.004);
+          const twig = new Color(0xa89a5c);
+          for (let k = 0; k < 16; k++) {
+            const a = j * 6.28 + (k * Math.PI * 2) / 16, d = r * (0.5 + hash(j * 5 + k) * 0.3);
+            limb(pf, [prop.x + Math.cos(a) * d * 0.6, h * 0.86, prop.z + Math.sin(a) * d * 0.6], [prop.x + Math.cos(a) * d, h * (0.28 + hash(j * 8 + k) * 0.12), prop.z + Math.sin(a) * d], 0.03, twig);
+          }
+        } else {
+          const c = colour(prop.color, 0x8fb34e);
+          shape(ballGeo, pf, prop.x, h * 0.72, prop.z, r * 0.85, h * 0.28, r * 0.85, c, j * 6);
+          // The hanging curtain: long drooping clumps around the dome, ragged at the bottom.
+          for (let k = 0; k < 7; k++) {
+            const a = j * 6.28 + (k * Math.PI * 2) / 7, len = h * (0.24 + hash(j * 6 + k) * 0.1);
+            shape(ballGeo, pf, prop.x + Math.cos(a) * r * 0.68, h * 0.66 - len * 0.6, prop.z + Math.sin(a) * r * 0.68, r * 0.42, len, r * 0.34, c.clone().multiplyScalar(0.84 + (k % 3) * 0.06), -a);
+          }
+          for (let k = 0; k < 3; k++) {
+            const a = j * 6.28 + k * 2.1;
+            shape(lumpGeo, pf, prop.x + Math.cos(a) * r * 0.4, h * 0.86, prop.z + Math.sin(a) * r * 0.4, r * 0.45, h * 0.13, r * 0.45, c.clone().multiplyScalar(1.07), a);
+          }
+        }
+        break;
+      }
+      case 'juniper': {
+        // Low spreading juniper: a few flat clumps (blue-grey green; golden ones via color).
+        const r = prop.r ?? 1.6, h = prop.h ?? 1.1;
+        const c = colour(prop.color, 0x4c6a4c);
+        for (let k = 0; k < 3; k++) {
+          const a = j * 6.28 + k * 2.1, d = k === 0 ? 0 : r * 0.38;
+          shape(ballGeo, pf, prop.x + Math.cos(a) * d, h * 0.42, prop.z + Math.sin(a) * d, r * (0.72 - k * 0.08), h * (0.6 - k * 0.08), r * (0.6 - k * 0.06), c.clone().multiplyScalar(0.92 + k * 0.07), a);
+        }
+        if (winter) shape(ballGeo, pf, prop.x, h * 0.68, prop.z, r * 0.62, h * 0.35, r * 0.52, snow, j * 6);
+        break;
+      }
+      case 'fruit': {
+        // A small orchard tree (apple, plum, cherry): short trunk, wide low crown, optional blossom.
+        const h = prop.h ?? 5, r = prop.r ?? h * 0.45;
+        const bark = new Color(0x5e4c3c);
+        const lx = (j - 0.5) * 0.1 * h;
+        limb(pf, [prop.x, 0, prop.z], [prop.x + lx, h * 0.42, prop.z], 0.09 + h * 0.014, bark, trunkGeo);
+        if (winter || prop.bare) bareCrown(pf, prop.x + lx, prop.z, h * 0.4, h, r, 5, j, bark, 0.05 + h * 0.008);
+        else {
+          const green = colour(prop.color, 0x5f8040);
+          const bloom = prop.blossom ? colour(prop.blossom, 0xf2eee8) : null;
+          for (let k = 0; k < 4; k++) {
+            const a = j * 6.28 + k * 2.1, d = k === 3 ? 0 : r * 0.42;
+            const cx = prop.x + lx + Math.cos(a) * d, cz = prop.z + Math.sin(a) * d, y = h * (k === 3 ? 0.76 : 0.62 + (k % 2) * 0.06);
+            if (d > 0) limb(pf, [prop.x + lx, h * 0.4, prop.z], [cx, y, cz], 0.05 + h * 0.006, bark);
+            const col = bloom && k !== 1 ? bloom.clone().multiplyScalar(0.94 + (k % 2) * 0.06) : green.clone().multiplyScalar(0.92 + k * 0.05);
+            shape(ballGeo, pf, cx, y, cz, r * (k === 3 ? 0.68 : 0.58), h * 0.22, r * (k === 3 ? 0.64 : 0.52), col, a);
+          }
+        }
+        break;
+      }
+      case 'linden': {
+        // A big old deciduous tree (linden, walnut, chestnut): thick trunk, huge round crown; bare in winter.
+        const h = prop.h ?? 15, r = prop.r ?? h * 0.36;
+        const bark = new Color(0x5b4c40);
+        const tr = 0.28 + h * 0.018;
+        shape(trunkGeo, pf, prop.x, h * 0.25, prop.z, tr, h * 0.5, tr, bark, j * 6);
+        if (winter || prop.bare) {
+          limb(pf, [prop.x, h * 0.45, prop.z], [prop.x + (j - 0.5) * r * 0.3, h * 0.85, prop.z], tr * 0.5, bark, trunkGeo);
+          bareCrown(pf, prop.x, prop.z, h * 0.36, h, r, 8, j, bark, tr * 0.42);
+        } else {
+          const c = colour(prop.color, 0x4f7338);
+          shape(ballGeo, pf, prop.x, h * 0.64, prop.z, r * 0.82, h * 0.27, r * 0.82, c, j * 6);
+          for (let k = 0; k < 4; k++) {
+            const a = j * 6.28 + k * 1.57 + hash(j * 4 + k) * 0.5;
+            shape(ballGeo, pf, prop.x + Math.cos(a) * r * 0.48, h * (0.56 + (k % 2) * 0.12), prop.z + Math.sin(a) * r * 0.48, r * 0.58, h * 0.2, r * 0.55, c.clone().multiplyScalar(0.9 + (k % 3) * 0.08), a);
+          }
+          shape(lumpGeo, pf, prop.x + (j - 0.5) * r * 0.3, h * 0.86, prop.z, r * 0.55, h * 0.15, r * 0.55, c.clone().multiplyScalar(1.1), j * 6);
+        }
         break;
       }
       case 'dish': {

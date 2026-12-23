@@ -186,7 +186,7 @@
   ],
   "props": [
     {
-      "type": "tree",
+      "type": "pine",
       "x": -16,
       "z": -12,
       "h": 15,
@@ -194,7 +194,7 @@
       "color": "#2f4a2a"
     },
     {
-      "type": "tree",
+      "type": "pine",
       "x": -15,
       "z": -4.5,
       "h": 15,
@@ -202,11 +202,11 @@
       "color": "#2f4a2a"
     },
     {
-      "type": "conifer",
+      "type": "thuja",
       "x": -11.5,
       "z": 9.0,
       "h": 8,
-      "r": 1.9
+      "r": 1.1
     },
     {
       "type": "dish",

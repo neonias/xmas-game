@@ -551,11 +551,11 @@
   ],
   "props": [
     {
-      "type": "conifer",
+      "type": "spruce",
       "x": 41,
       "z": -6,
       "h": 13,
-      "r": 3.6,
+      "r": 4,
       "color": "#33502f"
     }
   ]

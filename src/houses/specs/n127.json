@@ -187,27 +187,27 @@
  ],
  "props": [
   {
-   "type": "tree",
+   "type": "pine",
    "x": 3.2,
    "z": 11.5,
    "h": 12.5,
-   "r": 4.6,
+   "r": 3.8,
    "color": "#3d5a34"
   },
   {
-   "type": "tree",
+   "type": "birch",
    "x": 5.4,
    "z": 10.6,
    "h": 12,
-   "r": 1.8,
+   "r": 2.2,
    "color": "#a3b86e"
   },
   {
-   "type": "tree",
+   "type": "birch",
    "x": 7.4,
    "z": 10.0,
    "h": 11,
-   "r": 1.6,
+   "r": 2,
    "color": "#a3b86e"
   }
  ]

@@ -160,7 +160,7 @@ type Screen =
   | 'moat-paused'
   | 'moat-lost'
   | 'paused';
-type Quote = { speaker: 'home' | 'grandmother' | 'driver' | 'racer' | 'dog' | 'mayor' | 'busdriver'; text: string };
+type Quote = { speaker: 'home' | 'grandmother' | 'driver' | 'racer' | 'dog' | 'mayor' | 'busdriver' | 'harry'; text: string };
 const quotes: Partial<Record<Screen, Quote>> = {
   welcome: { speaker: 'home', text: 'Dala by som si pizzu!' },
   'pizza-home': { speaker: 'home', text: 'Dik. Môže byť.' },
@@ -1975,7 +1975,12 @@ function frameTail(dt: number, driving: boolean) {
         : talk.time >= MAYOR_LANDED
           ? { speaker: 'mayor', text: 'Aj tak ma voľte!' }
           : null;
-  if (!mayorLine || placeBubble(mayorQuote, mayorLine) === null) mayorQuote.hidden = true;
+  // Harry cheers from her table at whoever rides by (the bubble shows only while she is close and in view).
+  const harryLine: Quote | null = screen === 'riding' && !mayorLine
+    ? { speaker: 'harry', text: harryCheer() }
+    : null;
+  const sideLine = mayorLine ?? harryLine;
+  if (!sideLine || placeBubble(mayorQuote, sideLine) === null) mayorQuote.hidden = true;
   const mayorDog: Quote | null =
     talk?.outcome === 'hit' && ride.upgrade === 'sidecar' && talk.time >= MAYOR_LANDED + 1.2
       ? { speaker: 'dog', text: 'Hav! Starostu sme zrazili!' }
@@ -1984,6 +1989,15 @@ function frameTail(dt: number, driving: boolean) {
   else if (mayorDog) placeBubble(dogQuote, mayorDog);
   else dogQuote.hidden = true;
   requestAnimationFrame(frame);
+}
+
+function harryCheer() {
+  const lines = [
+    drivers[world.driverId].male ? 'Na zdravie, susedko!' : 'Na zdravie, susedka!',
+    'Poď si štrngnúť!',
+    world.currentTheme === 'winter' ? 'Veselé Vianoce! Hopsasa!' : 'Hopsasa, dnes sa tancuje!',
+  ];
+  return lines[Math.floor(performance.now() / 3200) % lines.length];
 }
 
 /**

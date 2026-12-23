@@ -95,6 +95,10 @@ at = 0 is local z = +d/2 (the front corner).
     { "type": "conifer", "x": -7.5, "z": 7.5, "h": 8.5 },
     { "type": "tree", "x": 3, "z": -6, "h": 9, "r": 3 },
     { "type": "bush", "x": -2.8, "z": 8.6, "r": 0.9 },
+    { "type": "spruce", "x": 12, "z": 6, "h": 12, "r": 3.4, "color": "#5f7c86" },   // see "Trees" below
+    { "type": "thuja", "x": 1.6, "z": 9.8, "h": 6.5, "r": 0.7 },
+    { "type": "fruit", "x": -6, "z": 6, "h": 6.5, "r": 3.5, "blossom": "#f3f0ea" },
+    { "type": "linden", "x": 9, "z": 5, "h": 11, "r": 4.4, "bare": true },
     { "type": "dish", "x": 6.3, "z": 2, "h": 3.2, "face": 90 },
     { "type": "bench" | "lamp" | "cross" | "pole", "x": 0, "z": 0 },
     { "type": "onion", "x": -8, "z": 0.9, "h": 12.4, "r": 1.55, "color": "#8a3a2b" },   // onion dome on a tower (h = its foot)
@@ -102,6 +106,26 @@ at = 0 is local z = +d/2 (the front corner).
   ]
 }
 ```
+
+Trees (`h` = total height, `r` = crown radius; both optional, `color` overrides the foliage):
+
+| type | what | defaults |
+|---|---|---|
+| `spruce` | broad, shaggy, layered spruce/fir (the usual big garden conifer here; blue spruce: `"color": "#5f7c86"`) | h 12, r 0.3·h |
+| `pine` | tall bare trunk, high flat irregular crown of clumps (black or Scots pine) | h 14, r 0.24·h |
+| `thuja` | columnar arborvitae / cypress, narrow with a pointed top | h 5, r 0.15·h |
+| `birch` | slim leaning white trunk with dark marks, light airy crown | h 12, r 0.22·h |
+| `willow` | weeping willow: dome with a hanging curtain; yellow hanging twigs in winter | h 11, r 0.42·h |
+| `juniper` | low spreading juniper (blue-green; golden via `color`) | h 1.1, r 1.6 |
+| `fruit` | small orchard tree (apple, plum, blackthorn); `"blossom": "#f3f0ea"` paints most of the crown in flower | h 5, r 0.45·h |
+| `linden` | big old deciduous tree (linden, walnut, chestnut): thick trunk, huge round crown | h 15, r 0.36·h |
+| `conifer` | the older plain stacked-cone conifer (kept for compatibility; prefer `spruce`/`thuja`) | h 7, r 0.22·h |
+| `tree` | the older generic broadleaf (trunk + two blobs) | h 8, r 0.32·h |
+| `bush` | a round bush or clipped shrub | r 0.8 |
+
+In the winter theme the deciduous trees (`tree`, `birch`, `willow`, `fruit`, `linden`) are bare with a little
+snow along their branches, and conifers keep their needles with snow on top. `"bare": true` keeps a deciduous tree
+leafless in the summer look too (a dead tree). Trees are kept on far (low-detail) houses; bushes and junipers are not.
 
 Notes:
 

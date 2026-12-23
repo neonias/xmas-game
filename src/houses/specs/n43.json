@@ -66,11 +66,11 @@
     }
   ],
   "props": [
-    { "type": "conifer", "x": 3.6, "z": 5.4, "h": 3.4, "r": 0.55, "color": "#3d5a2c" },
+    { "type": "thuja", "x": 3.6, "z": 5.4, "h": 3.4, "r": 0.55, "color": "#3d5a2c" },
     { "type": "bush", "x": 0.8, "z": 6.4, "r": 0.7, "h": 1.4, "color": "#6f7a4a" },
-    { "type": "conifer", "x": 12.5, "z": 6.0, "h": 10, "r": 3.0, "color": "#4b6a66" },
-    { "type": "conifer", "x": 9.0, "z": -3.5, "h": 7, "r": 2.2, "color": "#3a5a3a" },
-    { "type": "conifer", "x": 19.0, "z": 4.0, "h": 15, "r": 3.2, "color": "#2f4a33" },
+    { "type": "spruce", "x": 12.5, "z": 6.0, "h": 10, "r": 3.0, "color": "#4b6a66" },
+    { "type": "spruce", "x": 9.0, "z": -3.5, "h": 7, "r": 2.2, "color": "#3a5a3a" },
+    { "type": "spruce", "x": 19.0, "z": 4.0, "h": 15, "r": 3.8, "color": "#2f4a33" },
     { "type": "dish", "x": 4.2, "z": 0.7, "h": 3.3, "face": 10 }
   ]
 }

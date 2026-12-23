@@ -280,19 +280,19 @@
   ],
   "props": [
     {
-      "type": "conifer",
+      "type": "spruce",
       "x": -7.0,
       "z": 6.0,
       "h": 10.0,
-      "r": 2.6,
+      "r": 3,
       "color": "#4f6b6e"
     },
     {
-      "type": "conifer",
+      "type": "thuja",
       "x": -5.4,
       "z": 6.6,
       "h": 11.5,
-      "r": 1.7,
+      "r": 1,
       "color": "#2b4430"
     }
   ]

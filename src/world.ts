@@ -85,6 +85,7 @@ import { bulb, twinkle } from './lights';
 import { cartoonSky, donutShop, drawCartoonPoster, setToon } from './cartoon-art';
 import { eggHouses, eggRoutePoints, eggSideRoads, eggTrees } from './egg-map';
 import { circuitHouses, circuitSideRoads, circuitTrees } from './circuit-map';
+import { villageSpecies, villageSpeciesFor } from './village-trees';
 import { insideFootprint, routeDistance, sideStreets, tracedVillage, type Footprint } from './village';
 import buildingsData from './houses/buildings.json';
 import type { Building, HouseSpec } from './houses/kit';
@@ -102,6 +103,7 @@ import {
 } from './winter-art';
 import { Neighbor } from './neighbor';
 import { MayorAmbush } from './mayor';
+import { HarryParty } from './harry-party';
 import { loadModel } from './packed-asset';
 import { Hippo } from './hippo';
 import { Driver } from './driver';
@@ -549,6 +551,8 @@ type SceneScenery = {
   hayStop?: { site: Group; bale: Group; farmer: ReturnType<typeof busDriver>; bus: Group };
   neighbor?: ReturnType<typeof addNeighbor>;
   mayor?: MayorAmbush;
+  /** Harry dancing on her garden table at house no. 185 (the real village routes). */
+  harry?: HarryParty;
 };
 function scenery(route: Route, sister: Sister, theme: Theme, neighborModel?: Neighbor, mayorModel?: GLTF) {
   const built = withWinterArt(theme === 'winter', () =>
@@ -775,6 +779,7 @@ function buildScenery(
   }
 
   let footprints: Footprint[] = [];
+  let harry: HarryParty | undefined;
   const toRoad = routeDistance(route);
   const nearStreet = (() => {
     const points: [number, number, number][] = [];
@@ -815,6 +820,17 @@ function buildScenery(
       },
     });
     source.add(kit.group);
+    // Harry (house no. 185) dances on a table in her front garden, between the house and the fence.
+    const harryHouse = buildings.find((b) => b.id === 'n185');
+    if (harryHouse && !houseSpecs.get('n185')?.shift) {
+      const { x, z, yaw } = harryHouse.frame;
+      const [lx, lz] = [-3, 7.3];
+      harry = new HarryParty(winter, cartoon);
+      harry.position.set(x + lx * Math.cos(yaw) + lz * Math.sin(yaw), 0, z - lx * Math.sin(yaw) + lz * Math.cos(yaw));
+      harry.position.y = route.terrainHeight(harry.position.z) - 0.275;
+      harry.rotation.y = yaw;
+      actors.add(harry);
+    }
     footprints = kit.footprints;
     described = onDescribedLot(buildings, houseSpecs);
     // Christmas lights under the front eaves of the houses by the road.
@@ -898,7 +914,9 @@ function buildScenery(
     tree(4.0 + i * 0.38, 1.32 + (i % 3) * 0.29, i, winter ? i % 2 === 0 : i % 4 === 0, winter && (i === 0 || i === 6)),
   );
   if (real) {
-    // Trees where the satellite shows canopy, thinned further from the road.
+    // Trees where the satellite shows canopy, thinned further from the road; some are fruit trees, walnuts,
+    // spruces, thujas or birches (src/village-trees.ts), the rest the generic broadleaf.
+    const species = villageSpecies(winter);
     for (const [i, [x, z, shade]] of villageTrees.entries()) {
       const near = toRoad(x, z);
       const hash = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
@@ -907,10 +925,12 @@ function buildScenery(
       if (insideFootprint(footprints, x, z, 1.6) || nearStreet(x, z, 1.4) || described(x, z)) continue;
       if (reserved.some((zone) => Math.hypot(zone.x - x, zone.z - z) < zone.r)) continue;
       if (route.moats.some((moat) => Math.abs(near.at - moat.at) < 10 && near.distance < 20)) continue;
-      const sample = trees[Math.floor(hash * 997) % trees.length].clone();
+      const kind = villageSpeciesFor(i, shade, near.distance);
+      const variants = kind ? species[kind] : trees;
+      const sample = variants[Math.floor(hash * 997) % variants.length].clone();
       sample.position.set(x, route.terrainHeight(z), z);
       sample.rotation.y = hash * 6.28;
-      sample.scale.setScalar(0.75 + (1 - shade) * 0.45 + hash * 0.25);
+      sample.scale.setScalar((kind ? 0.8 + (1 - shade) * 0.25 : 0.75 + (1 - shade) * 0.45) + hash * 0.25);
       sceneryAt(near.at).add(sample);
     }
   }
@@ -1039,7 +1059,7 @@ function buildScenery(
   const moatForeground = bake(foreground);
   // The traced village spreads trees over the whole map: larger cells keep draw calls down.
   group.add(bake(source, real ? 150 : 68), moatForeground, actors);
-  return { group, actors, homeActor: sister, moatForeground, focus, fuelCan, fuelSeller, hayStop: hayStopScenery, neighbor, mayor } satisfies SceneScenery;
+  return { group, actors, homeActor: sister, moatForeground, focus, fuelCan, fuelSeller, hayStop: hayStopScenery, neighbor, mayor, harry } satisfies SceneScenery;
 }
 
 export function eventScenery(leg: Leg, theme: Theme) {
@@ -1816,7 +1836,8 @@ export class World {
     realm.actors.add(resident);
   }
 
-  quotePoint(speaker: 'home' | 'grandmother' | 'driver' | 'racer' | 'dog' | 'mayor' | 'busdriver' | 'farmer') {
+  quotePoint(speaker: 'home' | 'grandmother' | 'driver' | 'racer' | 'dog' | 'mayor' | 'busdriver' | 'farmer' | 'harry') {
+    if (speaker === 'harry') return this.active.harry?.quotePoint(this.camera) ?? null;
     if (speaker === 'mayor') {
       const mayor = this.active.mayor?.speaker;
       if (!mayor?.visible) return null;
@@ -2026,6 +2047,7 @@ export class World {
       (this.activeLeg === 'eggs' || this.activeLeg === 'eggs-return') && this.passenger.group.visible;
     if (this.hippo.visible) this.animateHippo(dt);
     this.active.mayor?.update(dt);
+    this.active.harry?.update(dt);
     this.animateNeighbor(ride.data.route, dt, speakerSwitchTime, speakerOn);
     for (const [i, wave] of (this.active.neighbor?.waves ?? []).entries()) {
       wave.visible = speakerOn;

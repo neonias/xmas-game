@@ -23,7 +23,9 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three';
-import { box, canvasMaterial, drum, house, oval, rod, signMaterial, tree, withWinterArt } from '../art';
+import { box, canvasMaterial, drum, oval, rod, signMaterial, tree, withWinterArt } from '../art';
+import { realVillage } from '../houses/standalone-village';
+import { eggRoute } from '../route';
 import { sky } from '../world';
 import { haystack } from '../skydive/scenery';
 import { Avalanche, CableCar, LaundryLine, rocketPickup, Sleigh, Snowmen } from './events';
@@ -39,6 +41,7 @@ import {
   HILL,
   inCave,
   MARKS,
+  OPEN_FROM,
   OPEN_TO,
   point,
   RIDGE,
@@ -48,11 +51,13 @@ import {
   rimY,
   SPLIT_FROM,
   SPLIT_TO,
+  STREET_S,
   S_MAX,
   S_MIN,
   TARGET,
   TARGET_RADIUS,
   TARGET_S,
+  VILLAGE,
 } from './course';
 
 const xyz = (v: Vector3) => [v.x, v.y, v.z] as [number, number, number];
@@ -295,10 +300,12 @@ export class CanyonScenery {
       row.push(...side(-1));
       // The cave's floor is bare rock, the canyon's is snow and a frozen stream.
       const bare = caveShare(s, 15) > 0.5;
+      // In the valley the floor is flat, just under the snowfield the village stands on.
+      const flat = MathUtils.smoothstep(s, OPEN_FROM, OPEN_TO);
       row.push(
-        { u: -w * 0.45, y: f + 0.3, c: bare ? ROCK[2] : SNOW },
-        { u: 0, y: f - 0.4, c: bare ? ROCK[3] : ICE },
-        { u: w * 0.45, y: f + 0.3, c: bare ? ROCK[2] : SNOW },
+        { u: -w * 0.45, y: f + 0.3 - 0.45 * flat, c: bare ? ROCK[2] : SNOW },
+        { u: 0, y: f - 0.4 + 0.25 * flat, c: bare ? ROCK[3] : ICE },
+        { u: w * 0.45, y: f + 0.3 - 0.45 * flat, c: bare ? ROCK[2] : SNOW },
       );
       row.push(...side(1));
       rows.push(row);
@@ -708,30 +715,15 @@ export class CanyonScenery {
     }
   }
 
-  /** Dolné Otrokovce in the snow: the home with its target, the haystack, the neighbours, the sign. */
+  /**
+   * Dolné Otrokovce in the snow: the real village (src/houses/standalone-village.ts), turned so that its
+   * street from the bend leads to our yard with the target; the haystack and the sign. The trees on the
+   * plateau above the canyon's last stretch.
+   */
   private addValley() {
     const g = new Group();
-    const heading = headingAt(TARGET_S);
     withWinterArt(true, () => {
-      const home = house('home');
-      point(TARGET_S + 21, 0, 0, home.position);
-      home.rotation.y = heading + Math.PI;
-      g.add(home);
       const rnd = random(97);
-      const spots: [number, number][] = [
-        [2300, -60], [2330, 70], [2380, -95], [2470, 55], [2500, -48], [2520, 120], [2560, -110],
-        [2600, 60], [2640, -70], [2680, 140], [2700, -150], [2420, -150], [2260, 130], [2740, 40],
-      ];
-      for (const [s, u] of spots) {
-        const h = house('village');
-        point(s, u, 0, h.position);
-        h.rotation.y = heading + (u > 0 ? -Math.PI / 2 : Math.PI / 2) + (rnd() - 0.5) * 0.4;
-        g.add(h);
-      }
-      const church = house('church');
-      point(2790, -40, 0, church.position);
-      church.rotation.y = heading + Math.PI;
-      g.add(church);
       for (let i = 0; i < 60; i++) {
         const s = 2150 + rnd() * 750;
         const u = (rnd() < 0.5 ? -1 : 1) * (32 + rnd() * 240);
@@ -740,15 +732,35 @@ export class CanyonScenery {
         g.add(t);
       }
     });
-    // A road along the valley with the village sign.
-    const road = new Mesh(new PlaneGeometry(6, 900), new MeshStandardMaterial({ color: 0xbfc4c8, roughness: 1 }));
-    road.rotation.x = -Math.PI / 2;
-    road.rotation.z = -heading;
-    point(2450, -26, 0.02, road.position);
-    g.add(road);
+    const at = new Vector3();
+    const hay = this.haySpot;
+    const centre = TARGET;
+    // Around the middle of the street, so the houses ahead and beside it are there.
+    const middle = eggRoute.coord(90).position;
+    const village = realVillage({
+      winter: true,
+      center: [middle.x, middle.z],
+      radius: 420,
+      detailRadius: 170,
+      ground: () => VILLAGE.ground,
+      keep: (x, z, size) => {
+        VILLAGE.toWorld(x, z, 0, at);
+        const s = at.z,
+          u = Math.abs(at.x - centre.x);
+        // Not in the canyon's mouth or up its sides, not on the line the gliders take over the bend, and
+        // not where the haystack stands.
+        if (s < OPEN_TO - 10 + size || u > 268 - size) return false;
+        if (s < STREET_S + 4 && u < 11 + size) return false;
+        return Math.hypot(at.x - hay.x, at.z - hay.z) > 4 + size;
+      },
+    });
+    village.group.rotation.y = VILLAGE.yaw;
+    village.group.position.copy(VILLAGE.offset);
+    g.add(village.group);
+    // The village sign by the bend, where the street begins.
     const sign = new Group();
-    point(2210, -31, 0, sign.position);
-    sign.rotation.y = heading + Math.PI / 2;
+    point(STREET_S - 14, -8, 0, sign.position);
+    sign.rotation.y = headingAt(TARGET_S) + Math.PI / 2;
     for (const x of [-0.9, 0.9]) drum(sign, 0x9a9a9a, x, 1.1, 0, 0.05, 2.2);
     const plate = new Mesh(new PlaneGeometry(2.6, 0.75), signMaterial('Dolné Otrokovce', { border: true }));
     plate.position.y = 2.0;
@@ -758,10 +770,10 @@ export class CanyonScenery {
     back.position.z = -0.01;
     sign.add(back);
     g.add(sign);
-    // The target in front of the home, and the haystack beside it.
+    // The target at our gate, and the haystack across the street.
     const target = new Mesh(new CircleGeometry(TARGET_RADIUS, 48), targetMaterial());
     target.rotation.x = -Math.PI / 2;
-    target.position.copy(TARGET).setY(0.04);
+    target.position.copy(TARGET).setY(0.09);
     target.receiveShadow = true;
     g.add(target);
     this.hay.position.copy(this.haySpot);
