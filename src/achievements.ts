@@ -32,6 +32,7 @@ export const achievements: Achievement[] = [
   { id: 'race-to-grandma', group: 'Preteky', icon: '🏁', verb: won, rest: 'preteky k starej mame', hint: 'Vyhraj preteky na trati Ku babke.' },
   { id: 'race-from-grandma', group: 'Preteky', icon: '🏁', verb: won, rest: 'preteky od starej mamy', hint: 'Vyhraj preteky na trati Od babky.' },
   { id: 'race-village-loop', group: 'Preteky', icon: '🏁', verb: won, rest: 'preteky okolo dediny', hint: 'Vyhraj preteky na trati Kolečko okolo dediny.' },
+  { id: 'race-sled-hill', group: 'Preteky', icon: '🛷', verb: won, rest: 'sánkovačku z kopca', hint: 'Vyhraj Sánkovačku z kopca.' },
   { id: 'race-computer', group: 'Preteky', icon: '🤖', verb: beat, rest: 'počítač v pretekoch', hint: 'Vyhraj preteky proti počítaču.' },
   { id: 'arena-duel', group: 'Pri rampe', icon: '⚔️', verb: beat, rest: 'súpera v boji s mečom', hint: 'Vyhraj súboj mečmi pri rampe.' },
   { id: 'arena-snowball', group: 'Pri rampe', icon: '❄️', verb: won, rest: 'guľovačku', hint: 'Vyhraj guľovačku pri rampe.' },

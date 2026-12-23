@@ -1,7 +1,8 @@
 import { circuitMarks, circuitRoute, EGG_FINISH, legPlan, type Hazard, type Route } from '../route';
+import type { Theme } from '../theme';
 import type { ObstacleSpec } from './obstacles';
 
-export type TrackId = 'to-grandma' | 'from-grandma' | 'village-loop';
+export type TrackId = 'to-grandma' | 'from-grandma' | 'village-loop' | 'sled-hill';
 
 /**
  * A race track: a stretch of a route with its own hazards, weapon boxes and obstacles.
@@ -13,7 +14,7 @@ export type Track = {
   description: string;
   route: Route;
   /** Which of the world's sceneries the track runs through. */
-  scenery: 'eggs' | 'circuit';
+  scenery: 'eggs' | 'circuit' | 'sled';
   start: number;
   finish: number;
   hazards: Hazard[];
@@ -22,6 +23,10 @@ export type Track = {
   obstacles?: ObstacleSpec[];
   /** Eggs to collect: each one takes a second off its collector's time. */
   eggs?: { at: number; lane: number }[];
+  /** 'sled': the racers ride the sleds of "Sánkovačka z kopca" (src/sledding) instead of vehicles. */
+  vehicles?: 'sled';
+  /** The track's own look, whatever the story's theme is (the sled run is always in winter). */
+  theme?: Theme;
 };
 
 /** One egg every 36 m along a leg, weaving across the road and clear of hazards, ramps and boxes. */

@@ -100,7 +100,7 @@ export class VersusScene {
       this.sunlight.target,
       this.effects,
     );
-    this.scene.add(world.borrowScenery(track.scenery));
+    this.scene.add(world.borrowScenery(track.scenery, theme));
     this.hazards = hazardScenery(track.route, track.hazards, theme);
     this.scene.add(this.hazards.stage);
     this.treeBend = this.hazards.trees.map(() => 0);

@@ -32,12 +32,29 @@ export class Loadout {
   running: AbilityRun | null = null;
   private bonus: Extract<Slot, { kind: 'bonus' }> | null = null;
 
-  constructor(weapons: WeaponDef[], ability: AbilityDef, slick: WeaponDef) {
+  /** A sled leaves no slick behind: `slick` is left out in the sled race. */
+  constructor(weapons: WeaponDef[], ability: AbilityDef, slick?: WeaponDef) {
     this.slots = [
       ...weapons.map((weapon) => ({ kind: 'weapon' as const, weapon, wait: 0 })),
       { kind: 'ability', ability, wait: 0 },
-      { kind: 'weapon', weapon: slick, wait: 0 },
+      ...(slick ? [{ kind: 'weapon' as const, weapon: slick, wait: 0 }] : []),
     ];
+  }
+
+  /** The ability slot, whatever slot is active (a sled's trick has its own button). */
+  get ability() {
+    return this.slots.find((slot): slot is Extract<Slot, { kind: 'ability' }> => slot.kind === 'ability') ?? null;
+  }
+
+  /** Uses the ability directly, without making it the active slot; returns false if it is not ready. */
+  useAbility(owner: Racer, world: RaceWorld) {
+    const index = this.slots.findIndex((slot) => slot.kind === 'ability');
+    if (index < 0) return false;
+    const active = this.active;
+    this.active = index;
+    const used = this.fire(owner, world);
+    this.active = active;
+    return used;
   }
 
   /** Every slot in W/Y order, the bonus last. */

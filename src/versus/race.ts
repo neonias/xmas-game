@@ -6,6 +6,12 @@ import type { ScooterAudio } from '../audio';
 import { drivers, type DriverId } from '../driver-options';
 import { vehicles, type VehicleId } from '../vehicle-specs';
 import type { World } from '../world';
+import { SledPhysics } from '../sledding/sled-physics';
+import { SledRiderRig } from '../sledding/sled-rider';
+import { SledStage } from '../sledding/sled-stage';
+import { sledIds, sleds, type SledId } from '../sledding/sleds';
+import { sledSpecials } from '../sledding/specials';
+import type { Theme } from '../theme';
 import { abilities } from './abilities';
 import { elzaFor, preloadElza } from './abilities/elza-model';
 import { prepareForklift } from './abilities/forklift';
@@ -31,7 +37,8 @@ import { VersusScene } from './scene';
 import type { Track } from './tracks';
 import { slickWeapon, weapons } from './weapons';
 
-export type PlayerSetup = { device: DeviceId; driver: DriverId; vehicle: VehicleId };
+/** `sled` is the racer's sled on a sled track (then `vehicle` is not used). */
+export type PlayerSetup = { device: DeviceId; driver: DriverId; vehicle: VehicleId; sled?: SledId };
 
 const COUNTDOWN = 3;
 const STEP = 1 / 120;
@@ -80,9 +87,21 @@ export class VersusRace implements RaceWorld, BotSenses {
   /** A barrier across the road in some two-player races, and the minigame played at it. */
   private barrier: Barrier | null = null;
   private match: ArenaMatch | null = null;
+  /** The sled run's own extras (grandmother at the start; later its obstacles and the dog team). */
+  private sledStage: SledStage | null = null;
+
+  /** The track's own look, or the story's. */
+  get theme(): Theme {
+    return this.track.theme ?? this.world.currentTheme;
+  }
 
   get cartoon() {
-    return this.world.currentTheme === 'cartoon';
+    return this.theme === 'cartoon';
+  }
+
+  /** The racers ride sleds (Sánkovačka z kopca). */
+  get sledding() {
+    return this.track.vehicles === 'sled';
   }
 
   private constructor(
@@ -117,20 +136,25 @@ export class VersusRace implements RaceWorld, BotSenses {
   }
 
   private async build() {
-    const cartoon = this.world.currentTheme === 'cartoon';
+    const cartoon = this.cartoon;
+    // On sleds the drivers' own abilities give way to the sleds' tricks: no dogs or Elza to load.
+    const abilitiesOn = !this.sledding;
     const [models] = await Promise.all([
       Promise.all(this.setup.map((player) => this.world.createDriver(player.driver))),
       // Dogs come in mid-race (the dog-tow ability), so their models are ready before the start.
       ...this.setup.map((player) =>
-        preloadDog(dogFor(player.driver), cartoon).catch((error: unknown) => console.warn('Psa sa nepodarilo načítať.', error)),
+        abilitiesOn
+          ? preloadDog(dogFor(player.driver), cartoon).catch((error: unknown) => console.warn('Psa sa nepodarilo načítať.', error))
+          : null,
       ),
       // So is Elza, whom Mato turns into (the ice-queen ability).
-      this.setup.some((player) => versusDrivers[player.driver].ability === 'ice-queen')
+      abilitiesOn && this.setup.some((player) => versusDrivers[player.driver].ability === 'ice-queen')
         ? preloadElza(cartoon).catch((error: unknown) => console.warn('Elzu sa nepodarilo načítať.', error))
         : null,
     ]);
     this.racers = this.setup.map((player, i) => {
       const index = i as 0 | 1;
+      if (this.sledding) return this.sledRacer(player, index, models[i]);
       const vehicleRig = this.world.createVehicle(player.vehicle);
       const rig = new RiderRig(vehicleRig, models[i], Number.parseInt(playerColors[index].slice(1), 16), 2 + index);
       const profile = vehicleProfile(player.vehicle);
@@ -154,9 +178,18 @@ export class VersusRace implements RaceWorld, BotSenses {
       for (const racer of this.racers) racer.label = racer.isBot ? drivers[racer.driverId].name : 'Ty';
       for (const racer of this.racers) if (racer.isBot) this.bots.set(racer, new BotDriver(racer, this, this));
     }
-    const theme = this.world.currentTheme;
+    const theme = this.theme;
     this.scene = new VersusScene(this.world, this.track, theme, this.racers);
     for (const racer of this.racers) racer.kart.icy = theme === 'winter';
+    if (this.sledding) {
+      this.sledStage = new SledStage(this, {
+        root: this.root,
+        sister: () => this.world.createSister(),
+        bells: () => this.sound('bells'),
+      });
+      if (cartoon) setToon(this.sledStage.group, true);
+      this.scene.scene.add(this.sledStage.group);
+    }
     this.boxes_ = new WeaponBoxes(this);
     this.scene.effects.add(this.boxes_.group);
     if (this.track.eggs?.length) {
@@ -164,7 +197,7 @@ export class VersusRace implements RaceWorld, BotSenses {
       this.scene.effects.add(this.eggField.group);
     }
     this.hud = new VersusHud(this.root, this.viewers, this.racers, !!this.eggField);
-    if (this.racers.length === 2 && Math.random() < BARRIER_CHANCE) {
+    if (this.racers.length === 2 && !this.sledding && Math.random() < BARRIER_CHANCE) {
       const at = barrierSpot(this.track);
       if (at !== null) {
         this.barrier = new Barrier(this.track, at);
@@ -191,6 +224,23 @@ export class VersusRace implements RaceWorld, BotSenses {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
   }
 
+  /** A racer on a sled: the sled's rig and physics, snowballs and the sled's trick instead of the driver's ability. */
+  private sledRacer(player: PlayerSetup, index: 0 | 1, model: Awaited<ReturnType<World['createDriver']>>) {
+    const design = sleds[player.sled ?? sledIds[index]];
+    const rig = new SledRiderRig(design, design.build({ winter: true, cartoon: this.cartoon }), model, Number.parseInt(playerColors[index].slice(1), 16), 2 + index);
+    const kart = new SledPhysics(this.track, design, 0);
+    kart.lane = kart.clampLane(kart.at, (index === 0 ? 1.5 : -1.5) * kart.sign);
+    const driver = versusDrivers[player.driver];
+    const loadout = new Loadout(
+      driver.weapons.map((id) => weapons[id]),
+      sledSpecials[design.id],
+    );
+    const racer = new Racer(index, player.device, player.driver, player.vehicle, kart, rig, loadout);
+    racer.sled = design;
+    racer.world = this;
+    return racer;
+  }
+
   // What the computer driver sees (BotSenses).
   dangers(racer: Racer): Danger[] {
     const fromEntities = this.entities.flatMap((entity) => entity.danger?.(racer) ?? []);
@@ -210,7 +260,8 @@ export class VersusRace implements RaceWorld, BotSenses {
   }
 
   eggs() {
-    return this.eggField?.remaining() ?? [];
+    // Behind the dogs the computer steers for the sausages on the road as it would for eggs.
+    return [...(this.eggField?.remaining() ?? []), ...(this.sledStage?.dogs?.pickups() ?? [])];
   }
 
   spawn(entity: Entity) {
@@ -295,6 +346,17 @@ export class VersusRace implements RaceWorld, BotSenses {
       case 'denied':
         audio.jingle([[208, 0, 0.07, 0.13]]);
         break;
+      case 'bells':
+        // The church bells: bim-bam, bim-bam.
+        audio.jingle([
+          [392, 0, 0.32, 1.3],
+          [196, 0, 0.16, 1.3],
+          [330, 0.6, 0.32, 1.3],
+          [165, 0.6, 0.16, 1.3],
+          [392, 1.2, 0.3, 1.3],
+          [330, 1.8, 0.3, 1.6],
+        ]);
+        break;
     }
   }
 
@@ -341,6 +403,11 @@ export class VersusRace implements RaceWorld, BotSenses {
         return;
       }
       if (this.state !== 'racing' || racer.kart.finished || this.match) continue;
+      // On a sled the nitro button (Shift / Space, RT or B) is the sled's trick.
+      if (racer.sled && presses.special && !racer.loadout.useAbility(racer, this)) {
+        this.hud.deny(racer);
+        this.sound('denied', racer);
+      }
       if (presses.weaponNext) racer.loadout.next();
       if (presses.weaponFire && !racer.loadout.fire(racer, this)) {
         this.hud.deny(racer);
@@ -403,6 +470,7 @@ export class VersusRace implements RaceWorld, BotSenses {
       this.audios[racer.index]?.crash(false);
     });
     this.scene.updateHazards(this.racers, this.clock);
+    this.sledStage?.update(dt, this.time);
     this.updateBarrier(dt);
     this.rank();
 
@@ -428,6 +496,10 @@ export class VersusRace implements RaceWorld, BotSenses {
           this.audios[racer.index]?.crash(false);
         } else if (event === 'splash') {
           this.audios[racer.index]?.moatEffect('splash');
+          if (racer.sled) this.say(racer, 'Brrr, mokro! 💦', 2);
+        } else if (event === 'land') {
+          racer.rig.shake = Math.max(racer.rig.shake, 0.3);
+          this.audios[racer.index]?.crash(false);
         } else if (event === 'ice') {
           this.audios[racer.index]?.skid();
         } else if (event === 'finish') {
@@ -447,26 +519,26 @@ export class VersusRace implements RaceWorld, BotSenses {
       for (let j = i + 1; j < this.racers.length; j++) {
         const a = this.racers[i].kart,
           b = this.racers[j].kart;
-        if (a.finished || b.finished || Math.abs(a.height - b.height) > 0.6) continue;
+        if (a.finished || b.finished || a.ghost > 0 || b.ghost > 0 || Math.abs(a.height - b.height) > 0.6) continue;
         const along = Math.abs(a.at - b.at);
         const reach = a.vehicle.halfWidth + b.vehicle.halfWidth + 0.08;
         const across = b.lane - a.lane;
         if (along > 1.9 || Math.abs(across) >= reach) continue;
         const overlap = reach - Math.abs(across);
         const away = Math.sign(across) || (i % 2 ? 1 : -1);
-        // Mega nitro makes a racer the immovable one.
-        const share = a.immune > 0 && b.immune === 0 ? 0 : b.immune > 0 && a.immune === 0 ? 1 : 0.5;
+        // Mega nitro makes a racer the immovable one; otherwise the lighter one gives way (sleds differ in weight).
+        const share = a.immune > 0 && b.immune === 0 ? 0 : b.immune > 0 && a.immune === 0 ? 1 : b.mass / (a.mass + b.mass);
         a.lane = a.clampLane(a.at, a.lane - away * overlap * share);
         b.lane = b.clampLane(b.at, b.lane + away * overlap * (1 - share));
-        a.slide -= away * 1.6 * share * a.sign;
-        b.slide += away * 1.6 * (1 - share) * b.sign;
+        a.slide -= away * 1.6 * share * a.bounce * a.sign;
+        b.slide += away * 1.6 * (1 - share) * b.bounce * b.sign;
         // Mostly one behind the other: the one behind is held back by the one in front.
         if (along > 1.1 && Math.abs(across) < reach * 0.6) {
           const [front, back] = (a.at - b.at) * a.sign > 0 ? [a, b] : [b, a];
           if (back.speed > front.speed) {
             const spare = back.speed - front.speed;
             back.speed = front.speed + spare * 0.2;
-            front.speed += spare * 0.25;
+            front.speed += spare * 0.25 * Math.min(2, back.mass / front.mass);
           }
         }
         const now = this.clock;
@@ -474,9 +546,19 @@ export class VersusRace implements RaceWorld, BotSenses {
           this.lastShove = now;
           for (const racer of [this.racers[i], this.racers[j]]) racer.rig.shake = Math.max(racer.rig.shake, 0.25);
           this.audios[0]?.moatEffect('hit');
+          this.sledBump(this.racers[i], this.racers[j]);
+          this.sledStage?.dogs?.bumped(this.racers[i], this.racers[j]);
         }
       }
     }
+  }
+
+  /** Now and then the lighter sled comments on bouncing off the heavier one. */
+  private sledBump(a: Racer, b: Racer) {
+    if (!a.sled || !b.sled || a.sled.stats.weight === b.sled.stats.weight || Math.random() > 0.35) return;
+    const lighter = a.sled.stats.weight < b.sled.stats.weight ? a : b;
+    const lines = ['Prečo mám pocit, že som pingpongová loptička?', 'Au! To boli rohačky?', 'Hej, to je moja stopa!'];
+    this.say(lighter, lines[Math.floor(Math.random() * lines.length)], 2);
   }
 
   /**
@@ -758,12 +840,13 @@ export class VersusRace implements RaceWorld, BotSenses {
     for (const audio of this.audios) audio.stopEngines();
     this.announcer?.stop();
     this.hud?.dispose();
+    this.sledStage?.dispose();
     this.scene?.dispose();
   }
 }
 
 function versusName(racer: Racer) {
-  return `${drivers[racer.driverId].name} · ${vehicles[racer.vehicleId].name}`;
+  return `${drivers[racer.driverId].name} · ${racer.vehicleName}`;
 }
 
 /** Records against the computer are kept apart from the two-player ones. */

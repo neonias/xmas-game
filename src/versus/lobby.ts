@@ -1,6 +1,9 @@
 import { drivers, type DriverId } from '../driver-options';
 import { vehicles, type VehicleId } from '../vehicle-specs';
 import type { World } from '../world';
+import { sledCard, sledPortrait } from '../sledding/sled-cards';
+import { sledTrack } from '../sledding/sled-track';
+import { sledIds, sleds } from '../sledding/sleds';
 import { abilities } from './abilities';
 import type { DeviceId, Devices } from './devices';
 import { playerColors, formatTime } from './hud';
@@ -49,9 +52,11 @@ export class Lobby {
     private readonly onStart: (result: LobbyResult) => void,
     private readonly onExit: () => void,
     previous?: LobbyResult,
+    /** Sánkovačka z kopca: sleds instead of vehicles, and its own track. */
+    private readonly sled = false,
   ) {
     this.root = el('section', 'vs-panel vs-lobby', parent);
-    el('h2', '', this.root, 'Preteky pre dvoch');
+    el('h2', '', this.root, sled ? 'Sánkovačka z kopca pre dvoch' : 'Preteky pre dvoch');
     this.deviceRow = el('div', 'vs-devices', this.root);
     const sides = el('div', 'vs-sides', this.root);
     this.columns = [0, 1].map((i) => {
@@ -61,7 +66,7 @@ export class Lobby {
     });
     this.trackRow = el('div', 'vs-tracks', this.root);
     this.hint = el('p', 'vs-hint', this.root);
-    const exit = el('button', 'action secondary vs-exit', this.root, 'Späť do hry');
+    const exit = el('button', 'action secondary vs-exit', this.root, sled ? 'Späť' : 'Späť do hry');
     exit.type = 'button';
     exit.addEventListener('click', () => this.onExit());
     if (previous) {
@@ -70,10 +75,21 @@ export class Lobby {
           device: player.device,
           step: 'ready',
           driver: versusDriverIds.indexOf(player.driver),
-          vehicle: versusVehicleIds.indexOf(player.vehicle),
+          vehicle: sled ? Math.max(0, sledIds.indexOf(player.sled ?? 'sankostroj')) : versusVehicleIds.indexOf(player.vehicle),
         };
       }
-      this.track = tracks.indexOf(previous.track);
+      this.track = Math.max(0, tracks.indexOf(previous.track));
+    }
+    if (sled) {
+      // Each player starts on a different sled.
+      this.sides[1].vehicle = previous ? this.sides[1].vehicle : 1;
+      for (const id of sledIds) {
+        try {
+          this.portraits.set(`sled:${id}`, sledPortrait(this.world.renderer, sleds[id]));
+        } catch {
+          // The card still shows without a picture.
+        }
+      }
     }
     for (const id of versusDriverIds) {
       void this.world.driverPortrait(id).then((url) => {
@@ -99,7 +115,12 @@ export class Lobby {
   }
 
   private vehicleId(side: Side): VehicleId {
-    return versusVehicleIds[side.vehicle];
+    return this.sled ? versusDrivers[this.driverId(side)].defaultVehicle : versusVehicleIds[side.vehicle];
+  }
+
+  /** How many vehicles (or sleds) there are to choose from. */
+  private get vehicleCount() {
+    return this.sled ? sledIds.length : versusVehicleIds.length;
   }
 
   update(devices: Devices) {
@@ -149,20 +170,27 @@ export class Lobby {
         if (turn) side.driver = (side.driver + turn + versusDriverIds.length) % versusDriverIds.length;
         if (presses.confirm) {
           side.step = 'vehicle';
-          side.vehicle = Math.max(0, versusVehicleIds.indexOf(versusDrivers[this.driverId(side)].defaultVehicle));
+          if (!this.sled) side.vehicle = Math.max(0, versusVehicleIds.indexOf(versusDrivers[this.driverId(side)].defaultVehicle));
         }
         if (presses.back) {
           side.device = null;
         }
       } else if (side.step === 'vehicle') {
-        if (turn) side.vehicle = (side.vehicle + turn + versusVehicleIds.length) % versusVehicleIds.length;
+        if (turn) side.vehicle = (side.vehicle + turn + this.vehicleCount) % this.vehicleCount;
         if (presses.confirm) side.step = 'ready';
         if (presses.back) side.step = 'driver';
       } else if (presses.back) {
         side.step = 'vehicle';
       }
     }
-    if (this.sides.every((side) => side.device && side.step === 'ready')) this.choosingTrack = true;
+    if (this.sides.every((side) => side.device && side.step === 'ready')) {
+      // The sled run has one track: off it goes.
+      if (this.sled) {
+        this.start();
+        return;
+      }
+      this.choosingTrack = true;
+    }
     this.render(connected, devices);
   }
 
@@ -180,8 +208,9 @@ export class Lobby {
       device: side.device!,
       driver: this.driverId(side),
       vehicle: this.vehicleId(side),
+      ...(this.sled ? { sled: sledIds[side.vehicle] } : {}),
     }));
-    this.onStart({ track: tracks[this.track], players });
+    this.onStart({ track: this.sled ? sledTrack : tracks[this.track], players });
   }
 
   private render(connected: DeviceId[], devices: Devices) {
@@ -223,9 +252,13 @@ export class Lobby {
       }
       const driverText = el('div', '', driverCard);
       el('strong', '', driverText, `${side.step === 'driver' ? '◀ ' : ''}${drivers[driverId].name}${side.step === 'driver' ? ' ▶' : ''}`);
-      el('small', '', driverText, `${ability.name}: ${ability.description}`).prepend(icon(ability.icon));
+      if (this.sled) el('small', '', driverText, 'Na saniach hádže snehové gule; trik má každé sane svoj.').prepend(icon('wp-snowball'));
+      else el('small', '', driverText, `${ability.name}: ${ability.description}`).prepend(icon(ability.icon));
 
-      if (side.step !== 'driver') {
+      if (side.step !== 'driver' && this.sled) {
+        const id = sledIds[side.vehicle];
+        sledCard(column, sleds[id], side.step === 'vehicle', this.portraits.get(`sled:${id}`));
+      } else if (side.step !== 'driver') {
         const vehicleId = this.vehicleId(side);
         const slick = slickWeapon(vehicleProfile(vehicleId).slick);
         const vehicleCard = el('div', `vs-card ${side.step === 'vehicle' ? 'choosing' : ''}`, column);
@@ -266,7 +299,7 @@ export class Lobby {
         ? 'Pripoj Xbox ovládač a stlač na ňom ľubovoľné tlačidlo. Na klávesnici môže hrať len jeden hráč.'
         : connected.length < 2
           ? 'Na preteky treba dve zariadenia.'
-          : 'Každý hráč posunie svoje zariadenie na svoju stranu, potom si vyberie postavu a vozidlo.';
+          : `Každý hráč posunie svoje zariadenie na svoju stranu, potom si vyberie postavu a ${this.sled ? 'sane' : 'vozidlo'}.`;
   }
 
   dispose() {

@@ -751,3 +751,58 @@
 .vs-briefing-ready.ok {
   color: #9be38c;
 }
+
+/* Sánkovačka z kopca (src/sledding): the sled cards, the first choice and snow thrown in the face. */
+.vs-sled-card {
+  align-items: flex-start;
+}
+.vs-card .vs-sled-tagline {
+  font-style: italic;
+}
+.vs-sled-stats {
+  display: grid;
+  grid-template-columns: auto auto auto auto;
+  justify-content: start;
+  gap: 2px 8px;
+  margin: 4px 0 3px;
+  font-size: 0.74rem;
+}
+.vs-sled-stat {
+  display: contents;
+}
+.vs-sled-bar {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.vs-sled-bar i {
+  width: 14px;
+  height: 7px;
+  border-radius: 2px;
+  background: #ffffff33;
+}
+.vs-sled-bar i.on {
+  background: var(--player, #ffd45a);
+}
+.vs-card .vs-sled-special {
+  font-size: 0.74rem;
+  line-height: 1.25;
+}
+.vs-sled-special b {
+  font-weight: 700;
+}
+.vs-sled-choice button small {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+  opacity: 0.8;
+}
+.vs-snow {
+  background:
+    radial-gradient(circle at 22% 30%, #ffffffee 0 9%, transparent 16%),
+    radial-gradient(circle at 62% 24%, #f4f8ffee 0 12%, transparent 20%),
+    radial-gradient(circle at 45% 60%, #ffffffee 0 14%, transparent 24%),
+    radial-gradient(circle at 80% 70%, #eef4ffdd 0 10%, transparent 18%),
+    radial-gradient(circle at 18% 78%, #ffffffdd 0 8%, transparent 15%),
+    #ffffff55;
+}

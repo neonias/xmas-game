@@ -308,6 +308,13 @@ export class BotDriver {
       case 'teleport':
         // The entry portal opens 18–32 m ahead and the exit 35 m past it.
         return !this.brake && this.straight(70);
+      // The sleds' tricks (src/sledding/specials.ts).
+      case 'sled-rocket':
+        return !this.brake && !kart.airborne && (this.straight(35) || gap > 0) && Math.random() < 0.5;
+      case 'sled-spin':
+        return (Math.abs(gap) < 4 && across < 1.6) || (gap < 0 && gap > -10 && Math.random() < 0.15);
+      case 'sled-roar':
+        return open && gap > 1 && gap < 16 && across < 3;
       case 'dog-tow':
       case 'muscle-push':
       case 'forklift':

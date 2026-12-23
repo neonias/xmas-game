@@ -33,10 +33,12 @@ export type RaceSound =
   | 'elza-end'
   /** Zdenka's vehicle turns into a forklift ('forklift') and back ('forklift-end'). */
   | 'forklift'
-  | 'forklift-end';
+  | 'forklift-end'
+  /** The church bells scaring the dog teams (Sánkovačka z kopca). */
+  | 'bells';
 
 /** Effects drawn over one player's half of the screen. */
-export type ScreenEffect = 'dust' | 'rainbow' | 'flash' | 'hit' | 'feathers' | 'letters';
+export type ScreenEffect = 'dust' | 'rainbow' | 'flash' | 'hit' | 'feathers' | 'letters' | 'snow';
 
 /** What weapons and abilities may use of the running race. */
 export interface RaceWorld {

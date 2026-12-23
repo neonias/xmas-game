@@ -110,6 +110,7 @@ import { Driver } from './driver';
 import { drivers, type DriverId } from './driver-options';
 import { dogFor, loadDog } from './dogs';
 import { Sister } from './sister';
+import { sledCourse } from './sledding/sled-course';
 import { GrandmotherRacer } from './grandmother-racer';
 import { busDriver, hayStop, parkedBus, siphon } from './bus-art';
 import { MoatStage } from './moat-art';
@@ -291,7 +292,12 @@ const nightWater = new MeshStandardMaterial({ color: 0x24525e, roughness: 0.18, 
 const beamColor = 0x9b6239;
 const rampColor = 0xb47c48;
 function moatAndRamp(staticGroup: Group, signs: Group, route: Route, winter: boolean) {
+  const drawn: Vector3[] = [];
   for (const moat of route.moats) {
+    // A route over the same stream twice (the sled course) draws it, its ramps and its signs once.
+    const where = route.coord(moat.at).position;
+    if (drawn.some((other) => other.distanceTo(where) < 3)) continue;
+    drawn.push(where);
     const span = new Group();
     const placement = route.coord(moat.at, 0, -0.17);
     span.position.copy(placement.position);
@@ -595,7 +601,9 @@ function buildScenery(
     roughness: 1,
   });
   // The circuit reaches further east and north than the egg route.
-  const loop = route === circuitRoute;
+  // The sled course (src/sledding/sled-course.ts) runs down the egg route's hill and round the circuit.
+  const sled = route === sledCourse;
+  const loop = route === circuitRoute || sled;
   const groundGeometry = loop ? new PlaneGeometry(900, 940, 1, 470) : new PlaneGeometry(670, 840, 1, 420);
   groundGeometry.rotateX(-Math.PI / 2).translate(loop ? 80 : 13, -0.275, loop ? 290 : 331);
   const positions = groundGeometry.getAttribute('position');
@@ -626,16 +634,18 @@ function buildScenery(
   const villageHouses = loop ? [...eggHouses, ...circuitHouses] : eggHouses;
   const villageTrees = loop ? [...eggTrees, ...circuitTrees] : eggTrees;
   // On the circuit the egg route south of the stream is a side street like the others.
-  const villageStreets: [number, ...[number, number][]][] = loop
-    ? [...eggSideRoads, ...circuitSideRoads, [3.4, ...eggRoutePoints.slice(11)]]
-    : eggSideRoads;
+  const villageStreets: [number, ...[number, number][]][] = sled
+    ? [...eggSideRoads, ...circuitSideRoads, [4.2, ...eggRoutePoints.slice(4, 11)]]
+    : loop
+      ? [...eggSideRoads, ...circuitSideRoads, [3.4, ...eggRoutePoints.slice(11)]]
+      : eggSideRoads;
   const reserved: { x: number; z: number; r: number }[] = [];
   const reserve = (at: number, lane: number, r: number) => {
     const { position } = route.coord(at, lane);
     reserved.push({ x: position.x, z: position.z, r });
   };
   if (neighbor) reserve(neighborStop.at, 12.35, 9);
-  if (real) {
+  if (real && !sled) {
     reserve(81, -route.halfWidth(81) - 2.8, 4);
     // Gabina grazes on either verge, so keep both clear.
     reserve(hippoSpot.at, hippoSpot.lane, 5);
@@ -653,7 +663,8 @@ function buildScenery(
   for (let s = 5; s < route.paintedLength - 3; s += 7.8) {
     if (
       route.moats.some((m) => Math.abs(s - m.at) < m.gap / 2 + RAMP_LENGTH + 1) ||
-      (real && s > route.moats[0].at)
+      (real && s > route.moats[0].at) ||
+      sled
     )
       continue;
     const dash = new Mesh(dashGeometry, roadPaint);
@@ -876,7 +887,7 @@ function buildScenery(
       rod(roadside, 0x776551, [dir * 1.05, 5.25, 0.25], [dir * 0.78, 7.9, 1.27], 0.11, true);
       rod(roadside, 0x786952, [dir * 0.78, 7.0, 0.95], [dir * 1.4, 8.35, 1.8], 0.068, true);
     }
-    if (!loop) source.add(roadside);
+    if (!loop || sled) source.add(roadside);
     // Tall pines on the right after the bend (home-to-grandmother-4.png).
     for (const [at, lane, height] of [
       [226, 6.6, 11.5],
@@ -884,7 +895,7 @@ function buildScenery(
       [240, 6.9, 12],
     ]) {
       const pine = tree(height, 1.9, 3, true, winter && at === 233);
-      orient(pine, route, at, -lane);
+      orient(pine, sled ? eggRoute : route, at, -lane);
       source.add(pine);
     }
   }
@@ -1163,7 +1174,7 @@ export type Shot =
   | 'neighbor';
 
 type LoadDriverAsset = (id: DriverId, cartoon?: boolean) => Promise<GLTF>;
-export type RealmKind = 'pizza' | 'eggs' | 'circuit';
+export type RealmKind = 'pizza' | 'eggs' | 'circuit' | 'sled';
 const realmKind = (leg: Leg): RealmKind => (legPlan[leg].route === eggRoute ? 'eggs' : 'pizza');
 const SUN_OFFSET = new Vector3(-15, 23, 11);
 const MOON_OFFSET = MOON_DIRECTION.clone().multiplyScalar(32);
@@ -1494,10 +1505,11 @@ export class World {
     if (!realm) {
       const cartoon = theme === 'cartoon' && this.cartoonPeople;
       let neighbor: Neighbor | undefined;
-      if (kind !== 'pizza') neighbor = new Neighbor(this.useAsset(cartoon ? cartoon.neighbor : this.neighborAsset));
+      if (kind !== 'pizza' && kind !== 'sled') neighbor = new Neighbor(this.useAsset(cartoon ? cartoon.neighbor : this.neighborAsset));
       const sister = new Sister(cartoon ? cartoon.sister : this.sisterAsset);
       const mayor = kind === 'eggs' ? this.useAsset(cartoon ? cartoon.mayor : this.mayorAsset) : undefined;
-      realm = scenery(kind === 'eggs' ? eggRoute : kind === 'circuit' ? circuitRoute : pizzaRoute, sister, theme, neighbor, mayor);
+      const route = kind === 'eggs' ? eggRoute : kind === 'circuit' ? circuitRoute : kind === 'sled' ? sledCourse : pizzaRoute;
+      realm = scenery(route, sister, theme, neighbor, mayor);
       realms[kind] = realm;
       this.placeResident(realm, theme);
       if (theme === 'cartoon') setToon(realm.actors, true);
@@ -1613,11 +1625,17 @@ export class World {
     return { ...asset, scene: clone(asset.scene) as Group };
   }
 
+  /** A copy of the sister (Mirka if she is loaded) for the race mode, in the current theme's look. */
+  createSister() {
+    const cartoon = this.theme === 'cartoon' && this.cartoonPeople;
+    return new Sister(this.mirka ?? (cartoon ? cartoon.sister : this.sisterAsset));
+  }
+
   private borrowed: { realm: SceneScenery; foreground: boolean } | null = null;
 
   /** Lends a route's scenery, without its people, to the race scene. Give it back with `returnScenery`. */
-  borrowScenery(kind: Exclude<RealmKind, 'pizza'> = 'eggs') {
-    const realm = this.realm(this.theme, kind);
+  borrowScenery(kind: Exclude<RealmKind, 'pizza'> = 'eggs', theme: Theme = this.theme) {
+    const realm = this.realm(theme, kind);
     this.borrowed = { realm, foreground: realm.moatForeground.visible };
     realm.actors.visible = false;
     realm.moatForeground.visible = true;

@@ -1,6 +1,9 @@
 import { drivers, type DriverId } from '../driver-options';
 import { vehicles, type VehicleId } from '../vehicle-specs';
 import type { World } from '../world';
+import { sledCard, sledPortrait } from '../sledding/sled-cards';
+import { sledTrack } from '../sledding/sled-track';
+import { sledIds, sleds } from '../sledding/sleds';
 import { abilities } from './abilities';
 import type { DeviceId, Devices } from './devices';
 import { formatTime, playerColors } from './hud';
@@ -46,9 +49,11 @@ export class SoloLobby {
     private readonly onStart: (result: LobbyResult) => void,
     private readonly onExit: () => void,
     previous?: LobbyResult,
+    /** Sánkovačka z kopca: sleds instead of vehicles, and its own track (no track to choose). */
+    private readonly sled = false,
   ) {
     this.root = el('section', 'vs-panel vs-lobby', parent);
-    el('h2', '', this.root, 'Preteky proti počítaču');
+    el('h2', '', this.root, sled ? 'Sánkovačka z kopca proti počítaču' : 'Preteky proti počítaču');
     const sides = el('div', 'vs-sides', this.root);
     this.columns = [0, 1].map((i) => {
       const column = el('div', 'vs-side', sides);
@@ -57,7 +62,7 @@ export class SoloLobby {
     });
     this.trackRow = el('div', 'vs-tracks', this.root);
     this.hint = el('p', 'vs-hint', this.root);
-    const exit = el('button', 'action secondary vs-exit', this.root, 'Späť do hry');
+    const exit = el('button', 'action secondary vs-exit', this.root, sled ? 'Späť' : 'Späť do hry');
     exit.type = 'button';
     exit.addEventListener('click', () => this.onExit());
     this.opponent = versusDriverIds[1];
@@ -65,11 +70,20 @@ export class SoloLobby {
     const bot = previous?.players.find((p) => p.device === 'bot');
     if (previous && player && bot) {
       this.driver = versusDriverIds.indexOf(player.driver);
-      this.vehicle = versusVehicleIds.indexOf(player.vehicle);
+      this.vehicle = sled ? Math.max(0, sledIds.indexOf(player.sled ?? 'sankostroj')) : versusVehicleIds.indexOf(player.vehicle);
       this.opponent = bot.driver;
       this.device = player.device;
-      this.track = tracks.indexOf(previous.track);
-      this.step = 'track';
+      this.track = Math.max(0, tracks.indexOf(previous.track));
+      this.step = sled ? 'opponent' : 'track';
+    }
+    if (sled) {
+      for (const id of sledIds) {
+        try {
+          this.portraits.set(`sled:${id}`, sledPortrait(this.world.renderer, sleds[id]));
+        } catch {
+          // The card still shows without a picture.
+        }
+      }
     }
     for (const id of versusDriverIds) {
       void this.world.driverPortrait(id).then((url) => {
@@ -91,7 +105,12 @@ export class SoloLobby {
   }
 
   private get vehicleId(): VehicleId {
-    return versusVehicleIds[this.vehicle];
+    return this.sled ? versusDrivers[this.driverId].defaultVehicle : versusVehicleIds[this.vehicle];
+  }
+
+  /** The computer's sled: the next one after the player's. */
+  private get rivalSled() {
+    return sledIds[(this.vehicle + 1) % sledIds.length];
   }
 
   /** The opponents to choose from: every driver but the player's own. */
@@ -114,7 +133,8 @@ export class SoloLobby {
       }
       if (turn) this.turn(turn);
       if (presses.confirm) {
-        if (this.step === 'track') {
+        // The sled run has one track: it starts once the opponent is chosen.
+        if (this.step === 'track' || (this.sled && this.step === 'opponent')) {
           this.start();
           return;
         }
@@ -127,7 +147,7 @@ export class SoloLobby {
   private turn(by: number) {
     const wrap = (value: number, length: number) => (value + by + length) % length;
     if (this.step === 'driver') this.driver = wrap(this.driver, versusDriverIds.length);
-    else if (this.step === 'vehicle') this.vehicle = wrap(this.vehicle, versusVehicleIds.length);
+    else if (this.step === 'vehicle') this.vehicle = wrap(this.vehicle, this.sled ? sledIds.length : versusVehicleIds.length);
     else if (this.step === 'opponent') {
       const list = this.opponents;
       this.opponent = list[wrap(Math.max(0, list.indexOf(this.opponent)), list.length)];
@@ -136,18 +156,24 @@ export class SoloLobby {
 
   private confirm() {
     if (this.step === 'driver') {
-      this.vehicle = Math.max(0, versusVehicleIds.indexOf(versusDrivers[this.driverId].defaultVehicle));
+      if (!this.sled) this.vehicle = Math.max(0, versusVehicleIds.indexOf(versusDrivers[this.driverId].defaultVehicle));
       if (this.opponent === this.driverId) this.opponent = this.opponents[0];
     }
     this.step = steps[steps.indexOf(this.step) + 1];
   }
 
   private start() {
+    const sledding = this.sled;
     this.onStart({
-      track: tracks[this.track],
+      track: sledding ? sledTrack : tracks[this.track],
       players: [
-        { device: this.device, driver: this.driverId, vehicle: this.vehicleId },
-        { device: 'bot', driver: this.opponent, vehicle: versusDrivers[this.opponent].defaultVehicle },
+        { device: this.device, driver: this.driverId, vehicle: this.vehicleId, ...(sledding ? { sled: sledIds[this.vehicle] } : {}) },
+        {
+          device: 'bot',
+          driver: this.opponent,
+          vehicle: versusDrivers[this.opponent].defaultVehicle,
+          ...(sledding ? { sled: this.rivalSled } : {}),
+        },
       ],
     });
   }
@@ -180,8 +206,12 @@ export class SoloLobby {
     el('p', 'vs-device', mine, `${keyboard ? '⌨️' : '🎮'} ${devices.name(this.device)}`);
     const driver = versusDrivers[this.driverId];
     const ability = abilities[driver.ability];
-    this.card(mine, 'driver', this.driverId, drivers[this.driverId].name, `${ability.name}: ${ability.description}`, this.step === 'driver', ability.icon);
-    if (this.step !== 'driver') {
+    if (this.sled) this.card(mine, 'driver', this.driverId, drivers[this.driverId].name, 'Na saniach hádže snehové gule; trik má každé sane svoj.', this.step === 'driver', 'wp-snowball');
+    else this.card(mine, 'driver', this.driverId, drivers[this.driverId].name, `${ability.name}: ${ability.description}`, this.step === 'driver', ability.icon);
+    if (this.step !== 'driver' && this.sled) {
+      const id = sledIds[this.vehicle];
+      sledCard(mine, sleds[id], this.step === 'vehicle', this.portraits.get(`sled:${id}`));
+    } else if (this.step !== 'driver') {
       const slick = slickWeapon(vehicleProfile(this.vehicleId).slick);
       this.card(mine, 'vehicle', this.vehicleId, vehicles[this.vehicleId].name, `Nástraha: ${slick.name}`, this.step === 'vehicle', slick.icon);
     }
@@ -191,7 +221,12 @@ export class SoloLobby {
     theirs.replaceChildren();
     el('h3', '', theirs, 'Súper');
     if (this.step === 'driver' || this.step === 'vehicle') {
-      el('p', 'vs-empty', theirs, 'Súpera vyberieš po vozidle.');
+      el('p', 'vs-empty', theirs, `Súpera vyberieš po ${this.sled ? 'saniach' : 'vozidle'}.`);
+    } else if (this.sled) {
+      this.card(theirs, 'driver', this.opponent, drivers[this.opponent].name, 'Počítač. Hádže gule a trik saní tiež použije.', this.step === 'opponent', 'wp-snowball');
+      const id = this.rivalSled;
+      sledCard(theirs, sleds[id], false, this.portraits.get(`sled:${id}`), 'Počítač jazdí na týchto saniach.');
+      if (this.step === 'opponent') el('p', 'vs-step-keys', theirs, keys.replace('potvrdiť', 'štart'));
     } else {
       const rival = versusDrivers[this.opponent];
       const rivalAbility = abilities[rival.ability];
@@ -215,7 +250,9 @@ export class SoloLobby {
     );
 
     this.hint.textContent =
-      this.step === 'track'
+      this.sled && this.step === 'opponent'
+        ? `${keyboard ? '← →' : '◀ ▶'} vyber súpera, ${keyboard ? 'Enter' : 'A'} štart · ${keyboard ? 'Backspace' : 'B'} späť.`
+        : this.step === 'track'
         ? `${keyboard ? '← →' : '◀ ▶'} vyber trať, ${keyboard ? 'Enter' : 'A'} štart · ${keyboard ? 'Backspace' : 'B'} späť.`
         : 'Hrať môžeš na klávesnici aj na ovládači.';
   }

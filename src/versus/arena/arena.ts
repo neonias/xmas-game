@@ -404,7 +404,7 @@ export class ArenaMatch {
 
 const noPresses: DevicePresses = {
   left: false, right: false, up: false, down: false, confirm: false, back: false,
-  weaponNext: false, weaponFire: false, pause: false, ult: false,
+  weaponNext: false, weaponFire: false, pause: false, ult: false, special: false,
 };
 
 /** Nothing held, nothing pressed. */

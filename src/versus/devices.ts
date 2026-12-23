@@ -23,12 +23,15 @@ export type DevicePresses = {
   pause: boolean;
   /** The ultimate in the barrier fights: Q, or Y on a controller. */
   ult: boolean;
+  /** A sled's trick: the nitro button (Space / Shift, RT), or B on a controller. */
+  special: boolean;
 };
 
 /** Directions held down, for the barrier minigames. */
 export type DeviceHeld = { left: boolean; right: boolean; up: boolean; down: boolean };
 
-type Held = RacerInput & Record<keyof DevicePresses, boolean>;
+/** The nitro button doubles as a sled's trick, so 'special' has no key of its own. */
+type Held = RacerInput & Record<Exclude<keyof DevicePresses, 'special'>, boolean>;
 
 const keyboardCodes: Record<string, keyof Held | (keyof Held)[]> = {
   ArrowUp: ['throttle', 'up'],
@@ -179,7 +182,7 @@ export class Devices {
   presses(id: DeviceId): DevicePresses {
     const now = this.current.get(id) ?? empty();
     const before = this.previous.get(id);
-    const pressed = (key: keyof DevicePresses) => now[key] && !before?.[key];
+    const pressed = (key: Exclude<keyof DevicePresses, 'special'>) => now[key] && !before?.[key];
     return {
       left: pressed('left'),
       right: pressed('right'),
@@ -191,11 +194,12 @@ export class Devices {
       weaponFire: pressed('weaponFire'),
       pause: pressed('pause'),
       ult: pressed('ult'),
+      special: (now.nitro && !before?.nitro) || (id !== 'keyboard' && pressed('back')),
     };
   }
 
   /** Whether a button is held down now (not just pressed), e.g. for a hold-to-confirm ring. */
-  holding(id: DeviceId, key: keyof DevicePresses) {
+  holding(id: DeviceId, key: Exclude<keyof DevicePresses, 'special'>) {
     return !!this.current.get(id)?.[key];
   }
 

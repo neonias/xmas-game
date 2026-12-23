@@ -9,7 +9,7 @@ import { readGamepad } from './gamepad';
 import { drivers, loadDriverPreference, saveDriverPreference, type DriverId } from './driver-options';
 import { unlock } from './achievements';
 import { GameOptions } from './game-options';
-import { VersusMode, type VersusKind } from './versus/versus';
+import { VersusMode, type VersusKind, type VersusVariant } from './versus/versus';
 import { SkydiveMode } from './skydive/skydive';
 import { glideKind } from './hangglide/glide';
 import { secretGate } from './secret-gate';
@@ -468,8 +468,11 @@ function changeReward(upgrade: Upgrade) {
   if (screen === 'equipped') showEquipped(upgrade);
 }
 
-/** The race for two, or against the computer. The story pauses where it is and carries on after the race mode closes. */
-function openVersus(kind: VersusKind = 'duel') {
+/**
+ * The race for two, or against the computer; or the sled run (`kind` null: it asks which first).
+ * The story pauses where it is and carries on after the race mode closes.
+ */
+function openVersus(kind: VersusKind | null = 'duel', variant: VersusVariant = 'race') {
   if (!world) return;
   versus ??= new VersusMode(world, audio, game, closedVersus);
   if (gameOptions.dialog.open) gameOptions.dialog.close();
@@ -477,7 +480,7 @@ function openVersus(kind: VersusKind = 'duel') {
   clearInput();
   audio.stopEngines();
   game.toggleAttribute('data-versus', true);
-  versus.open(kind);
+  versus.open(kind, variant);
   syncSpeakerAudio();
   syncFightAudio();
 }
@@ -2034,6 +2037,7 @@ pauseButton.addEventListener('click', pause);
 element('game-options-versus').addEventListener('click', () => openVersus('duel'));
 secretMenuButton.addEventListener('click', openGameOptions);
 element('game-options-solo').addEventListener('click', () => openVersus('solo'));
+element('game-options-sled').addEventListener('click', () => openVersus(null, 'sled'));
 element('game-options-skydive').addEventListener('click', openSkydive);
 element('game-options-glide').addEventListener('click', openGlide);
 element('fight-jump').addEventListener('click', fightJump);

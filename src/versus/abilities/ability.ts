@@ -15,7 +15,8 @@ export interface AbilityRun {
 }
 
 export type AbilityDef = {
-  id: AbilityId;
+  /** The drivers' abilities, or a sled's trick in the sled race (src/sledding/specials.ts). */
+  id: AbilityId | `sled-${string}`;
   name: string;
   /** Its icon in the HUD slot and the lobby: a symbol of the sprite in app/index.html (see ../icon.ts). */
   icon: string;

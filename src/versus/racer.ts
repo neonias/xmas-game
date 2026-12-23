@@ -1,6 +1,7 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import type { DriverId } from '../driver-options';
-import type { VehicleId } from '../vehicle-specs';
+import type { SledDesign } from '../sledding/sleds';
+import { vehicles, type VehicleId } from '../vehicle-specs';
 import type { DeviceId } from './devices';
 import type { RaceWorld } from './entities';
 import type { KartPhysics } from './kart';
@@ -43,6 +44,13 @@ export class Racer {
 
   /** Set for a race against the computer: 'Ty' for the player, the driver's name for the computer. */
   label?: string;
+  /** The sled the racer rides on a sled track (Sánkovačka z kopca). */
+  sled?: SledDesign;
+
+  /** The name of what the racer rides: the sled or the vehicle. */
+  get vehicleName() {
+    return this.sled?.name ?? vehicles[this.vehicleId].name;
+  }
 
   get name() {
     return this.label ?? `Hráč ${this.index + 1}`;

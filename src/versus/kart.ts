@@ -5,7 +5,8 @@ import type { VehicleStats } from './profiles';
 import { trackSign, type Track } from './tracks';
 import type { RacerInput } from './devices';
 
-export type KartEvent = 'jump' | 'splash' | 'crash' | 'ice' | 'finish';
+/** 'land' is a sled coming down after a jump. */
+export type KartEvent = 'jump' | 'splash' | 'crash' | 'ice' | 'finish' | 'land';
 
 /**
  * Driving for the race mode. It follows the story's `Ride.step` (speed, steering, nitro, moat jumps,
@@ -41,9 +42,15 @@ export class KartPhysics {
   /** Seconds left of immunity to slicks only. */
   slickProof = 0;
   icy = false;
+  /** For collisions between racers: the heavier one pushes the lighter one away. */
+  mass = 1;
+  /** How hard a collision throws this racer sideways (1 for the karts). */
+  bounce = 1;
+  /** Seconds left of passing through other racers without touching (the sled pirouette). */
+  ghost = 0;
   private boosts: { multiplier: number; time: number; nitro: boolean }[] = [];
-  private readonly iceVisits = new Set<object>();
-  private readonly crashed = new Set<number>();
+  protected readonly iceVisits = new Set<object>();
+  protected readonly crashed = new Set<number>();
 
   constructor(
     readonly track: Track,
@@ -68,6 +75,17 @@ export class KartPhysics {
 
   get boostMultiplier() {
     return this.boosts.reduce((value, boost) => Math.max(value, boost.multiplier), 1);
+  }
+
+  /** A boost with the nitro trail is running (mega nitro). */
+  get hasNitroBoost() {
+    return this.boosts.some((boost) => boost.nitro);
+  }
+
+  /** Counts the boosts down and drops the finished ones. */
+  protected tickBoosts(dt: number) {
+    for (const boost of this.boosts) boost.time -= dt;
+    this.boosts = this.boosts.filter((boost) => boost.time > 0);
   }
 
   /** Something pulls or pushes: top speed times `multiplier` for `seconds`. `nitro` shows the nitro trail. */
@@ -143,8 +161,7 @@ export class KartPhysics {
     this.immune = Math.max(0, this.immune - dt);
     this.slickProof = Math.max(0, this.slickProof - dt);
     this.held = Math.max(0, this.held - dt);
-    for (const boost of this.boosts) boost.time -= dt;
-    this.boosts = this.boosts.filter((boost) => boost.time > 0);
+    this.tickBoosts(dt);
     if (this.finished || !running || this.held > 0) {
       // Before the start and after the finish the kart rolls to a stop.
       input = { throttle: false, brake: this.finished, steer: 0, nitro: false };

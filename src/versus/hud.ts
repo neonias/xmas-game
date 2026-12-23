@@ -1,6 +1,5 @@
 import { Vector3, type Object3D } from 'three';
 import { drivers } from '../driver-options';
-import { vehicles } from '../vehicle-specs';
 import type { ScreenEffect } from './entities';
 import { icon } from './icon';
 import type { Racer } from './racer';
@@ -21,6 +20,14 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, pa
   return node;
 }
 
+/** 0–1: a sled's trick charging (full when ready), or what is left of it while it runs. */
+function trickCharge(racer: Racer) {
+  const slot = racer.loadout.ability;
+  if (!slot) return 0;
+  if (racer.loadout.running) return racer.loadout.running.remaining;
+  return 1 - slot.wait / slot.ability.cooldown;
+}
+
 class PlayerHud {
   readonly root: HTMLElement;
   /** Speech bubbles in this half, one per speaker. */
@@ -29,6 +36,8 @@ class PlayerHud {
   private readonly time: HTMLElement;
   private readonly speed: HTMLElement;
   private readonly nitro: HTMLElement;
+  /** On a sled the nitro gauge shows the sled's trick charging. */
+  private readonly trick: boolean;
   private readonly slots: HTMLElement;
   private readonly slotName: HTMLElement;
   private readonly message: HTMLElement;
@@ -40,12 +49,12 @@ class PlayerHud {
   constructor(parent: HTMLElement, racer: Racer, eggs: boolean) {
     this.root = el('div', `vs-half vs-player-${racer.index}`, parent);
     this.root.style.setProperty('--player', playerColors[racer.index]);
-    for (const effect of ['dust', 'rainbow', 'flash', 'hit', 'feathers', 'letters'] as const) {
+    for (const effect of ['dust', 'rainbow', 'flash', 'hit', 'feathers', 'letters', 'snow'] as const) {
       this.effects.set(effect, { node: el('div', `vs-effect vs-${effect}`, this.root), time: 0, length: 1 });
     }
     const top = el('div', 'vs-top', this.root);
     this.place = el('strong', 'vs-place', top, '1.');
-    el('span', 'vs-name', top, `${racer.name} · ${drivers[racer.driverId].name} · ${vehicles[racer.vehicleId].name}`);
+    el('span', 'vs-name', top, `${racer.name} · ${drivers[racer.driverId].name} · ${racer.vehicleName}`);
     this.eggs = eggs ? el('span', 'vs-eggs', top, '🥚 0') : null;
     this.time = el('span', 'vs-time', top, '0:00.0');
     this.message = el('div', 'vs-message', this.root);
@@ -57,11 +66,16 @@ class PlayerHud {
     const gauges = el('div', 'vs-gauges', bottom);
     this.speed = el('div', 'vs-speed', gauges);
     const nitro = el('div', 'vs-nitro', gauges);
-    el('span', '', nitro, 'Nitro');
+    this.trick = !!racer.sled;
+    el('span', '', nitro, racer.sled ? racer.sled.special.name : 'Nitro');
     this.nitro = el('i', '', el('div', 'vs-nitro-bar', nitro));
-    const keys = racer.device === 'keyboard'
-      ? '↑↓←→ jazda · Medzerník nitro · W zbraň · E použiť · Esc pauza'
-      : 'Páčka jazda · RT nitro · Y zbraň · X použiť · Menu pauza';
+    const keys = racer.sled
+      ? racer.device === 'keyboard'
+        ? '↑ odraz nohami · ↓ brzda · ←→ zatáčanie · Shift trik · W zbraň · E použiť · Esc pauza'
+        : 'Páčka hore odraz, dole brzda · RT alebo B trik · Y zbraň · X použiť · Menu pauza'
+      : racer.device === 'keyboard'
+        ? '↑↓←→ jazda · Medzerník nitro · W zbraň · E použiť · Esc pauza'
+        : 'Páčka jazda · RT nitro · Y zbraň · X použiť · Menu pauza';
     el('div', 'vs-keys', this.root, keys);
   }
 
@@ -79,7 +93,7 @@ class PlayerHud {
     if (this.eggs) this.eggs.textContent = `🥚 ${racer.eggs}  −${racer.eggs} s`;
     this.time.textContent = formatTime(racer.finishTime ?? raceTime);
     this.speed.innerHTML = `<b>${Math.round(racer.kart.speed * 3.6)}</b> km/h`;
-    this.nitro.style.width = `${Math.round(racer.kart.nitroCharge * 100)}%`;
+    this.nitro.style.width = `${Math.round((this.trick ? trickCharge(racer) : racer.kart.nitroCharge) * 100)}%`;
     this.root.classList.toggle('vs-boosting', racer.kart.boosting);
     this.message.hidden = !message;
     if (message) this.message.textContent = message;
