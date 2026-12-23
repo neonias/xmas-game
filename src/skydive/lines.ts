@@ -30,7 +30,6 @@ export const lines = {
   fliesBetter: 'Letí to lepšie ako padák!',
 
   grandmaHurry: 'Uhnite, mladí! Maslo v Kauflande je v akcii len do dvanástej!',
-  grandmaOldDays: 'Za mojich čias sa z lietadiel neskákalo, chodilo sa pešo!',
   grandmaAbove: 'Chlapče, čo to máš nad hlavou? Za mojich čias sme také sušili na šnúre!',
   grandmaBump: (i: 0 | 1) => `Ty si si to ${g(i, 'nevšimol', 'nevšimla')}?! Mám prednosť zľava!`,
 

@@ -25,7 +25,7 @@ import { createMima } from '../skydive/mima-model';
 import type { SkydiveSounds } from '../skydive/sounds';
 import { BatSwarm, CanyonScenery, type Obstacle } from './canyon';
 import { stuckSock } from './events';
-import { BroomRider, Firebolt, glow, loadBrooms } from './harry';
+import { BroomRider, glow, loadBrooms, type Snitch } from './harry';
 import {
   baseY,
   bounds,
@@ -192,7 +192,7 @@ export class GlideFlight {
   /** A sock or a bat stuck on a glider for a while. */
   private stuck: ({ object: Object3D; until: number } | null)[] = [null, null];
   private harry: BroomRider | null = null;
-  private firebolt: Firebolt | null = null;
+  private firebolt: Snitch | null = null;
   private race = {
     state: 'waiting' as 'waiting' | 'race' | 'idle' | 'done',
     start: 0,
@@ -567,7 +567,7 @@ export class GlideFlight {
     bolt.update(dt);
     const S = this.progress;
     const nearest = Math.max(this.sOf(0), this.sOf(1));
-    const gate = SPLIT_FROM + 30;
+    const gate = SPLIT_FROM + 8;
     if (S > SPLIT_TO + 80) {
       harry.visible = bolt.visible = false;
       return;
@@ -575,18 +575,20 @@ export class GlideFlight {
     if (race.state === 'waiting') {
       // At the way into his branch, facing the gliders, the Firebolt circling by him.
       const hs = gate;
-      point(hs, 40, baseY(hs) + 3 + Math.sin(this.clock * 2) * 0.3, harry.position);
+      // Right where the canyon splits, by the tip of the ridge, on the side of his branch.
+      point(hs, RIDGE_U + 7, baseY(hs) + 4 + Math.sin(this.clock * 2) * 0.3, harry.position);
       harry.rotation.y = headingAt(hs) + Math.PI;
-      point(hs + 2, 46 + Math.sin(this.clock * 1.5) * 2, baseY(hs) + 5 + Math.cos(this.clock * 1.5) * 1.5, bolt.position);
-      bolt.rotation.y = this.clock * 2;
+      point(hs - 2, RIDGE_U + 11 + Math.sin(this.clock * 2.5) * 2.5, baseY(hs) + 6 + Math.cos(this.clock * 2.5) * 1.5, bolt.position);
+      bolt.rotation.y = headingAt(hs) + Math.PI;
       if (hs - nearest < 140 && this.first('harry')) this.say('harry', 'Hej, chytíte Ohnivú strelu skôr ako ja? #flex', 4.5);
-      if (Math.min(this.sOf(0), this.sOf(1)) > SPLIT_FROM + 60 || nearest > gate + 10) {
+      // Once both have picked their way round the ridge (it begins a little further on).
+      if (Math.min(this.sOf(0), this.sOf(1)) > SPLIT_FROM + 60 || nearest > SPLIT_FROM + 75) {
         const racing = this.side.some((side) => side > 0);
         race.state = racing ? 'race' : 'idle';
         race.start = S;
         race.t = 0;
         race.bolt = { d: hs + 2 - S + 40, u: 46, h: 5 };
-        race.rider = { d: hs - S, u: 40, h: 3 };
+        race.rider = { d: hs - S, u: RIDGE_U + 7, h: 4 };
         if (!racing) this.say('harry', 'Strachopudi! Tak si ju chytím sám.', 3);
         else this.say('harry', 'Tak poďme! Kto prvý, ten chytač!', 3);
       }

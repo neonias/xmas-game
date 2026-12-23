@@ -100,7 +100,7 @@ Postava sa nakláňa podľa toho, kam ju hráč riadi, aby bolo vidieť, čo rob
 - Padák sa vždy zamotá Paťovi. Mima nemá druhý padák: siahne si do šiat a podá mu nadrozmernú podprsenku (`src/skydive/bra-canopy.ts`, model z rogala). Pod padákmi je to pomalšie, aby sa dalo pri Paťovi vydržať.
 - Druhá porucha: praskne ramienko podprsenky a Paťo sa chytí Mimy (hlášky ako pri rogale). Rozhodnutie a koniec ostávajú.
 - Babka sa raz zastaví pred jedným z nich, otočená k nim, a kým dohovorí, visí na mieste. Keď predbieha Paťa, povie novú hlášku o tom, čo má nad hlavou.
-- Hlášky o anjelovi po záchrane sú preč.
+- Hlášky o anjelovi po záchrane sú preč. Babkina hláška „Za mojich čias sa z lietadiel neskákalo, chodilo sa pešo!“ je tiež preč.
 
 ## Stav implementácie (2026-12-22)
 - Hotové: celý priebeh od kabíny po oba konce (záchrana babkou, kopa sena), rozdelená obrazovka, HUD, bubliny, kruhové tlačidlo na podržanie, zvuky, úspechy, model Mimy (`tools/build-mima.mjs` → `assets/mima.glb`, `assets/mima-cartoon.glb`).

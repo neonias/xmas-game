@@ -23,7 +23,6 @@ import { unlock } from '../achievements';
 import type { DriverId } from '../driver-options';
 import { createMima } from './mima-model';
 import grannyHurry from '../../assets/audio/parachute-game/granny-butter-kaufland.mp3';
-import grannyOldDays from '../../assets/audio/parachute-game/granny-in-my-times-we-walked-on-foot.mp3';
 import grannyBump from '../../assets/audio/parachute-game/granny-prednost-zlava.mp3';
 import grannyBoy from '../../assets/audio/parachute-game/granny-boy-you-also-went-for-butter.mp3';
 import grannyGirl from '../../assets/audio/parachute-game/granny-girl-you-also-went-for-butter.mp3';
@@ -350,7 +349,7 @@ export class SkydiveJump {
     const canvas = renderer.domElement;
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     this.sounds.start();
-    this.sounds.load([grannyHurry, grannyOldDays, grannyBump, grannyBoy, grannyGirl, grannyBag, grannyHay, grannyAbove]);
+    this.sounds.load([grannyHurry, grannyBump, grannyBoy, grannyGirl, grannyBag, grannyHay, grannyAbove]);
   }
 
   /**
@@ -995,8 +994,7 @@ export class SkydiveJump {
       }
       if (distance < 75 && !grandma.userData[`shout${this.grandmaTarget}`]) {
         grandma.userData[`shout${this.grandmaTarget}`] = true;
-        if (this.grandmaPassed.some(Boolean)) this.granny(lines.grandmaOldDays, grannyOldDays);
-        else this.granny(lines.grandmaHurry, grannyHurry);
+        if (!this.grandmaPassed.some(Boolean)) this.granny(lines.grandmaHurry, grannyHurry);
       }
       // Past her target: on to the other one.
       if (this.grandmaCommitted && to.dot(this.grandmaVelocity) < 0 && distance > 6) {

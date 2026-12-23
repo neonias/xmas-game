@@ -20,7 +20,6 @@ export const lines = {
 
   grandmaHurry: 'Uhnite, mladí! Maslo v Kauflande je v akcii len do dvanástej!',
   grandmaAbove: 'Chlapče, čo to máš nad hlavou? Za mojich čias sme také sušili na šnúre!',
-  grandmaOldDays: 'Za mojich čias sa z lietadiel neskákalo, chodilo sa pešo!',
   grandmaBump: (i: 0 | 1) => `Ty si si to ${g(i, 'nevšimol', 'nevšimla')}?! Mám prednosť zľava!`,
 
   ladiesFirst: 'Dámy majú prednosť.',
