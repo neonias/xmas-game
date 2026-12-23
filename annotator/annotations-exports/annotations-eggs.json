@@ -1,0 +1,727 @@
+{
+  "format": "xmas-game/streetview-annotations",
+  "version": 2,
+  "map": "eggs",
+  "mapTitle": "Vajcia (2. príbehový level)",
+  "mapImage": "maps/eggs.png",
+  "mapSize": [
+    2708,
+    2464
+  ],
+  "pxPerMetre": 4,
+  "minX": -313,
+  "minZ": -66,
+  "coordinates": "x, z: game world metres (x east, z south). pixel = ((x - minX) * pxPerMetre, (z - minZ) * pxPerMetre). bearingDeg: view direction, degrees clockwise from north (map up). yaw: three.js rotation.y of a camera looking that way (radians). areas: map-aligned rectangles; bounds in world metres, pixel = top-left corner and size in the map image.",
+  "exportedAt": "2026-12-23T14:48:44.726Z",
+  "annotations": [
+    {
+      "number": 1,
+      "image": "certik.png",
+      "x": -80.2,
+      "z": -10.65,
+      "bearingDeg": 34.5,
+      "yaw": -0.6021,
+      "pixel": [
+        931.2,
+        221.4
+      ]
+    },
+    {
+      "number": 2,
+      "image": "certik-2.png",
+      "x": -65.74,
+      "z": -3.97,
+      "bearingDeg": 345.2,
+      "yaw": -6.0249,
+      "pixel": [
+        989,
+        248.1
+      ]
+    },
+    {
+      "number": 3,
+      "image": "certik-home.png",
+      "x": -80.83,
+      "z": -6.89,
+      "bearingDeg": 113.8,
+      "yaw": -1.9862,
+      "pixel": [
+        928.7,
+        236.4
+      ]
+    },
+    {
+      "number": 4,
+      "image": "home-front.png",
+      "x": -56.82,
+      "z": 3.01,
+      "bearingDeg": 207.8,
+      "yaw": -3.6268,
+      "pixel": [
+        1024.7,
+        276
+      ]
+    },
+    {
+      "number": 5,
+      "image": "home-opposite.png",
+      "x": -60.39,
+      "z": 2.68,
+      "bearingDeg": 23.3,
+      "yaw": -0.4067,
+      "pixel": [
+        1010.4,
+        274.7
+      ]
+    },
+    {
+      "number": 6,
+      "image": "home-2.png",
+      "x": -33.3,
+      "z": 16.47,
+      "bearingDeg": 271,
+      "yaw": -4.7298,
+      "pixel": [
+        1118.8,
+        329.9
+      ]
+    },
+    {
+      "number": 7,
+      "image": "home-opposite-2.png",
+      "x": -29.74,
+      "z": 11.93,
+      "bearingDeg": 316.1,
+      "yaw": -5.517,
+      "pixel": [
+        1133,
+        311.7
+      ]
+    },
+    {
+      "number": 8,
+      "image": "harry-1.png",
+      "x": -30.87,
+      "z": 14.2,
+      "bearingDeg": 136.3,
+      "yaw": -2.3789,
+      "pixel": [
+        1128.5,
+        320.8
+      ]
+    },
+    {
+      "number": 9,
+      "image": "harry-front.png",
+      "x": -21.3,
+      "z": 17.12,
+      "bearingDeg": 205.8,
+      "yaw": -3.5919,
+      "pixel": [
+        1166.8,
+        332.5
+      ]
+    },
+    {
+      "number": 10,
+      "image": "harry-opposite.png",
+      "x": -24.47,
+      "z": 19.62,
+      "bearingDeg": 22.8,
+      "yaw": -0.3979,
+      "pixel": [
+        1154.1,
+        342.5
+      ]
+    },
+    {
+      "number": 11,
+      "image": "behind-harry.png",
+      "x": -12.37,
+      "z": 21.04,
+      "bearingDeg": 131.6,
+      "yaw": -2.2969,
+      "pixel": [
+        1202.5,
+        348.2
+      ]
+    },
+    {
+      "number": 12,
+      "image": "behind-harry-2.png",
+      "x": -5.6,
+      "z": 26.3,
+      "bearingDeg": 32.8,
+      "yaw": -0.5725,
+      "pixel": [
+        1229.6,
+        369.2
+      ]
+    },
+    {
+      "number": 13,
+      "image": "gulovci.png",
+      "x": 6.77,
+      "z": 31.19,
+      "bearingDeg": 96.5,
+      "yaw": -1.6842,
+      "pixel": [
+        1279.1,
+        388.8
+      ]
+    },
+    {
+      "number": 14,
+      "image": "gulovci-front.png",
+      "x": 22.88,
+      "z": 40.18,
+      "bearingDeg": 29.7,
+      "yaw": -0.5184,
+      "pixel": [
+        1343.5,
+        424.7
+      ]
+    },
+    {
+      "number": 15,
+      "image": "urad-1.png",
+      "x": 36.95,
+      "z": 45.61,
+      "bearingDeg": 92.9,
+      "yaw": -1.6214,
+      "pixel": [
+        1399.8,
+        446.4
+      ]
+    },
+    {
+      "number": 16,
+      "image": "urad-2.png",
+      "x": 43.54,
+      "z": 49.08,
+      "bearingDeg": 114,
+      "yaw": -1.9897,
+      "pixel": [
+        1426.2,
+        460.3
+      ]
+    },
+    {
+      "number": 17,
+      "image": "urad-front.png",
+      "x": 63.48,
+      "z": 59.23,
+      "bearingDeg": 29.7,
+      "yaw": -0.5184,
+      "pixel": [
+        1505.9,
+        500.9
+      ]
+    },
+    {
+      "number": 18,
+      "image": "pj-1.png",
+      "x": 66.06,
+      "z": 60.83,
+      "bearingDeg": 83,
+      "yaw": -1.4486,
+      "pixel": [
+        1516.2,
+        507.3
+      ]
+    },
+    {
+      "number": 19,
+      "image": "pj-2.png",
+      "x": 83.15,
+      "z": 70.45,
+      "bearingDeg": 115.4,
+      "yaw": -2.0141,
+      "pixel": [
+        1584.6,
+        545.8
+      ]
+    },
+    {
+      "number": 20,
+      "image": "pj-front.png",
+      "x": 80.57,
+      "z": 69.11,
+      "bearingDeg": 32.3,
+      "yaw": -0.5637,
+      "pixel": [
+        1574.3,
+        540.4
+      ]
+    },
+    {
+      "number": 21,
+      "image": "pj-opposite.png",
+      "x": 98.9,
+      "z": 73.65,
+      "bearingDeg": 175,
+      "yaw": -3.0543,
+      "pixel": [
+        1647.6,
+        558.6
+      ]
+    },
+    {
+      "number": 22,
+      "image": "busstop-1.png",
+      "x": 100.15,
+      "z": 85.58,
+      "bearingDeg": 116.8,
+      "yaw": -2.0385,
+      "pixel": [
+        1652.6,
+        606.3
+      ]
+    },
+    {
+      "number": 23,
+      "image": "busstop-down-the-hill.png",
+      "x": 110.12,
+      "z": 87.98,
+      "bearingDeg": 196.2,
+      "yaw": -3.4243,
+      "pixel": [
+        1692.5,
+        615.9
+      ]
+    },
+    {
+      "number": 24,
+      "image": "church-up-hill.png",
+      "x": 104.42,
+      "z": 92.88,
+      "bearingDeg": 27.8,
+      "yaw": -0.4852,
+      "pixel": [
+        1669.7,
+        635.5
+      ]
+    },
+    {
+      "number": 25,
+      "image": "shop-and-pub.png",
+      "x": 103.53,
+      "z": 108.72,
+      "bearingDeg": 128,
+      "yaw": -2.234,
+      "pixel": [
+        1666.1,
+        698.9
+      ]
+    },
+    {
+      "number": 26,
+      "image": "shop-and-pub-opposite.png",
+      "x": 103.53,
+      "z": 117.54,
+      "bearingDeg": 310.7,
+      "yaw": -5.4227,
+      "pixel": [
+        1666.1,
+        734.2
+      ]
+    },
+    {
+      "number": 27,
+      "image": "shop-and-pub-front.png",
+      "x": 101.31,
+      "z": 123.14,
+      "bearingDeg": 105.4,
+      "yaw": -1.8396,
+      "pixel": [
+        1657.2,
+        756.6
+      ]
+    },
+    {
+      "number": 28,
+      "image": "opo-front.png",
+      "x": 96.41,
+      "z": 141.3,
+      "bearingDeg": 287.9,
+      "yaw": -5.0248,
+      "pixel": [
+        1637.6,
+        829.2
+      ]
+    },
+    {
+      "number": 29,
+      "image": "katka-front.png",
+      "x": 89.74,
+      "z": 157.86,
+      "bearingDeg": 109.8,
+      "yaw": -1.9164,
+      "pixel": [
+        1611,
+        895.4
+      ]
+    },
+    {
+      "number": 30,
+      "image": "peto-front.png",
+      "x": 86.44,
+      "z": 170.06,
+      "bearingDeg": 112.3,
+      "yaw": -1.96,
+      "pixel": [
+        1597.8,
+        944.2
+      ]
+    },
+    {
+      "number": 31,
+      "image": "peto-opposite.png",
+      "x": 85.55,
+      "z": 172.1,
+      "bearingDeg": 278.6,
+      "yaw": -4.8625,
+      "pixel": [
+        1594.2,
+        952.4
+      ]
+    },
+    {
+      "number": 32,
+      "image": "bytovka-front.png",
+      "x": 73.03,
+      "z": 212.26,
+      "bearingDeg": 109.9,
+      "yaw": -1.9181,
+      "pixel": [
+        1544.1,
+        1113
+      ]
+    },
+    {
+      "number": 33,
+      "image": "bytovka-opposite.png",
+      "x": 73.97,
+      "z": 215.99,
+      "bearingDeg": 277.5,
+      "yaw": -4.8433,
+      "pixel": [
+        1547.9,
+        1128
+      ]
+    },
+    {
+      "number": 34,
+      "image": "bytovka-uphill.png",
+      "x": 70.86,
+      "z": 221.88,
+      "bearingDeg": 155.3,
+      "yaw": -2.7105,
+      "pixel": [
+        1535.4,
+        1151.5
+      ]
+    },
+    {
+      "number": 35,
+      "image": "bridge-uphill.png",
+      "x": 67.66,
+      "z": 221.47,
+      "bearingDeg": 198.4,
+      "yaw": -3.4627,
+      "pixel": [
+        1522.6,
+        1149.9
+      ]
+    },
+    {
+      "number": 36,
+      "image": "onbridge-left.png",
+      "x": 61.24,
+      "z": 257.05,
+      "bearingDeg": 104.7,
+      "yaw": -1.8274,
+      "pixel": [
+        1497,
+        1292.2
+      ]
+    },
+    {
+      "number": 37,
+      "image": "onbridge-up.png",
+      "x": 57.83,
+      "z": 256.01,
+      "bearingDeg": 203.2,
+      "yaw": -3.5465,
+      "pixel": [
+        1483.3,
+        1288
+      ]
+    },
+    {
+      "number": 38,
+      "image": "zigo-front.png",
+      "x": 43.38,
+      "z": 291.52,
+      "bearingDeg": 114,
+      "yaw": -1.9897,
+      "pixel": [
+        1425.5,
+        1430.1
+      ]
+    },
+    {
+      "number": 39,
+      "image": "zigo-right.png",
+      "x": 32.32,
+      "z": 314.23,
+      "bearingDeg": 86.3,
+      "yaw": -1.5062,
+      "pixel": [
+        1381.3,
+        1520.9
+      ]
+    },
+    {
+      "number": 40,
+      "image": "zigo-right-ulicka.png",
+      "x": 32.44,
+      "z": 318.91,
+      "bearingDeg": 293.6,
+      "yaw": -5.1243,
+      "pixel": [
+        1381.8,
+        1539.6
+      ]
+    },
+    {
+      "number": 41,
+      "image": "brestocsky-frontleft.png",
+      "x": 28.72,
+      "z": 326.36,
+      "bearingDeg": 113.4,
+      "yaw": -1.9792,
+      "pixel": [
+        1366.9,
+        1569.4
+      ]
+    },
+    {
+      "number": 42,
+      "image": "brestovsky-tophill.png",
+      "x": 27.28,
+      "z": 329.37,
+      "bearingDeg": 203.3,
+      "yaw": -3.5483,
+      "pixel": [
+        1361.1,
+        1581.5
+      ]
+    },
+    {
+      "number": 43,
+      "image": "brestovsky-frontright.png",
+      "x": 19.92,
+      "z": 347.36,
+      "bearingDeg": 106,
+      "yaw": -1.85,
+      "pixel": [
+        1331.7,
+        1653.4
+      ]
+    },
+    {
+      "number": 44,
+      "image": "brestovsky-opposite-uphillright.png",
+      "x": 16.29,
+      "z": 345.97,
+      "bearingDeg": 209.6,
+      "yaw": -3.6582,
+      "pixel": [
+        1317.2,
+        1647.9
+      ]
+    },
+    {
+      "number": 45,
+      "image": "kasan-frontview.png",
+      "x": 9.24,
+      "z": 371.6,
+      "bearingDeg": 115.4,
+      "yaw": -2.0141,
+      "pixel": [
+        1289,
+        1750.4
+      ]
+    },
+    {
+      "number": 46,
+      "image": "kasan-opposite.png",
+      "x": 9.08,
+      "z": 376.46,
+      "bearingDeg": 291.9,
+      "yaw": -5.0946,
+      "pixel": [
+        1288.3,
+        1769.8
+      ]
+    },
+    {
+      "number": 47,
+      "image": "kasan-downhill.png",
+      "x": 11.83,
+      "z": 380.84,
+      "bearingDeg": 14,
+      "yaw": -0.2443,
+      "pixel": [
+        1299.3,
+        1787.4
+      ]
+    },
+    {
+      "number": 48,
+      "image": "kasan-uphill.png",
+      "x": 5.02,
+      "z": 380.52,
+      "bearingDeg": 195.9,
+      "yaw": -3.4191,
+      "pixel": [
+        1272.1,
+        1786.1
+      ]
+    },
+    {
+      "number": 49,
+      "image": "behind-kasan-crossroads-before.png",
+      "x": 6.32,
+      "z": 430.8,
+      "bearingDeg": 192.3,
+      "yaw": -3.3563,
+      "pixel": [
+        1277.3,
+        1987.2
+      ]
+    },
+    {
+      "number": 50,
+      "image": "kasan-crossroads-at-uphill.png",
+      "x": 1.29,
+      "z": 445.4,
+      "bearingDeg": 200.9,
+      "yaw": -3.5064,
+      "pixel": [
+        1257.2,
+        2045.6
+      ]
+    },
+    {
+      "number": 51,
+      "image": "cebo-from-crossroads.png",
+      "x": 3.56,
+      "z": 455.78,
+      "bearingDeg": 213.7,
+      "yaw": -3.7298,
+      "pixel": [
+        1266.2,
+        2087.1
+      ]
+    },
+    {
+      "number": 52,
+      "image": "cebo-neighbor-front.png",
+      "x": -11.85,
+      "z": 473.94,
+      "bearingDeg": 141.6,
+      "yaw": -2.4714,
+      "pixel": [
+        1204.6,
+        2159.8
+      ]
+    },
+    {
+      "number": 53,
+      "image": "cebos-neighbor-front.png",
+      "x": -20.28,
+      "z": 484,
+      "bearingDeg": 141.6,
+      "yaw": -2.4714,
+      "pixel": [
+        1170.9,
+        2200
+      ]
+    },
+    {
+      "number": 54,
+      "image": "cebos-neighbor-uphill.png",
+      "x": -23.69,
+      "z": 486.43,
+      "bearingDeg": 239.8,
+      "yaw": -4.1853,
+      "pixel": [
+        1157.2,
+        2209.7
+      ]
+    },
+    {
+      "number": 55,
+      "image": "mician-uphill.png",
+      "x": -28.88,
+      "z": 486.92,
+      "bearingDeg": 247.9,
+      "yaw": -4.3267,
+      "pixel": [
+        1136.5,
+        2211.7
+      ]
+    },
+    {
+      "number": 56,
+      "image": "mician-left.png",
+      "x": -45.58,
+      "z": 491.95,
+      "bearingDeg": 276.1,
+      "yaw": -4.8189,
+      "pixel": [
+        1069.7,
+        2231.8
+      ]
+    },
+    {
+      "number": 57,
+      "image": "mician-grandma.png",
+      "x": -95.22,
+      "z": 484.32,
+      "bearingDeg": 190,
+      "yaw": -3.3161,
+      "pixel": [
+        871.1,
+        2201.3
+      ]
+    },
+    {
+      "number": 58,
+      "image": "grandma.png",
+      "x": -103.65,
+      "z": 483.35,
+      "bearingDeg": 189.6,
+      "yaw": -3.3091,
+      "pixel": [
+        837.4,
+        2197.4
+      ]
+    },
+    {
+      "number": 59,
+      "image": "grandma-plastiak-front.png",
+      "x": -114.03,
+      "z": 480.59,
+      "bearingDeg": 187,
+      "yaw": -3.2638,
+      "pixel": [
+        795.9,
+        2186.4
+      ]
+    }
+  ],
+  "areas": []
+}

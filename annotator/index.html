@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<title>Anotátor fotiek – Dolné Otrokovce</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="maps/maps.js"></script>
+<script src="overlays/overlays.js"></script>
+<style>
+  :root {
+    --orange: #f97316;
+    --blue: #2563eb;
+    --green: #16a34a;
+    --purple: #7c3aed;
+    --bg: #f4f4f2;
+    --panel: #ffffff;
+    --line: #d9d9d4;
+    --text: #23231f;
+    --muted: #6b6b63;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); background: var(--bg); }
+  body { display: grid; grid-template-columns: 280px 1fr; height: 100vh; overflow: hidden; }
+
+  /* Left panel: photos */
+  #side { display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--panel); min-height: 0; }
+  #side header { padding: 12px 14px 10px; border-bottom: 1px solid var(--line); }
+  #side h1 { font-size: 15px; margin: 0 0 6px; }
+  #side .count { color: var(--muted); font-size: 12px; }
+  #side .row { display: flex; gap: 6px; margin-top: 8px; }
+  #photos { flex: 1; min-height: 0; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .photo { flex: none; position: relative; border: 3px solid transparent; border-radius: 8px; overflow: hidden; cursor: pointer; background: #eee; }
+  .photo img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #2b2b28; }
+  .photo .name { font-size: 11px; color: var(--muted); padding: 3px 6px; background: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .photo .num { position: absolute; top: 6px; left: 6px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: rgba(0,0,0,.65); color: #fff; font-weight: 700; font-size: 13px; display: grid; place-items: center; }
+  .photo.done .num { background: var(--blue); }
+  .photo .check { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: var(--green); color: #fff; font-size: 13px; display: none; place-items: center; }
+  .photo.done .check { display: grid; }
+  .photo:hover { border-color: #fdba74; }
+  .photo.selected { border-color: var(--orange); box-shadow: 0 0 0 2px rgba(249,115,22,.25); }
+  .photo.selected .num { background: var(--orange); }
+  #empty { color: var(--muted); padding: 14px; font-size: 13px; }
+  #empty code { background: #f0f0ec; padding: 1px 4px; border-radius: 3px; }
+
+  /* Main: toolbar + map */
+  #main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  #toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  #toolbar .spacer { flex: 1; }
+  select, button { font: inherit; }
+  select { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  button { padding: 5px 11px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  button:hover:not(:disabled) { background: #f3f3ef; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--orange); border-color: var(--orange); color: #fff; font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: #ea580c; }
+  button.small { padding: 3px 8px; font-size: 12px; }
+  #mapWrap { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #d9ddd0; }
+  #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+  #map.panning { cursor: grabbing; }
+  #map.moving { cursor: move; }
+  #toolbar label.check { display: inline-flex; align-items: center; gap: 4px; user-select: none; }
+  #toolbar .group { display: inline-flex; align-items: center; gap: 8px; padding-left: 10px; border-left: 1px solid var(--line); }
+  #toolbar .group.off > :not(:first-child) { opacity: .45; pointer-events: none; }
+  #ovlOffset { color: var(--muted); font-size: 12px; min-width: 92px; }
+
+  /* Bottom bar: status + confirm */
+  #actionBar { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; background: rgba(255,255,255,.96); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: calc(100% - 24px); }
+  #status { font-size: 13px; }
+  #status b { color: var(--orange); }
+
+  /* Selected photo preview */
+  #preview { position: absolute; left: 12px; bottom: 12px; width: 340px; background: #fff; border: 3px solid var(--orange); border-radius: 8px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,.18); cursor: zoom-in; display: none; }
+  #preview.large { width: min(70%, 1100px); cursor: zoom-out; }
+  #preview img { display: block; width: 100%; }
+  #preview .cap { font-size: 12px; padding: 4px 8px; display: flex; justify-content: space-between; gap: 8px; }
+  #preview .cap span:first-child { font-weight: 700; color: var(--orange); }
+
+  #help { position: absolute; right: 12px; bottom: 12px; font-size: 12px; color: var(--muted); background: rgba(255,255,255,.9); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; line-height: 1.55; }
+  #help kbd { font: 11px ui-monospace, monospace; border: 1px solid #ccc; border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: #fafafa; }
+  #toast { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); background: #23231f; color: #fff; padding: 7px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+  input[type=file] { display: none; }
+
+  /* Tabs: photos / places */
+  .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+  .tab { flex: 1; padding: 6px 8px; font-weight: 600; border-radius: 6px; }
+  .tab.active { background: var(--text); border-color: var(--text); color: #fff; }
+  .tab.active:hover:not(:disabled) { background: var(--text); }
+  body.mode-areas #photos, body.mode-areas #count, body.mode-areas #preview, body.mode-areas .photos-only { display: none !important; }
+  body:not(.mode-areas) #areas, body:not(.mode-areas) #areaCount, body:not(.mode-areas) .areas-only { display: none !important; }
+
+  /* Places list */
+  #areas { flex: 1; min-height: 0; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .area { flex: none; border: 2px solid var(--line); border-radius: 8px; padding: 7px 9px; cursor: pointer; background: #fff; }
+  .area:hover { border-color: #c4b5fd; }
+  .area.selected { border-color: var(--purple); box-shadow: 0 0 0 2px rgba(124,58,237,.2); }
+  .area .head { display: flex; align-items: center; gap: 6px; }
+  .area .id { background: var(--purple); color: #fff; font-weight: 700; font-size: 12px; border-radius: 10px; padding: 1px 7px; }
+  .area .size { color: var(--muted); font-size: 11px; flex: 1; }
+  .area .label { margin-top: 4px; font-size: 13px; white-space: pre-wrap; word-break: break-word; }
+  .area .label.none { color: var(--muted); font-style: italic; }
+  .area button { padding: 0 6px; font-size: 12px; border-color: transparent; background: transparent; }
+  .area button:hover:not(:disabled) { border-color: var(--line); }
+
+  /* Text editor for a place */
+  #editor { position: absolute; z-index: 5; width: 300px; background: #fff; border: 2px solid var(--purple); border-radius: 10px; padding: 10px; box-shadow: 0 6px 22px rgba(0,0,0,.2); display: none; }
+  #editor .title { font-weight: 700; font-size: 13px; color: var(--purple); margin-bottom: 6px; }
+  #editor textarea { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; resize: vertical; }
+  #editor .row { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; align-items: center; }
+  #editor .hint { flex: 1; font-size: 11px; color: var(--muted); }
+  button.violet { background: var(--purple); border-color: var(--purple); color: #fff; font-weight: 600; }
+  button.violet:hover:not(:disabled) { background: #6d28d9; }
+</style>
+</head>
+<body>
+<aside id="side">
+  <header>
+    <div class="tabs">
+      <button class="tab active" id="tabPhotos" title="Poloha a smer fotiek (M prepína)">📷 Fotky</button>
+      <button class="tab" id="tabAreas" title="Označené miesta: obdĺžnik + text (M prepína)">▭ Miesta</button>
+    </div>
+    <div class="count" id="count">Načítavam…</div>
+    <div class="count" id="areaCount"></div>
+  </header>
+  <div id="photos"></div>
+  <div id="areas"></div>
+</aside>
+
+<main id="main">
+  <div id="toolbar">
+    <select id="mapSelect" title="Mapa"></select>
+    <span class="group off" id="ovlGroup" title="Google podklad s polovičnou priehľadnosťou, zarovnaný na hernú mapu">
+      <label class="check"><input type="checkbox" id="ovlOn"> Overlay</label>
+      <select id="ovlKind"></select>
+      <label class="check" title="Keď je zapnuté, ťahanie ľavým tlačidlom posúva overlay (mapa sa posúva pravým)"><input type="checkbox" id="ovlMove"> Posúvať</label>
+      <span id="ovlOffset"></span>
+      <button class="small" id="ovlReset" title="Vrátiť overlay na pôvodné zarovnanie">Reset</button>
+    </span>
+    <span class="spacer"></span>
+    <button id="loadJson">Načítať JSON</button>
+    <input type="file" id="jsonInput" accept=".json,application/json">
+    <button id="exportJson">Export JSON</button>
+    <button id="exportPng">Export PNG</button>
+  </div>
+  <div id="mapWrap">
+    <canvas id="map"></canvas>
+    <div id="help">
+      <div class="photos-only">
+        Koliesko: zoom · ťahanie: posun<br>
+        Klik: miesto · pohyb myšou + klik: smer<br>
+        <kbd>Enter</kbd> potvrdiť · <kbd>Esc</kbd> zrušiť · <kbd>Q</kbd>/<kbd>E</kbd> otočiť o 5°<br>
+        <kbd>↑</kbd>/<kbd>↓</kbd> predošlá / ďalšia fotka · <kbd>0</kbd> celá mapa · <kbd>M</kbd> miesta
+      </div>
+      <div class="areas-only">
+        Koliesko: zoom · ťahanie pravým tlačidlom: posun<br>
+        Ťahanie ľavým: nový obdĺžnik · klik: výber · dvojklik: upraviť text<br>
+        <kbd>Enter</kbd> upraviť · <kbd>Delete</kbd> zmazať · <kbd>Esc</kbd> zrušiť výber<br>
+        <kbd>↑</kbd>/<kbd>↓</kbd> predošlé / ďalšie miesto · <kbd>0</kbd> celá mapa · <kbd>M</kbd> fotky
+      </div>
+    </div>
+    <div id="editor">
+      <div class="title" id="editorTitle"></div>
+      <textarea id="editorText" rows="3" placeholder="Čo tu je? Napr. „Harryho dom, zelená brána“"></textarea>
+      <div class="row"><span class="hint">Enter uloží · Shift+Enter nový riadok</span><button id="editorCancel">Zrušiť</button><button class="violet" id="editorSave">Uložiť</button></div>
+    </div>
+    <div id="preview"><img id="previewImg" alt=""><div class="cap"><span id="previewNum"></span><span id="previewName"></span></div></div>
+    <div id="actionBar">
+      <span id="status"></span>
+      <button class="primary photos-only" id="confirm" disabled>Potvrdiť</button>
+      <button class="photos-only" id="cancel" disabled>Zrušiť</button>
+      <button class="photos-only" id="remove" disabled title="Zmazať potvrdenú anotáciu vybranej fotky">Zmazať</button>
+      <button class="areas-only" id="editArea" disabled>Upraviť text</button>
+      <button class="areas-only" id="removeArea" disabled>Zmazať miesto</button>
+    </div>
+    <div id="toast"></div>
+  </div>
+</main>
+
+<script>
+(() => {
+  const MAPS = window.ANNOTATOR_MAPS || [];
+  const STORE = 'annotator.v1';
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('map'), ctx = canvas.getContext('2d');
+
+  // ---- State -----------------------------------------------------------------------------
+  let photos = [];               // [{ name, url }]
+  let selected = null;           // photo name
+  let pending = null;            // { x, z, bearing, aiming } in world metres, bearing in degrees
+  let mapMeta = MAPS[0];
+  let mapImage = null;
+  const view = { scale: 1, ox: 0, oy: 0 };
+  let mouse = null;              // last pointer position in canvas px
+  // Confirmed annotations: { [mapId]: { [photoName]: { x, z, bearing } } }
+  let annotations = {};
+  try { annotations = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { annotations = {}; }
+  const save = () => localStorage.setItem(STORE, JSON.stringify(annotations));
+  const current = () => (annotations[mapMeta.id] ||= {});
+  // Marked places: { [mapId]: { nextId, items: [{ id, label, x0, z0, x1, z1 }] } }, x0 < x1 and z0 < z1 in metres.
+  const AREA_STORE = 'annotator.areas.v1';
+  let areaData = {};
+  try { areaData = JSON.parse(localStorage.getItem(AREA_STORE)) || {}; } catch { areaData = {}; }
+  const saveAreas = () => localStorage.setItem(AREA_STORE, JSON.stringify(areaData));
+  const areaSet = () => (areaData[mapMeta.id] ||= { nextId: 1, items: [] });
+  let mode = 'photos';           // 'photos' | 'areas'
+  let selectedArea = null;       // id
+  let draft = null;              // rectangle being drawn: { x0, z0, x1, z1 }
+  let editing = null;            // { id } of the place whose text is open, id null for a new one
+  // Google overlay: which one, whether shown, and a hand-made shift per overlay in metres.
+  const OVERLAYS = window.ANNOTATOR_OVERLAYS || [];
+  const OVL_STORE = 'annotator.overlay.v1';
+  let ovl = { on: false, kind: 'satellite', offsets: {} };
+  try { ovl = { ...ovl, ...JSON.parse(localStorage.getItem(OVL_STORE)) }; } catch {}
+  const saveOvl = () => localStorage.setItem(OVL_STORE, JSON.stringify(ovl));
+  const ovlImages = {};
+  const overlayFor = () => OVERLAYS.find((o) => o.map === mapMeta.id && o.kind === ovl.kind) || OVERLAYS.find((o) => o.map === mapMeta.id);
+  const ovlKey = (o) => `${o.map}-${o.kind}`;
+
+  // ---- Coordinates -----------------------------------------------------------------------
+  // World (x east, z south, metres) ↔ map image pixels ↔ canvas pixels. Map up is north (−z).
+  const worldToImage = (x, z) => [(x - mapMeta.minX) * mapMeta.pxPerMetre, (z - mapMeta.minZ) * mapMeta.pxPerMetre];
+  const imageToWorld = (u, v) => [u / mapMeta.pxPerMetre + mapMeta.minX, v / mapMeta.pxPerMetre + mapMeta.minZ];
+  const imageToScreen = (u, v) => [u * view.scale + view.ox, v * view.scale + view.oy];
+  const screenToImage = (sx, sy) => [(sx - view.ox) / view.scale, (sy - view.oy) / view.scale];
+  const worldToScreen = (x, z) => imageToScreen(...worldToImage(x, z));
+  const screenToWorld = (sx, sy) => imageToWorld(...screenToImage(sx, sy));
+  // Bearing: degrees clockwise from north (map up). Direction on the map: (sin b, −cos b).
+  const bearingTo = (fx, fy, tx, ty) => (Math.atan2(tx - fx, -(ty - fy)) * 180 / Math.PI + 360) % 360;
+  const round = (v, d = 2) => +v.toFixed(d);
+
+  const numberOf = (name) => { const i = photos.findIndex((p) => p.name === name); return i < 0 ? '?' : i + 1; };
+
+  // ---- Photos ----------------------------------------------------------------------------
+  // Photos always come from annotator/streetview-images/: through the server, which also makes the
+  // thumbnails and notices new photos, or from the list it last wrote (streetview-images/photos.js).
+  let photoKey = '';
+  async function loadPhotos() {
+    let list;
+    try {
+      const res = await fetch('api/images', { cache: 'no-store' });
+      if (!res.ok) throw new Error(res.status);
+      list = await res.json();
+    } catch {
+      list = await new Promise((done) => {
+        const s = document.createElement('script');
+        s.src = 'streetview-images/photos.js?' + Date.now();
+        s.onload = () => { done(window.ANNOTATOR_PHOTOS || []); s.remove(); };
+        s.onerror = () => { done(null); s.remove(); };
+        document.head.appendChild(s);
+      });
+      if (!list) {
+        $('count').textContent = 'Fotky sa nedajú načítať';
+        $('photos').innerHTML = `<div id="empty">Spusti server z koreňa projektu:<br><br><code>node annotator/serve.mjs</code><br><br>a otvor <code>http://127.0.0.1:5180/</code>.</div>`;
+        return false;
+      }
+    }
+    const key = list.map((p) => p.name).join('\n');
+    if (key !== photoKey) { photoKey = key; setPhotos(list); }
+    return true;
+  }
+  function setPhotos(list) {
+    photos = list;
+    if (selected && !photos.some((p) => p.name === selected)) selectPhoto(null);
+    renderPhotos();
+  }
+  function renderPhotos() {
+    const box = $('photos');
+    const done = photos.filter((p) => current()[p.name]).length;
+    $('count').textContent = `${photos.length} fotiek · ${done} anotovaných na tejto mape`;
+    if (!photos.length) {
+      if (!box.querySelector('#empty')) box.innerHTML = '<div id="empty">V priečinku <code>annotator/streetview-images</code> zatiaľ nie sú žiadne fotky.</div>';
+      return;
+    }
+    box.innerHTML = '';
+    photos.forEach((p, i) => {
+      const el = document.createElement('div');
+      el.className = 'photo' + (p.name === selected ? ' selected' : '') + (current()[p.name] ? ' done' : '');
+      el.dataset.name = p.name;
+      el.innerHTML = `<img loading="lazy" alt=""><span class="num">${i + 1}</span><span class="check">✓</span><div class="name"></div>`;
+      el.querySelector('img').src = p.thumb || p.url;
+      if (current()[p.name]) el.querySelector('.num').style.background = photoColour(i + 1);
+      el.querySelector('.name').textContent = p.name;
+      el.title = p.name;
+      el.addEventListener('click', () => selectPhoto(p.name === selected ? null : p.name, true));
+      box.appendChild(el);
+    });
+  }
+  function selectPhoto(name, focus = false) {
+    selected = name;
+    pending = null;
+    document.querySelectorAll('.photo').forEach((el) => el.classList.toggle('selected', el.dataset.name === name));
+    const p = photos.find((q) => q.name === name);
+    $('preview').style.display = p ? 'block' : 'none';
+    if (p) {
+      $('previewImg').src = p.url;
+      $('previewNum').textContent = '#' + numberOf(name);
+      $('previewName').textContent = p.name;
+      document.querySelector(`.photo[data-name="${CSS.escape(name)}"]`)?.scrollIntoView({ block: 'nearest' });
+      const a = current()[name];
+      if (focus && a) ensureVisible(a.x, a.z);
+    }
+    updateUi();
+    draw();
+  }
+
+  // ---- Maps ------------------------------------------------------------------------------
+  function loadMap(id) {
+    mapMeta = MAPS.find((m) => m.id === id) || MAPS[0];
+    $('mapSelect').value = mapMeta.id;
+    pending = null;
+    selectedArea = null;
+    if (editing) closeEditor();
+    const img = new Image();
+    img.onload = () => { mapImage = img; fitView(); draw(); };
+    img.src = mapMeta.image;
+    renderPhotos();
+    renderAreas();
+    updateOverlayUi();
+    updateUi();
+  }
+  function fitView() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    view.scale = Math.min(w / mapMeta.width, h / mapMeta.height) * 0.97;
+    view.ox = (w - mapMeta.width * view.scale) / 2;
+    view.oy = (h - mapMeta.height * view.scale) / 2;
+  }
+  function ensureVisible(x, z) {
+    const [sx, sy] = worldToScreen(x, z);
+    const w = canvas.clientWidth, h = canvas.clientHeight, m = 80;
+    if (sx < m || sy < m || sx > w - m || sy > h - m) { view.ox += w / 2 - sx; view.oy += h / 2 - sy; }
+  }
+
+  // ---- Drawing ---------------------------------------------------------------------------
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(canvas.clientWidth * dpr);
+    canvas.height = Math.round(canvas.clientHeight * dpr);
+    draw();
+  }
+  // Every annotation gets its own colour: hues a golden angle apart, two lightnesses alternating, all dark
+  // enough for white text. Photos go by their number, places by their id (with another starting hue).
+  function hueColour(n, start = 0, alpha = 1) {
+    if (!(n > 0)) return alpha < 1 ? `rgba(110,110,110,${alpha})` : '#6e6e6e';
+    const h = (start + n * 137.508) % 360, l = n % 2 ? 40 : 30;
+    return `hsla(${h.toFixed(1)}, 78%, ${l}%, ${alpha})`;
+  }
+  const photoColour = (n, alpha) => hueColour(n, 210, alpha);
+  const areaColour = (id, alpha) => hueColour(id, 275, alpha);
+  // One marker: a numbered circle with an arrow along the bearing. Sizes in the target's pixels.
+  function marker(g, sx, sy, bearing, label, colour, opts = {}) {
+    const r = opts.r ?? 13, len = opts.len ?? 52, lw = opts.lw ?? 3;
+    if (bearing != null) {
+      const b = bearing * Math.PI / 180, dx = Math.sin(b), dy = -Math.cos(b);
+      const x0 = sx + dx * r, y0 = sy + dy * r, x1 = sx + dx * (r + len), y1 = sy + dy * (r + len);
+      const head = r * 0.85;
+      g.save();
+      g.lineCap = 'round';
+      g.strokeStyle = '#fff'; g.lineWidth = lw + 3; g.setLineDash(opts.dashed ? [6, 5] : []);
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      g.strokeStyle = colour; g.lineWidth = lw;
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      g.setLineDash([]);
+      const ax = x1 + dx * head * 0.4, ay = y1 + dy * head * 0.4;
+      g.beginPath();
+      g.moveTo(ax, ay);
+      g.lineTo(ax - dx * head * 1.3 - dy * head * 0.7, ay - dy * head * 1.3 + dx * head * 0.7);
+      g.lineTo(ax - dx * head * 1.3 + dy * head * 0.7, ay - dy * head * 1.3 - dx * head * 0.7);
+      g.closePath();
+      g.fillStyle = colour; g.strokeStyle = '#fff'; g.lineWidth = 2;
+      g.fill(); g.stroke();
+      g.restore();
+    }
+    g.save();
+    if (opts.halo) {
+      g.beginPath(); g.arc(sx, sy, r + 5, 0, Math.PI * 2);
+      g.lineWidth = 4; g.strokeStyle = '#f97316'; g.setLineDash([]); g.stroke();
+    }
+    g.beginPath(); g.arc(sx, sy, r, 0, Math.PI * 2);
+    g.fillStyle = opts.dashed ? 'rgba(255,255,255,.92)' : colour; g.fill();
+    g.lineWidth = opts.dashed ? 3 : 2.5; g.strokeStyle = opts.dashed ? colour : '#fff';
+    g.setLineDash(opts.dashed ? [4, 3] : []); g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = opts.dashed ? colour : '#fff';
+    g.font = `700 ${Math.round(r * (String(label).length > 2 ? 0.8 : 1.05))}px system-ui, sans-serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(label, sx, sy + 0.5);
+    g.restore();
+  }
+  // One place: a rectangle with its id and the first line of its text. r = [x, y, w, h] in the target's pixels.
+  function areaShape(g, r, id, label, opts = {}) {
+    const n = parseInt(String(id).replace(/\D/g, ''), 10);
+    const colour = opts.colour ?? areaColour(n), fs = opts.font ?? 13;
+    g.save();
+    g.fillStyle = opts.colour ? 'rgba(124,58,237,.18)' : areaColour(n, opts.selected ? 0.26 : 0.13);
+    g.fillRect(...r);
+    g.lineWidth = (opts.selected ? 3 : 2) * (opts.k ?? 1);
+    g.strokeStyle = '#fff';
+    g.strokeRect(...r);
+    g.setLineDash(opts.dashed ? [7, 5] : []);
+    g.strokeStyle = colour;
+    g.lineWidth = (opts.selected ? 2.5 : 1.6) * (opts.k ?? 1);
+    g.strokeRect(...r);
+    g.setLineDash([]);
+    if (id != null) {
+      let text = `${id}` + (label ? ' · ' + label.split('\n')[0] : '');
+      if (text.length > 48) text = text.slice(0, 47) + '…';
+      g.font = `600 ${fs}px system-ui, sans-serif`;
+      const w = g.measureText(text).width + fs * 0.9, h = fs * 1.6;
+      const x = r[0], y = r[1] - h - 2 >= 0 ? r[1] - h - 2 : r[1] + 2;
+      g.fillStyle = opts.selected ? colour : 'rgba(255,255,255,.93)';
+      g.fillRect(x, y, w, h);
+      g.strokeStyle = colour; g.lineWidth = 1;
+      g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      g.fillStyle = opts.selected ? '#fff' : colour;
+      g.textBaseline = 'middle';
+      g.fillText(text, x + fs * 0.45, y + h / 2 + 0.5);
+    }
+    g.restore();
+  }
+  const screenRect = (a) => {
+    const [x0, y0] = worldToScreen(a.x0, a.z0), [x1, y1] = worldToScreen(a.x1, a.z1);
+    return [x0, y0, x1 - x0, y1 - y0];
+  };
+  const normRect = (a) => ({ x0: Math.min(a.x0, a.x1), z0: Math.min(a.z0, a.z1), x1: Math.max(a.x0, a.x1), z1: Math.max(a.z0, a.z1) });
+  const areaName = (id) => `M${id}`;
+  function drawOverlay(dpr) {
+    const o = ovl.on && overlayFor();
+    if (!o) return;
+    let img = ovlImages[o.image];
+    if (!img) {
+      img = ovlImages[o.image] = new Image();
+      img.onload = draw;
+      img.src = o.image;
+    }
+    if (!img.complete || !img.naturalWidth) return;
+    // Image pixel → world (toWorld, plus the hand-made shift) → map image pixel → screen.
+    const [a, b, c, d, e, f] = o.toWorld, [dx, dz] = ovl.offsets[ovlKey(o)] || [0, 0];
+    const S = view.scale * mapMeta.pxPerMetre;
+    ctx.save();
+    ctx.setTransform(
+      dpr * S * a, dpr * S * d, dpr * S * b, dpr * S * e,
+      dpr * (S * (c + dx - mapMeta.minX) + view.ox),
+      dpr * (S * (f + dz - mapMeta.minZ) + view.oy),
+    );
+    ctx.globalAlpha = 0.5;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img, 0, 0);
+    ctx.restore();
+  }
+  function updateOverlayUi() {
+    const kinds = OVERLAYS.filter((o) => o.map === mapMeta.id);
+    const sel = $('ovlKind');
+    sel.innerHTML = '';
+    for (const o of kinds) {
+      const opt = document.createElement('option');
+      opt.value = o.kind; opt.textContent = o.title;
+      sel.appendChild(opt);
+    }
+    const o = overlayFor();
+    if (o) sel.value = o.kind;
+    $('ovlGroup').style.display = OVERLAYS.length ? '' : 'none';
+    $('ovlOn').checked = ovl.on;
+    $('ovlOn').disabled = !kinds.length;
+    $('ovlGroup').classList.toggle('off', !ovl.on || !kinds.length);
+    if (!ovl.on) $('ovlMove').checked = false;
+    canvas.classList.toggle('moving', $('ovlMove').checked);
+    const [dx, dz] = (o && ovl.offsets[ovlKey(o)]) || [0, 0];
+    $('ovlOffset').textContent = dx || dz ? `Δ ${dx.toFixed(1)} / ${dz.toFixed(1)} m` : 'bez posunu';
+    $('ovlReset').disabled = !(dx || dz);
+  }
+  function draw() {
+    const dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#d9ddd0';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!mapImage || mapImage.src.indexOf(mapMeta.image) < 0) return;
+    ctx.imageSmoothingEnabled = view.scale < 2;
+    ctx.drawImage(mapImage, view.ox, view.oy, mapMeta.width * view.scale, mapMeta.height * view.scale);
+    drawOverlay(dpr);
+    // Places under the photo markers; in the photo mode only as a quiet background.
+    ctx.globalAlpha = mode === 'areas' ? 1 : 0.55;
+    for (const a of areaSet().items) {
+      if ((a.id === selectedArea && mode === 'areas') || (editing && editing.id === a.id && draft)) continue;
+      areaShape(ctx, screenRect(a), areaName(a.id), a.label);
+    }
+    const sel = areaSet().items.find((a) => a.id === selectedArea);
+    if (sel && mode === 'areas') areaShape(ctx, screenRect(sel), areaName(sel.id), sel.label, { selected: true });
+    if (draft) areaShape(ctx, screenRect(normRect(draft)), editing?.id != null ? areaName(editing.id) : null, null, { dashed: true, selected: true, colour: editing?.id != null ? areaColour(editing.id) : '#7c3aed' });
+    ctx.globalAlpha = 1;
+    const list = current();
+    // Others first, then the selected photo on top.
+    if (mode === 'areas') ctx.globalAlpha = 0.45;
+    for (const [name, a] of Object.entries(list)) {
+      if (name === selected && mode === 'photos') continue;
+      marker(ctx, ...worldToScreen(a.x, a.z), a.bearing, numberOf(name), photoColour(numberOf(name)));
+    }
+    ctx.globalAlpha = 1;
+    if (mode !== 'photos') return;
+    if (selected && list[selected]) {
+      const a = list[selected];
+      if (pending) marker(ctx, ...worldToScreen(a.x, a.z), a.bearing, numberOf(selected), photoColour(numberOf(selected), 0.35));
+      else marker(ctx, ...worldToScreen(a.x, a.z), a.bearing, numberOf(selected), photoColour(numberOf(selected)), { r: 15, len: 60, lw: 4, halo: true });
+    }
+    if (pending) marker(ctx, ...worldToScreen(pending.x, pending.z), pending.bearing, numberOf(selected), photoColour(numberOf(selected)), { r: 15, len: 60, lw: 4, dashed: true, halo: true });
+  }
+
+  // ---- UI state --------------------------------------------------------------------------
+  function updateUi() {
+    $('editArea').disabled = $('removeArea').disabled = selectedArea == null || !!editing;
+    $('exportJson').disabled = $('exportPng').disabled = !Object.keys(current()).length && !areaSet().items.length;
+    if (mode === 'areas') {
+      const a = areaSet().items.find((q) => q.id === selectedArea);
+      $('status').innerHTML = editing
+        ? 'Napíš, čo je na tomto mieste, a ulož.'
+        : a
+          ? `<b style="color:var(--purple)">${areaName(a.id)}</b> je vybrané. Dvojklik alebo Enter upraví text, Delete ho zmaže.`
+          : 'Ťahaním myšou nakresli obdĺžnik okolo miesta, ktoré chceš označiť.';
+      return;
+    }
+    const has = selected && current()[selected];
+    $('confirm').disabled = !(pending && !pending.aiming && pending.bearing != null);
+    $('cancel').disabled = !pending;
+    $('remove').disabled = !has || !!pending;
+    const n = selected ? `<b>#${numberOf(selected)}</b> ` : '';
+    let s;
+    if (!selected) s = 'Vyber fotku v ľavom paneli (alebo klikni na značku v mape).';
+    else if (!pending) s = has ? `${n}je anotovaná. Klikni do mapy pre novú polohu.` : `${n}Klikni do mapy na miesto, odkiaľ bola fotka odfotená.`;
+    else if (pending.aiming) s = `${n}Natoč šípku myšou smerom pohľadu a klikni.`;
+    else s = `${n}Smer ${Math.round(pending.bearing)}°. Potvrď, alebo klikni do mapy znova pre novú polohu.`;
+    $('status').innerHTML = s;
+  }
+  function toast(text) {
+    const t = $('toast');
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+  function confirmPending() {
+    if (!selected || !pending || pending.aiming || pending.bearing == null) return;
+    current()[selected] = { x: round(pending.x), z: round(pending.z), bearing: round(pending.bearing, 1) };
+    save();
+    pending = null;
+    renderPhotos();
+    // Go on to the next photo without an annotation on this map.
+    const i = photos.findIndex((p) => p.name === selected);
+    const next = [...photos.slice(i + 1), ...photos.slice(0, i)].find((p) => !current()[p.name]);
+    selectPhoto(next ? next.name : selected, true);
+    toast(next ? 'Uložené. Ďalšia fotka bez anotácie je vybraná.' : 'Uložené. Všetky fotky na tejto mape sú anotované.');
+  }
+  function cancelPending() { pending = null; updateUi(); draw(); }
+  function removeAnnotation() {
+    if (!selected || !current()[selected]) return;
+    delete current()[selected];
+    save();
+    renderPhotos();
+    selectPhoto(selected);
+  }
+
+  // ---- Places ----------------------------------------------------------------------------
+  function setMode(m) {
+    if (editing) closeEditor();
+    mode = m;
+    pending = null;
+    document.body.classList.toggle('mode-areas', m === 'areas');
+    $('tabPhotos').classList.toggle('active', m === 'photos');
+    $('tabAreas').classList.toggle('active', m === 'areas');
+    if (m === 'photos') selectPhoto(selected); else { renderAreas(); updateUi(); draw(); }
+  }
+  function renderAreas() {
+    const items = areaSet().items;
+    $('areaCount').textContent = `${items.length} označených miest na tejto mape`;
+    const box = $('areas');
+    box.innerHTML = items.length ? '' : '<div id="empty">Zatiaľ žiadne miesta. Ťahaním myšou v mape nakresli obdĺžnik.</div>';
+    for (const a of items) {
+      const el = document.createElement('div');
+      el.className = 'area' + (a.id === selectedArea ? ' selected' : '');
+      el.dataset.id = a.id;
+      el.innerHTML = `<div class="head"><span class="id"></span><span class="size"></span><button data-act="edit" title="Upraviť text">✎</button><button data-act="del" title="Zmazať">✕</button></div><div class="label"></div>`;
+      el.querySelector('.id').textContent = areaName(a.id);
+      el.querySelector('.id').style.background = areaColour(a.id);
+      el.querySelector('.size').textContent = `${Math.round(a.x1 - a.x0)} × ${Math.round(a.z1 - a.z0)} m`;
+      const lab = el.querySelector('.label');
+      lab.textContent = a.label || 'bez popisu';
+      lab.classList.toggle('none', !a.label);
+      el.addEventListener('click', (e) => {
+        const act = e.target.dataset?.act;
+        if (act === 'del') deleteArea(a.id);
+        else if (act === 'edit') { selectArea(a.id, true); openEditor(a.id); }
+        else selectArea(a.id === selectedArea ? null : a.id, true);
+      });
+      box.appendChild(el);
+    }
+  }
+  function selectArea(id, focus = false) {
+    selectedArea = id;
+    document.querySelectorAll('.area').forEach((el) => el.classList.toggle('selected', +el.dataset.id === id));
+    const a = areaSet().items.find((q) => q.id === id);
+    if (a) {
+      document.querySelector(`.area[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' });
+      if (focus) ensureVisible((a.x0 + a.x1) / 2, (a.z0 + a.z1) / 2);
+    }
+    updateUi(); draw();
+  }
+  function hitArea(sx, sy) {
+    const [x, z] = screenToWorld(sx, sy);
+    const hits = areaSet().items.filter((a) => x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1);
+    hits.sort((p, q) => (p.x1 - p.x0) * (p.z1 - p.z0) - (q.x1 - q.x0) * (q.z1 - q.z0)); // the smallest wins
+    return hits[0];
+  }
+  function openEditor(id) {
+    const a = id != null ? areaSet().items.find((q) => q.id === id) : null;
+    editing = { id: a ? a.id : null };
+    if (!a && !draft) { editing = null; return; }
+    $('editorTitle').textContent = a ? `Upraviť ${areaName(a.id)}` : `Nové miesto ${areaName(areaSet().nextId)}`;
+    $('editorText').value = a ? a.label : '';
+    const r = screenRect(a || normRect(draft));
+    const ed = $('editor'), W = canvas.clientWidth, H = canvas.clientHeight;
+    ed.style.display = 'block';
+    const w = ed.offsetWidth, h = ed.offsetHeight;
+    let left = r[0], top = r[1] + r[3] + 10;
+    if (top + h > H - 8) top = r[1] - h - 34;
+    ed.style.left = Math.max(8, Math.min(W - w - 8, left)) + 'px';
+    ed.style.top = Math.max(60, Math.min(H - h - 8, top)) + 'px';
+    $('editorText').focus();
+    updateUi(); draw();
+  }
+  function closeEditor() {
+    editing = null; draft = null;
+    $('editor').style.display = 'none';
+    updateUi(); draw();
+  }
+  function saveEditor() {
+    if (!editing) return;
+    const label = $('editorText').value.trim();
+    const set = areaSet();
+    let id = editing.id;
+    if (id == null) {
+      const r = normRect(draft);
+      id = set.nextId++;
+      set.items.push({ id, label, x0: round(r.x0), z0: round(r.z0), x1: round(r.x1), z1: round(r.z1) });
+    } else {
+      set.items.find((q) => q.id === id).label = label;
+    }
+    saveAreas();
+    closeEditor();
+    renderAreas();
+    selectArea(id);
+    toast(`${areaName(id)} uložené.`);
+  }
+  function deleteArea(id) {
+    const set = areaSet(), a = set.items.find((q) => q.id === id);
+    if (!a || !confirm(`Zmazať ${areaName(id)}${a.label ? ' „' + a.label.split('\n')[0] + '“' : ''}?`)) return;
+    set.items = set.items.filter((q) => q.id !== id);
+    saveAreas();
+    if (selectedArea === id) selectedArea = null;
+    renderAreas(); updateUi(); draw();
+  }
+
+  // ---- Pointer ---------------------------------------------------------------------------
+  let press = null; // { x, y, ox, oy, moved, button }
+  const at = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  canvas.addEventListener('pointerdown', (e) => {
+    const [x, y] = at(e);
+    if (editing) closeEditor();
+    const o = ovl.on && $('ovlMove').checked && e.button === 0 ? overlayFor() : null;
+    press = {
+      x, y, ox: view.ox, oy: view.oy, moved: false, button: e.button,
+      overlay: o && { key: ovlKey(o), start: ovl.offsets[ovlKey(o)] || [0, 0] },
+      draw: mode === 'areas' && e.button === 0 && !o,
+    };
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const [x, y] = at(e);
+    mouse = [x, y];
+    if (press) {
+      if (!press.moved && Math.hypot(x - press.x, y - press.y) > 4) { press.moved = true; if (!press.draw && !press.overlay) canvas.classList.add('panning'); }
+      if (press.moved && press.overlay) {
+        const k = view.scale * mapMeta.pxPerMetre, [sx, sz] = press.overlay.start;
+        ovl.offsets[press.overlay.key] = [round(sx + (x - press.x) / k), round(sz + (y - press.y) / k)];
+        updateOverlayUi();
+        draw();
+        return;
+      }
+      if (press.moved && press.draw) {
+        const [x0, z0] = screenToWorld(press.x, press.y), [x1, z1] = screenToWorld(x, y);
+        draft = { x0, z0, x1, z1 };
+        draw();
+        return;
+      }
+      if (press.moved) { view.ox = press.ox + x - press.x; view.oy = press.oy + y - press.y; draw(); return; }
+    }
+    if (pending?.aiming) {
+      const [px, py] = worldToScreen(pending.x, pending.z);
+      if (Math.hypot(x - px, y - py) > 6) { pending.bearing = bearingTo(px, py, x, y); draw(); updateUi(); }
+    }
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!press) return;
+    const p = press;
+    press = null;
+    canvas.classList.remove('panning');
+    if (p.overlay && p.moved) { saveOvl(); return; }
+    if (p.draw && p.moved && draft) {
+      const r = normRect(draft);
+      if (r.x1 - r.x0 < 1 || r.z1 - r.z0 < 1) { draft = null; draw(); return; }
+      selectArea(null);
+      openEditor(null);
+      return;
+    }
+    if (p.moved || p.button !== 0) return;
+    const [x, y] = at(e);
+    clickMap(x, y);
+  });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('dblclick', (e) => {
+    if (mode !== 'areas') return;
+    const a = hitArea(...at(e));
+    if (a) { selectArea(a.id); openEditor(a.id); }
+  });
+  function clickMap(x, y) {
+    if (mode === 'areas') { selectArea(hitArea(x, y)?.id ?? null); return; }
+    if (pending?.aiming) {
+      const [px, py] = worldToScreen(pending.x, pending.z);
+      if (Math.hypot(x - px, y - py) > 6) pending.bearing = bearingTo(px, py, x, y);
+      if (pending.bearing != null) pending.aiming = false;
+      updateUi(); draw();
+      return;
+    }
+    // Clicking a marker of another photo selects it (unless a photo is being placed).
+    if (!pending) {
+      for (const [name, a] of Object.entries(current())) {
+        if (name === selected) continue;
+        const [sx, sy] = worldToScreen(a.x, a.z);
+        if (Math.hypot(x - sx, y - sy) < 14 && photos.some((q) => q.name === name)) { selectPhoto(name); return; }
+      }
+    }
+    if (!selected) { toast('Najprv vyber fotku vľavo.'); return; }
+    const [wx, wz] = screenToWorld(x, y);
+    const old = current()[selected];
+    pending = { x: wx, z: wz, bearing: pending?.bearing ?? old?.bearing ?? null, aiming: true };
+    updateUi(); draw();
+  }
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const [x, y] = at(e);
+    const [u, v] = screenToImage(x, y);
+    const factor = Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015));
+    view.scale = Math.min(8, Math.max(0.05, view.scale * factor));
+    view.ox = x - u * view.scale;
+    view.oy = y - v * view.scale;
+    draw();
+  }, { passive: false });
+
+  // ---- Keyboard --------------------------------------------------------------------------
+  document.addEventListener('keydown', (e) => {
+    if (['SELECT', 'INPUT', 'TEXTAREA'].includes(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'm' || e.key === 'M') { setMode(mode === 'photos' ? 'areas' : 'photos'); return; }
+    if (e.key === '0') { fitView(); draw(); return; }
+    if (mode === 'areas') {
+      const items = areaSet().items;
+      if (e.key === 'Enter' && selectedArea != null) { openEditor(selectedArea); e.preventDefault(); }
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedArea != null) { deleteArea(selectedArea); e.preventDefault(); }
+      else if (e.key === 'Escape') selectArea(null);
+      else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && items.length) {
+        e.preventDefault();
+        const i = items.findIndex((a) => a.id === selectedArea);
+        const j = i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+        selectArea(items[j].id, true);
+      }
+      return;
+    }
+    if (e.key === 'Enter') { confirmPending(); e.preventDefault(); }
+    else if (e.key === 'Escape') { if (pending) cancelPending(); else if ($('preview').classList.contains('large')) $('preview').classList.remove('large'); }
+    else if (e.key === 'q' || e.key === 'e') {
+      if (pending && pending.bearing != null) {
+        pending.bearing = (pending.bearing + (e.key === 'e' ? 5 : -5) + 360) % 360;
+        pending.aiming = false;
+        updateUi(); draw();
+      }
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!photos.length) return;
+      e.preventDefault();
+      const i = photos.findIndex((p) => p.name === selected);
+      const j = i < 0 ? 0 : (i + (e.key === 'ArrowDown' ? 1 : -1) + photos.length) % photos.length;
+      selectPhoto(photos[j].name, true);
+    }
+  });
+  $('editorText').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveEditor(); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeEditor(); }
+  });
+
+  // ---- Import / export -------------------------------------------------------------------
+  function download(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  function exportData() {
+    const list = Object.entries(current())
+      .map(([image, a]) => ({ image, a, n: numberOf(image) }))
+      .sort((p, q) => (p.n === '?' ? 1e9 : p.n) - (q.n === '?' ? 1e9 : q.n));
+    return {
+      format: 'xmas-game/streetview-annotations',
+      version: 2,
+      map: mapMeta.id,
+      mapTitle: mapMeta.title,
+      mapImage: mapMeta.image,
+      mapSize: [mapMeta.width, mapMeta.height],
+      pxPerMetre: mapMeta.pxPerMetre,
+      minX: mapMeta.minX,
+      minZ: mapMeta.minZ,
+      coordinates:
+        'x, z: game world metres (x east, z south). pixel = ((x - minX) * pxPerMetre, (z - minZ) * pxPerMetre). ' +
+        'bearingDeg: view direction, degrees clockwise from north (map up). yaw: three.js rotation.y of a camera looking that way (radians). ' +
+        'areas: map-aligned rectangles; bounds in world metres, pixel = top-left corner and size in the map image.',
+      exportedAt: new Date().toISOString(),
+      annotations: list.map(({ image, a, n }) => {
+        const [u, v] = worldToImage(a.x, a.z);
+        return { number: n === '?' ? null : n, image, x: a.x, z: a.z, bearingDeg: a.bearing, yaw: round(-a.bearing * Math.PI / 180, 4), pixel: [round(u, 1), round(v, 1)] };
+      }),
+      areas: areaSet().items.map((a) => {
+        const [u0, v0] = worldToImage(a.x0, a.z0), [u1, v1] = worldToImage(a.x1, a.z1);
+        return {
+          id: areaName(a.id),
+          label: a.label,
+          bounds: { minX: a.x0, minZ: a.z0, maxX: a.x1, maxZ: a.z1 },
+          center: { x: round((a.x0 + a.x1) / 2), z: round((a.z0 + a.z1) / 2) },
+          size: { width: round(a.x1 - a.x0), depth: round(a.z1 - a.z0) },
+          pixel: { x: round(u0, 1), y: round(v0, 1), width: round(u1 - u0, 1), height: round(v1 - v0, 1) },
+        };
+      }),
+    };
+  }
+  $('exportJson').addEventListener('click', () => {
+    download(new Blob([JSON.stringify(exportData(), null, 2) + '\n'], { type: 'application/json' }), `annotations-${mapMeta.id}.json`);
+  });
+  $('exportPng').addEventListener('click', () => {
+    if (!mapImage) return;
+    const data = exportData();
+    const c = document.createElement('canvas');
+    c.width = mapMeta.width; c.height = mapMeta.height;
+    const g = c.getContext('2d');
+    g.drawImage(mapImage, 0, 0);
+    for (const a of data.areas) areaShape(g, [a.pixel.x, a.pixel.y, a.pixel.width, a.pixel.height], a.id, a.label, { font: 20, k: 1.6 });
+    for (const a of data.annotations) marker(g, a.pixel[0], a.pixel[1], a.bearingDeg, a.number ?? '?', photoColour(a.number), { r: 18, len: 70, lw: 5 });
+    // Legend: number → file, then the places.
+    const lines = data.annotations.map((a) => ({ swatch: 'dot', colour: photoColour(a.number), mark: String(a.number ?? '?'), text: `${a.image}  (${Math.round(a.bearingDeg)}°)` }));
+    if (data.areas.length) {
+      if (lines.length) lines.push(null);
+      const n = (a) => parseInt(a.id.replace(/\D/g, ''), 10);
+      lines.push(...data.areas.map((a) => ({ swatch: 'box', colour: areaColour(n(a)), mark: a.id, text: (a.label || 'bez popisu').replace(/\n/g, ' / ') })));
+    }
+    g.font = '500 20px system-ui, sans-serif';
+    const lh = 30, pad = 14, indent = 58;
+    const w = Math.max(260, ...lines.map((l) => (l ? indent + g.measureText(l.text).width : 0))) + pad * 2 + 10;
+    const h = lines.length * lh + pad * 2 + 32;
+    g.fillStyle = 'rgba(255,255,255,.93)'; g.strokeStyle = '#999'; g.lineWidth = 2;
+    g.fillRect(16, 40, w, h); g.strokeRect(16, 40, w, h);
+    g.fillStyle = '#23231f'; g.font = '700 22px system-ui, sans-serif'; g.textBaseline = 'top';
+    g.fillText(data.annotations.length ? 'Street View fotky' + (data.areas.length ? ' a miesta' : '') : 'Označené miesta', 16 + pad, 40 + pad);
+    g.font = '500 20px system-ui, sans-serif';
+    lines.forEach((l, i) => {
+      if (!l) return;
+      const x = 16 + pad, y = 40 + pad + 34 + i * lh;
+      g.fillStyle = l.colour;
+      if (l.swatch === 'dot') { g.beginPath(); g.arc(x + 24, y + 11, 13, 0, Math.PI * 2); g.fill(); }
+      else g.fillRect(x, y - 1, 48, 24);
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 15px system-ui, sans-serif';
+      g.fillText(l.mark, x + 24, y + 3);
+      g.textAlign = 'left'; g.fillStyle = '#23231f'; g.font = '500 20px system-ui, sans-serif';
+      g.fillText(l.text, x + indent, y);
+    });
+    try {
+      c.toBlob((blob) => blob ? download(blob, `annotations-${mapMeta.id}.png`) : toast('PNG sa nepodarilo vytvoriť.'), 'image/png');
+    } catch {
+      toast('PNG export funguje len cez server: node annotator/serve.mjs');
+    }
+  });
+  $('loadJson').addEventListener('click', () => $('jsonInput').click());
+  $('jsonInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    let data;
+    try { data = JSON.parse(await file.text()); } catch { toast('Súbor nie je platný JSON.'); return; }
+    if (!data || !Array.isArray(data.annotations) || !MAPS.some((m) => m.id === data.map)) { toast('Toto nie je súbor anotácií pre niektorú z máp.'); return; }
+    const hasAreas = Array.isArray(data.areas);
+    const existing = Object.keys(annotations[data.map] || {}).length + (hasAreas ? (areaData[data.map]?.items.length || 0) : 0);
+    if (existing && !confirm(`Mapa „${MAPS.find((m) => m.id === data.map).title}“ už má anotácie alebo miesta (počet: ${existing}). Nahradiť ich obsahom súboru?`)) return;
+    if (hasAreas) {
+      const items = [];
+      for (const a of data.areas) {
+        const b = a?.bounds, id = parseInt(String(a?.id).replace(/\D/g, ''), 10);
+        if (!b || ![b.minX, b.minZ, b.maxX, b.maxZ].every(isFinite) || !(id > 0) || items.some((q) => q.id === id)) continue;
+        items.push({ id, label: typeof a.label === 'string' ? a.label : '', ...normRect({ x0: +b.minX, z0: +b.minZ, x1: +b.maxX, z1: +b.maxZ }) });
+      }
+      areaData[data.map] = { nextId: Math.max(0, ...items.map((q) => q.id)) + 1, items };
+      saveAreas();
+      selectedArea = null;
+    }
+    annotations[data.map] = {};
+    for (const a of data.annotations) {
+      if (typeof a.image !== 'string' || !isFinite(a.x) || !isFinite(a.z) || !isFinite(a.bearingDeg)) continue;
+      annotations[data.map][a.image] = { x: +a.x, z: +a.z, bearing: +a.bearingDeg };
+    }
+    save();
+    if (data.map !== mapMeta.id) loadMap(data.map); else { renderPhotos(); renderAreas(); selectPhoto(selected); }
+    const missing = data.annotations.filter((a) => !photos.some((p) => p.name === a.image)).length;
+    toast(`Načítané fotky: ${Object.keys(annotations[data.map]).length}, miesta: ${areaData[data.map]?.items.length || 0}` + (missing ? `, ${missing} k fotkám, ktoré tu nie sú.` : '.'));
+  });
+
+  // ---- Wiring ----------------------------------------------------------------------------
+  for (const m of MAPS) {
+    const o = document.createElement('option');
+    o.value = m.id; o.textContent = m.title;
+    $('mapSelect').appendChild(o);
+  }
+  $('mapSelect').addEventListener('change', (e) => { loadMap(e.target.value); selectPhoto(selected); });
+  $('confirm').addEventListener('click', confirmPending);
+  $('cancel').addEventListener('click', cancelPending);
+  $('remove').addEventListener('click', removeAnnotation);
+  $('editArea').addEventListener('click', () => selectedArea != null && openEditor(selectedArea));
+  $('removeArea').addEventListener('click', () => selectedArea != null && deleteArea(selectedArea));
+  $('editorSave').addEventListener('click', saveEditor);
+  $('editorCancel').addEventListener('click', closeEditor);
+  $('tabPhotos').addEventListener('click', () => setMode('photos'));
+  $('ovlOn').addEventListener('change', (e) => { ovl.on = e.target.checked; saveOvl(); updateOverlayUi(); draw(); });
+  $('ovlKind').addEventListener('change', (e) => { ovl.kind = e.target.value; saveOvl(); updateOverlayUi(); draw(); });
+  $('ovlMove').addEventListener('change', () => { updateOverlayUi(); toast($('ovlMove').checked ? 'Ťahaním ľavým tlačidlom posúvaš overlay. Mapu posúvaj pravým.' : 'Overlay je zamknutý.'); });
+  $('ovlReset').addEventListener('click', () => { const o = overlayFor(); if (o) delete ovl.offsets[ovlKey(o)]; saveOvl(); updateOverlayUi(); draw(); });
+  $('tabAreas').addEventListener('click', () => setMode('areas'));
+  $('preview').addEventListener('click', () => $('preview').classList.toggle('large'));
+  new ResizeObserver(resize).observe(canvas);
+
+  if (!MAPS.length) { $('status').textContent = 'Chýba maps/maps.js – spusti node annotator/tools/build-maps.mjs'; return; }
+  loadMap(MAPS[0].id);
+  // New photos dropped into the folder show up by themselves while the server runs.
+  loadPhotos().then((ok) => ok && location.protocol.startsWith('http') && setInterval(loadPhotos, 4000));
+})();
+</script>
+</body>
+</html>

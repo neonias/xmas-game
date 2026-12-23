@@ -1,3 +1,8 @@
 node_modules/
 dist/
 pictures/
+# Street View screenshots for the annotator stay local, like pictures/.
+annotator/streetview-images/*
+!annotator/streetview-images/.gitkeep
+# Copies of the local Google reference views (pictures/), made by annotator/tools/build-overlays.mjs.
+annotator/overlays/
