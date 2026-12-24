@@ -71,8 +71,8 @@ class PlayerHud {
     this.nitro = el('i', '', el('div', 'vs-nitro-bar', nitro));
     const keys = racer.sled
       ? racer.device === 'keyboard'
-        ? '↑ odraz nohami · ↓ brzda · ←→ zatáčanie · Shift trik · W zbraň · E použiť · Esc pauza'
-        : 'Páčka hore odraz, dole brzda · RT alebo B trik · Y zbraň · X použiť · Menu pauza'
+        ? '↑ odraz nohami · ↓ brzda · ←→ zatáčanie · ↓+←/→ šmyk · Shift trik · W zbraň · E použiť · Esc pauza'
+        : 'Páčka hore odraz, dole brzda · LT + páčka do boku šmyk · RT alebo B trik · Y zbraň · X použiť · Menu pauza'
       : racer.device === 'keyboard'
         ? '↑↓←→ jazda · Medzerník nitro · W zbraň · E použiť · Esc pauza'
         : 'Páčka jazda · RT nitro · Y zbraň · X použiť · Menu pauza';

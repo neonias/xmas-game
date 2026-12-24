@@ -6,8 +6,11 @@ import type { ScooterAudio } from '../audio';
 import { drivers, type DriverId } from '../driver-options';
 import { vehicles, type VehicleId } from '../vehicle-specs';
 import type { World } from '../world';
+import { SledFeel } from '../sledding/feel';
 import { SledPhysics } from '../sledding/sled-physics';
 import { SledRiderRig } from '../sledding/sled-rider';
+import { steeringFor } from '../sledding/gift-items';
+import { GiftBoxes } from '../sledding/gifts';
 import { SledStage } from '../sledding/sled-stage';
 import { sledIds, sleds, type SledId } from '../sledding/sleds';
 import { sledSpecials } from '../sledding/specials';
@@ -70,7 +73,7 @@ export class VersusRace implements RaceWorld, BotSenses {
   clock = 0;
   private scene!: VersusScene;
   private hud!: VersusHud;
-  private boxes_!: WeaponBoxes;
+  private boxes_!: WeaponBoxes | GiftBoxes;
   private eggField: EggField | null = null;
   private announcer!: Announcer;
   private entities: Entity[] = [];
@@ -89,6 +92,8 @@ export class VersusRace implements RaceWorld, BotSenses {
   private match: ArenaMatch | null = null;
   /** The sled run's own extras (grandmother at the start; later its obstacles and the dog team). */
   private sledStage: SledStage | null = null;
+  /** The sled run's sense of speed: camera, powder, speed lines, runner and wind sounds (../sledding/feel.ts). */
+  private feel: SledFeel | null = null;
 
   /** The track's own look, or the story's. */
   get theme(): Theme {
@@ -186,11 +191,15 @@ export class VersusRace implements RaceWorld, BotSenses {
         root: this.root,
         sister: () => this.world.createSister(),
         bells: () => this.sound('bells'),
+        dangers: (racer) => this.dangers(racer),
       });
       if (cartoon) setToon(this.sledStage.group, true);
       this.scene.scene.add(this.sledStage.group);
+      this.feel = new SledFeel(this.racers, this.viewers, this.audios);
+      this.scene.scene.add(this.feel.group);
     }
-    this.boxes_ = new WeaponBoxes(this);
+    // On sleds the boxes are Christmas presents with presents of their own (src/sledding/gifts.ts).
+    this.boxes_ = this.sledding ? new GiftBoxes(this) : new WeaponBoxes(this);
     this.scene.effects.add(this.boxes_.group);
     if (this.track.eggs?.length) {
       this.eggField = new EggField(this);
@@ -346,6 +355,14 @@ export class VersusRace implements RaceWorld, BotSenses {
       case 'denied':
         audio.jingle([[208, 0, 0.07, 0.13]]);
         break;
+      case 'carols':
+        // Jingle bells, jingle bells, jingle all the way.
+        audio.jingle(
+          ([[659, 0], [659, 0.2], [659, 0.4], [659, 0.75], [659, 0.95], [659, 1.15], [659, 1.5], [784, 1.7], [523, 1.9], [587, 2.1], [659, 2.3]] as const).map(
+            ([frequency, delay]) => [frequency, delay, 0.16, delay === 2.3 ? 0.6 : 0.2] as [number, number, number, number],
+          ),
+        );
+        break;
       case 'bells':
         // The church bells: bim-bam, bim-bam.
         audio.jingle([
@@ -484,7 +501,8 @@ export class VersusRace implements RaceWorld, BotSenses {
   private step(dt: number, devices: Devices) {
     const running = this.state === 'racing';
     for (const racer of this.racers) {
-      const input = this.bots.get(racer)?.input ?? devices.input(racer.device);
+      // The carol singers (a present on the sled course) may have turned the steering round.
+      const input = steeringFor(racer, this.bots.get(racer)?.input ?? devices.input(racer.device));
       const events = racer.kart.step(dt, input, running);
       if (this.barrier?.restrain(racer.kart)) {
         racer.rig.shake = 0.4;
@@ -674,6 +692,7 @@ export class VersusRace implements RaceWorld, BotSenses {
   }
 
   private draw(dt: number) {
+    this.feel?.update(dt, dt > 0 && this.state !== 'results');
     for (const [i, racer] of this.racers.entries()) {
       racer.rig.update(dt, racer.kart, this.clock);
       racer.updateCamera(dt, racer.snapCamera);
@@ -741,7 +760,7 @@ export class VersusRace implements RaceWorld, BotSenses {
         const time = racer.finishTime !== null ? formatTime(racer.finishTime) : 'nedojel(a)';
         const score = this.score(racer);
         const eggCells = eggs ? `<td>${racer.eggs} (−${racer.eggs} s)</td><td><b>${score !== null ? formatTime(score) : '—'}</b></td>` : '';
-        return `<tr style="--player:${playerColors[racer.index]}"><td>${racer.place}.</td><td><b>${racer.name}</b><br><small>${versusName(racer)}</small></td><td>${time}</td>${eggCells}<td>${racer.hitsGiven}</td><td>${racer.hitsTaken}</td><td>${racer.crashes}</td></tr>`;
+        return `<tr style="--player:${playerColors[racer.index]}"><td>${racer.place}.</td><td><b>${racer.name}</b><br><small>${versusName(racer)}</small></td><td>${time}</td>${eggCells}${this.sledStage ? `<td>✨ ${this.sledStage.style(racer)}</td>` : ''}<td>${racer.hitsGiven}</td><td>${racer.hitsTaken}</td><td>${racer.crashes}</td></tr>`;
       })
       .join('');
     const record = recordTime(this.track.id, solo);
@@ -749,7 +768,7 @@ export class VersusRace implements RaceWorld, BotSenses {
     const recordName = solo ? 'Tvoj rekord trate' : 'Rekord trate';
     this.openMenu({
       title,
-      text: `<table class="vs-results"><thead><tr><th></th><th>Hráč</th><th>Čas</th>${eggs ? '<th>Vajíčka</th><th>Výsledok</th>' : ''}<th>Zásahy</th><th>Zásahy do neho</th><th>Nárazy</th></tr></thead><tbody>${rows}</tbody></table>
+      text: `<table class="vs-results"><thead><tr><th></th><th>Hráč</th><th>Čas</th>${eggs ? '<th>Vajíčka</th><th>Výsledok</th>' : ''}${this.sledStage ? '<th>Štýl</th>' : ''}<th>Zásahy</th><th>Zásahy do neho</th><th>Nárazy</th></tr></thead><tbody>${rows}</tbody></table>
         <p class="vs-record">${improved ? `🏅 Nový ${recordName.toLowerCase()}: ` : `${recordName}: `}${record !== null ? formatTime(record) : '—'}</p>${
           earned.length ? `<p class="vs-record">🏆 Nový úspech: ${earned.join(' · ')}</p>` : ''}`,
       focus: 0,
@@ -841,6 +860,7 @@ export class VersusRace implements RaceWorld, BotSenses {
     this.announcer?.stop();
     this.hud?.dispose();
     this.sledStage?.dispose();
+    this.feel?.dispose();
     this.scene?.dispose();
   }
 }

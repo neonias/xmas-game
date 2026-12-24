@@ -1,0 +1,126 @@
+/* The sled run's style points, slipstream and slide glow (src/sledding/sled-tricks.ts), in a player's half of the race HUD. */
+.sx-style {
+  position: absolute;
+  top: 52px;
+  left: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(16, 24, 34, 0.55);
+  border: 2px solid var(--player);
+  color: #fff7c9;
+  font: 700 0.9rem/1.3 system-ui, sans-serif;
+  pointer-events: none;
+}
+.sx-style.bump {
+  animation: sx-bump 0.35s ease-out;
+}
+@keyframes sx-bump {
+  40% {
+    transform: scale(1.18);
+    color: #fff;
+  }
+}
+
+.sx-pops {
+  position: absolute;
+  top: 26%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+.sx-pop {
+  padding: 2px 12px;
+  border-radius: 8px;
+  background: rgba(16, 24, 34, 0.5);
+  color: #fff;
+  font: 800 1.25rem/1.3 system-ui, sans-serif;
+  text-shadow: 0 2px 0 var(--player), 0 0 10px rgba(0, 0, 0, 0.5);
+  animation: sx-pop 1.4s ease-out forwards;
+}
+@keyframes sx-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  15% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  30% {
+    transform: scale(1);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-28px);
+    opacity: 0;
+  }
+}
+
+/* Slipstream: thin streaks rushing past the edges of the view; their strength shows the charge. */
+.sx-wind {
+  position: absolute;
+  inset: 18% 0 22% 0;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.sx-wind i {
+  position: absolute;
+  top: calc(6% + var(--i) * 10%);
+  width: 26%;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.95), transparent);
+  box-shadow: 0 0 6px rgba(200, 230, 255, 0.6);
+  animation: sx-streak calc(0.42s + var(--i) * 0.035s) linear infinite;
+  animation-delay: calc(var(--i) * -0.13s);
+}
+.sx-wind i:nth-child(odd) {
+  left: 2%;
+}
+.sx-wind i:nth-child(even) {
+  right: 2%;
+  animation-direction: reverse;
+}
+@keyframes sx-streak {
+  from {
+    transform: translateY(-40px) scaleX(0.4);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(90px) scaleX(1);
+    opacity: 0;
+  }
+}
+
+/* A slide's level glows along the bottom edge: snow, blue, orange, purple. */
+.vs-half[data-drift]:not([data-drift=''])::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 9px;
+  pointer-events: none;
+  background: var(--drift-color, rgba(255, 255, 255, 0.5));
+  box-shadow: 0 0 18px 4px var(--drift-color, rgba(255, 255, 255, 0.5));
+  opacity: 0.8;
+}
+.vs-half[data-drift='1'] {
+  --drift-color: #4fb3ff;
+}
+.vs-half[data-drift='2'] {
+  --drift-color: #ff9b2e;
+}
+.vs-half[data-drift='3'] {
+  --drift-color: #c04dff;
+}

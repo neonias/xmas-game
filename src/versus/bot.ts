@@ -49,6 +49,9 @@ export class BotDriver {
   private hold = false;
   private brake = false;
   private readonly baseTop: number;
+  /** A sled bot in the mood to ride in the player's slipstream; it changes its mind every few seconds. */
+  private drafty = false;
+  private moodTime = 0;
 
   constructor(
     readonly racer: Racer,
@@ -85,6 +88,11 @@ export class BotDriver {
     if (this.look <= 0) {
       this.look = REACTION * (0.8 + Math.random() * 0.4);
       this.plan();
+    }
+    this.moodTime -= dt;
+    if (this.moodTime <= 0) {
+      this.moodTime = 3 + Math.random() * 4;
+      this.drafty = !!this.racer.sled && Math.random() < 0.5;
     }
     this.wobbleTime -= dt;
     if (this.wobbleTime <= 0) {
@@ -199,6 +207,8 @@ export class BotDriver {
         // Do not drive into the back of the player.
         const d = this.ahead(rival.kart.at);
         if (d > 0 && d < 9 && Math.abs(laneIn(lane, d) - rival.kart.lane) < half + rival.halfWidth + 0.2) cost += 2.5;
+        // On a sled, now and then it tucks in behind for the slipstream (src/sledding/sled-tricks.ts).
+        if (this.drafty && d > 2 && d < 10 && Math.abs(laneIn(lane, d) - rival.kart.lane) < 0.6) cost -= 3.2;
       }
       if (cost < bestCost) {
         bestCost = cost;
@@ -321,6 +331,8 @@ export class BotDriver {
       case 'ice-queen':
         return kart.speed > 8 && !this.brake && this.straight(65);
       default:
+        // The sled course's presents (src/sledding/gift-items.ts) know when they are worth using.
+        if (slot.kind !== 'ability' && slot.weapon.botWants) return open && slot.weapon.botWants(this.racer, rival, gap, across);
         // The vehicle's slick: dropped in front of a player close behind.
         return slot.kind === 'weapon' && slot.weapon.tier === 'slick' && open && gap < -3 && gap > -22 && across < 1.1;
     }

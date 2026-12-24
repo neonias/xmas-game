@@ -435,17 +435,37 @@
       </dialog>
       <dialog id="game-options" class="game-options" aria-labelledby="game-options-title">
         <h2 id="game-options-title">Nastavenia</h2>
-        <div id="game-options-menu" class="game-option-actions">
-          <button type="button" class="action" data-options-page="drivers"><svg class="menu-icon" aria-hidden="true"><use href="#ic-driver" /></svg>Vybrať vodiča</button>
-          <button type="button" class="action" data-options-page="vehicles"><svg class="menu-icon" aria-hidden="true"><use href="#ic-scooter" /></svg>Vybrať vozidlo</button>
-          <button type="button" class="action" data-options-page="rewards"><svg class="menu-icon" aria-hidden="true"><use href="#ic-gift" /></svg>Zmeniť odmenu</button>
-          <button type="button" class="action" data-options-page="themes"><svg class="menu-icon" aria-hidden="true"><use href="#ic-scene" /></svg>Zmeniť prostredie</button>
-          <button type="button" class="action" id="game-options-versus"><svg class="menu-icon" aria-hidden="true"><use href="#ic-two" /></svg>Preteky pre dvoch</button>
-          <button type="button" class="action" id="game-options-solo"><svg class="menu-icon" aria-hidden="true"><use href="#ic-robot" /></svg>Preteky proti počítaču</button>
-          <button type="button" class="action" id="game-options-sled"><svg class="menu-icon" aria-hidden="true"><use href="#ic-sled" /></svg>Sánkovačka z kopca</button>
-          <button type="button" class="action" id="game-options-skydive"><svg class="menu-icon" aria-hidden="true"><use href="#ic-parachute" /></svg>Zoskok s padákom</button>
-          <button type="button" class="action" id="game-options-glide"><svg class="menu-icon" aria-hidden="true"><use href="#ic-glider" /></svg>Let na rogale</button>
-          <button type="button" class="action" data-options-page="achievements"><svg class="menu-icon" aria-hidden="true"><use href="#ic-trophy" /></svg>Úspechy</button>
+        <div id="game-options-menu" class="game-option-actions options-groups">
+          <section class="options-group options-group-settings" aria-labelledby="options-group-settings">
+            <h3 id="options-group-settings">Nastavenia a prispôsobenia</h3>
+            <div class="options-group-grid">
+              <button type="button" class="action" data-options-page="drivers"><svg class="menu-icon" aria-hidden="true"><use href="#ic-driver" /></svg>Vybrať vodiča</button>
+              <button type="button" class="action" data-options-page="vehicles"><svg class="menu-icon" aria-hidden="true"><use href="#ic-scooter" /></svg>Vybrať vozidlo</button>
+              <button type="button" class="action" data-options-page="rewards"><svg class="menu-icon" aria-hidden="true"><use href="#ic-gift" /></svg>Zmeniť odmenu</button>
+              <button type="button" class="action" data-options-page="themes"><svg class="menu-icon" aria-hidden="true"><use href="#ic-scene" /></svg>Zmeniť prostredie</button>
+            </div>
+          </section>
+          <section class="options-group options-group-races" aria-labelledby="options-group-races">
+            <h3 id="options-group-races">Preteky</h3>
+            <div class="options-group-grid">
+              <button type="button" class="action" id="game-options-versus"><svg class="menu-icon" aria-hidden="true"><use href="#ic-two" /></svg>Preteky pre dvoch</button>
+              <button type="button" class="action" id="game-options-solo"><svg class="menu-icon" aria-hidden="true"><use href="#ic-robot" /></svg>Preteky proti počítaču</button>
+              <button type="button" class="action" id="game-options-sled"><svg class="menu-icon" aria-hidden="true"><use href="#ic-sled" /></svg>Sánkovačka z kopca</button>
+            </div>
+          </section>
+          <section class="options-group options-group-secret" aria-labelledby="options-group-secret">
+            <h3 id="options-group-secret"><span class="options-mystery" aria-hidden="true">?</span>Tajný bonus<small>Len pre zasvätených…</small></h3>
+            <div class="options-group-grid">
+              <button type="button" class="action" id="game-options-skydive"><svg class="menu-icon" aria-hidden="true"><use href="#ic-parachute" /></svg>Zoskok s padákom</button>
+              <button type="button" class="action" id="game-options-glide"><svg class="menu-icon" aria-hidden="true"><use href="#ic-glider" /></svg>Let na rogale</button>
+            </div>
+          </section>
+          <section class="options-group options-group-trophies" aria-labelledby="options-group-trophies">
+            <h3 id="options-group-trophies">Úspechy</h3>
+            <div class="options-group-grid">
+              <button type="button" class="action" data-options-page="achievements"><svg class="menu-icon" aria-hidden="true"><use href="#ic-trophy" /></svg>Úspechy</button>
+            </div>
+          </section>
         </div>
         <div id="game-options-achievements" class="achievements" hidden>
           <div class="achievement-drivers" role="tablist" aria-label="Postava"></div>

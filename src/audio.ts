@@ -130,6 +130,13 @@ export class ScooterAudio {
     return this.panner;
   }
 
+  /** The running context and this instance's (panned) output, for sounds made elsewhere (src/sledding/feel-audio.ts); null when muted or not started. */
+  sink(): { context: AudioContext; out: AudioNode } | null {
+    const context = this.context;
+    if (this.muted || context?.state !== 'running') return null;
+    return { context, out: this.out(context) };
+  }
+
   /** A short tune of bell notes: [frequency, delay, volume, duration]. */
   jingle(notes: [frequency: number, delay: number, volume: number, duration: number][]) {
     this.chime(notes);

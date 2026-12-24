@@ -1,5 +1,6 @@
 import { circuitMarks, legPlan } from '../route';
 import type { Track } from '../versus/tracks';
+import { giftRows } from './gift-rows';
 import { COURSE, fromCircuit, fromEgg, sledCourse } from './sled-course';
 
 /**
@@ -22,8 +23,6 @@ export const SLED_HILL = {
   finish: COURSE.hitch,
 } as const;
 
-const boxLanes = [-1.6, 0, 1.6];
-const narrowLanes = [-1.4, 0, 1.4];
 const { turn, view2, view3, view4 } = circuitMarks;
 
 /**
@@ -54,14 +53,8 @@ export const sledTrack: Track = {
       { at: view4 + 70, lane: 0.8, width: 0.65 },
     ].map((hole) => ({ kind: 'pothole' as const, ...hole, at: fromCircuit(hole.at) })),
   ],
-  weaponBoxes: [
-    { at: fromEgg(668), lanes: boxLanes },
-    { at: fromEgg(430), lanes: boxLanes },
-    { at: fromCircuit(turn + 105), lanes: narrowLanes },
-    { at: fromCircuit(view2 + 55), lanes: narrowLanes },
-    { at: fromCircuit(view3 + 55), lanes: narrowLanes },
-    { at: fromCircuit(view4 + 45), lanes: narrowLanes },
-  ],
+  // Christmas presents instead of the usual boxes (./gift-rows.ts, ./gifts.ts).
+  weaponBoxes: giftRows,
   // The village's own: as on „Kolečko okolo dediny“ (src/versus/tracks.ts), without the roadworks south of the stream.
   obstacles: [
     { kind: 'tractor', from: fromCircuit(turn + 25), to: fromCircuit(view2 - 22), speed: 4.5 },

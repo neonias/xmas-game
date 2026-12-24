@@ -778,6 +778,76 @@ kbd {
 #game-options-menu {
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
+/* The menu in groups: settings, races, the secret bonus, achievements. */
+#game-options-menu.options-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.options-group {
+  padding: 12px 14px 14px;
+  border: 1px solid #e5cd9452;
+  border-radius: 14px;
+  background: #ffffff08;
+}
+.options-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: var(--gold);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.options-group-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.options-group-secret {
+  position: relative;
+  overflow: hidden;
+  border-color: #e8c87e;
+  background:
+    radial-gradient(120% 140% at 100% 0%, #6a3d8f66, transparent 60%),
+    linear-gradient(135deg, #2a1b3d, #1b1530);
+  box-shadow: inset 0 0 22px #b48cff2e, 0 0 18px #e8c87e1f;
+}
+.options-group-secret h3 small {
+  margin-left: auto;
+  color: #cdb8ff;
+  font-size: 0.72rem;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+.options-mystery {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid #e8c87e;
+  border-radius: 50%;
+  background: #120c1f;
+  color: #ffe39a;
+  font-size: 1.1rem;
+  text-shadow: 0 0 8px #ffd36b;
+  animation: options-mystery 3.2s ease-in-out infinite;
+}
+@keyframes options-mystery {
+  0%, 100% { transform: rotate(-8deg) scale(1); box-shadow: 0 0 0 #ffd36b00; }
+  50% { transform: rotate(8deg) scale(1.08); box-shadow: 0 0 14px #ffd36baa; }
+}
+.options-group-secret .action {
+  --accent: #7b4fb0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .options-mystery { animation: none; }
+}
+
 .driver-tiles {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }

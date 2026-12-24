@@ -8,6 +8,7 @@ import { trackSign } from '../versus/tracks';
 import { snowballMesh } from '../versus/weapons/art';
 import { forkSign, hedge, hedgeHole, lampGlow, mogul, shovel, snowHump, snowmanRemains, SnowPuffs, villager } from './hill-art';
 import { SledPhysics, SPIN_TIME } from './sled-physics';
+import { HillJumps } from './hill-jumps';
 import { SLED_HILL } from './sled-track';
 import { sledOf } from './specials';
 
@@ -58,7 +59,6 @@ type XZ = readonly [number, number];
 
 /** How far off the route a spot may be (metres) and still count as on it. */
 const ON_ROUTE = 8;
-const TAU = Math.PI * 2;
 /** The children's snowballs: seconds in the air. */
 const BALL_TIME = 0.55;
 
@@ -111,7 +111,14 @@ export class HillObstacles {
     this.setupHump();
     this.setupGabina();
     this.setupBlizzard();
+    // The kickers, the ice run and the tricks in the air of every jump (./hill-jumps.ts, ./hill-tricks.ts).
+    this.jumps = new HillJumps(world, this.puffs, this.sign, this.lo, this.hi);
+    this.group.add(this.jumps.group);
+    if (this.humpAt !== null) this.jumps.tricks.addSpot(this.humpAt);
   }
+
+  private readonly jumps: HillJumps;
+  private humpAt: number | null = null;
 
   // ---------------------------------------------------------------- Helpers
 
@@ -168,12 +175,14 @@ export class HillObstacles {
   update(dt: number, time: number) {
     this.time = time;
     for (const update of this.updates) update(dt);
+    this.jumps.update(dt, time);
     this.puffs.update(dt);
   }
 
   dispose() {
     for (const watch of this.watches) watch.alive = false;
     this.restoreSky?.();
+    this.jumps.dispose();
     this.puffs.dispose();
     this.group.removeFromParent();
   }
@@ -649,25 +658,24 @@ export class HillObstacles {
     });
   }
 
-  // ---------------------------------------------------------------- 7. The hump and the somersault
+  // ---------------------------------------------------------------- 7. The hump
 
   /**
-   * The hump below the Brestovskýs throws the sled into the air. In the air ↑ (or ↓) turns a somersault:
-   * land it straight for a burst of speed, land it crooked and it is head first into the snow.
+   * The hump below the Brestovskýs throws the sled into the air. In the air come the tricks every jump has
+   * (./hill-tricks.ts): ↑ / ↓ a somersault, ← / → a spin, ↑ + ← / → Superman.
    */
   private setupHump() {
     const at = this.find(SPOTS.hump);
     if (at === null) return;
+    this.humpAt = at;
     const halfWidth = this.route.halfWidth(at);
     this.put(snowHump(halfWidth + 0.4, 1.7, 0.42), at, 0, -0.05);
     // Coming down the hill the sleds take it at speed.
-    const flips = new Map<Racer, { spinning: number; plan: number; done: boolean }>();
     const passed = new Set<Racer>();
-    this.updates.push((dt) => {
+    this.updates.push(() => {
       for (const racer of this.racers) {
         const kart = racer.kart;
-        const sled = sledOf(racer);
-        if (!sled) continue;
+        if (!sledOf(racer)) continue;
         if (!passed.has(racer) && this.ahead(racer, at) <= 0 && this.ahead(racer, at) > -3 && !kart.airborne) {
           passed.add(racer);
           if (kart.speed > 4) {
@@ -676,56 +684,7 @@ export class HillObstacles {
             kart.lift = 3.2 + kart.speed * 0.26;
             racer.rig.shake = 0.3;
             this.puffs.burst(this.route.coord(at, kart.lane, 0.3).position, new Vector3(0, 2, 0), 12, 2, 0.06);
-            // The computer goes for one somersault, most of the time.
-            const air = (2 * kart.lift) / 12;
-            flips.set(racer, { spinning: 0, plan: racer.isBot && air > 0.95 && Math.random() < 0.65 ? TAU : 0, done: false });
-            if (!racer.isBot) this.world.say(racer, 'Hore! ↑ Saltíčko!', 0.9);
           }
-        }
-        const flip = flips.get(racer);
-        if (!flip) {
-          // Unwind a leftover angle after a landing.
-          if (sled.flip !== 0) {
-            sled.flip = MathUtils.damp(sled.flip, 0, 7, dt);
-            if (Math.abs(sled.flip) < 0.01) sled.flip = 0;
-          }
-          continue;
-        }
-        if (kart.airborne) {
-          // Forward with ↑, backward with ↓; let go and it finishes a nearly done turn by itself.
-          let rate = 0;
-          if (racer.isBot) rate = sled.flip < flip.plan - 0.05 ? 8.5 : 0;
-          else if (sled.rawInput.throttle) rate = 8.5;
-          else if (sled.rawInput.brake) rate = -8.5;
-          else {
-            const nearest = Math.round(sled.flip / TAU) * TAU;
-            const off = nearest - sled.flip;
-            if (Math.abs(off) < 1.3) rate = MathUtils.clamp(off * 9, -6, 6);
-          }
-          sled.flip += rate * dt;
-          continue;
-        }
-        // Landed.
-        flips.delete(racer);
-        const turns = Math.round(sled.flip / TAU);
-        const off = sled.flip - turns * TAU;
-        sled.flip = off;
-        if (Math.abs(off) < 0.5) {
-          if (turns !== 0) {
-            kart.addBoost(1.12 + 0.04 * Math.min(2, Math.abs(turns) - 1), 1.6);
-            this.world.sound('boost', racer);
-            this.world.say(racer, Math.abs(turns) > 1 ? `Dvojité saltíčko! 🤸🤸` : pick(['Saltíčko! 🤸', 'Ta-dá! 🤸', 'Čisto pristáté!']), 1.6);
-          }
-        } else {
-          kart.speed *= 0.35;
-          kart.stunned = Math.max(kart.stunned, 1);
-          kart.recovery = 1;
-          racer.rig.shake = 0.8;
-          racer.crashes++;
-          this.world.screen(racer, 'snow', 1.2);
-          this.puffs.burst(this.route.coord(kart.at, kart.lane, 0.4).position, new Vector3(0, 2.5, 0), 26, 3, 0.09);
-          this.world.sound('hit', racer);
-          this.world.say(racer, pick(['Hlavou do snehu! ☃️', 'To nebolo saltíčko, to bol kotrmelec.', 'Kde je hore?']), 1.8);
         }
       }
     });

@@ -64,6 +64,11 @@ Každé saně majú vlastný model (`src/sledding/sleds/*.ts`), vlastnosti 1–5
 - **Kostolné zvony** (pri kostole): psi sa zľaknú a 3 s bežia dvojnásobnou rýchlosťou, ale zle sa zatáča.
 - **Klobásový vozík pri Hostinci Šulík:** všetky záprahy zabočia k nemu. Kto udrží smer, získa náskok.
 - **Harry na stole s fľašou** (pri dome č. 185): fandí, hádže konfety a na pár sekúnd zdvojnásobí „Hija!“.
+- **Kaluž pri družstve** (za Pohľadom 3): zamrznutá kaluž. Okraj ľadu drží, stred praská pod psami a pod saňami sa prelomí: žbluňk, „Brrr!“, psi sa zastavia a otrasú. Kto prejde po krajíčku, dostane štýlové body.
+- **Susedova sliepka** (za Pohľadom 3, dvor vpravo): sliepka vybehne cez cestu a vodiaci pes chce za ňou. Kto stlačí ↓ („Stoj!“), kým svieti výzva, udrží smer a dostane bonus. Inak záprah skončí v záhone v oblaku peria a suseda kričí.
+- **Šnúra s bielizňou** (za Pohľadom 4): plachty, košeľa, sveter, ponožky a dedove trenky cez celú ulicu. ↓ pri výzve a psi sklonia hlavy. Inak má vodiaci pes kus bielizne na hlave a 3 s beží naslepo.
+- **Úzka ulička so skratkou** (zákruta pri zastávke): oplotená ulička po vnútornej strane zákruty, široká pre jedny saně a rýchlejšia ako cesta. Kto do nej vbehne tesne za súperom, zasekne sa.
+- **Sneh z odhŕňača** (posledná rovinka domov): oproti ide traktor s pluhom po ľavej polovici cesty a hádže vlnu snehu na kraj. Treba sa pretlačiť vpravo. Vlna znamená sneh v tvári, radlica záprah odhrnie nabok.
 - **Cieľ pred naším domom:** sestra s vianočnou hviezdou, psi sa pri cieli zvalia do snehu.
 
 ### Twisty (náhodné, jeden alebo dva za preteky)

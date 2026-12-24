@@ -271,7 +271,8 @@ export class TeamDrive implements SledDrive {
     if (this.frenzy > 0) target *= 1.2;
     if (this.pug > 0) target *= 0.74;
     if (this.bells > 0) target *= 1.9;
-    if (sled.rawInput.brake) target *= 0.55;
+    // A slide (brake + steer, ./sled-drift.ts) only scrubs a little off the dogs' pace.
+    if (sled.rawInput.brake) target *= sled.drift.active ? 0.9 : 0.55;
     if (this.tangle > 0) target = Math.min(target, 3);
     if (this.stopped > 0) target = 0;
     // The heavier the sled, the harder the dogs work to get it going.

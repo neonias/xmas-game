@@ -1,0 +1,36 @@
+/* The carol singers' warning in the sung-to player's half (./gift-items.ts). */
+.gift-warning {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 18px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #b3202acc, #1f6b3acc);
+  border: 2px solid #ffd45a;
+  color: #fff;
+  font-weight: 850;
+  text-shadow: 0 2px 6px #000b;
+  pointer-events: none;
+  animation: gift-warning-wobble 0.5s ease-in-out infinite alternate;
+  z-index: 5;
+}
+.gift-warning b {
+  font-size: clamp(1.2rem, 3vw, 2rem);
+}
+.gift-warning span {
+  font-size: clamp(0.9rem, 2vw, 1.3rem);
+  color: #ffe9a6;
+}
+@keyframes gift-warning-wobble {
+  from {
+    transform: translateX(-50%) rotate(-3deg) scale(1);
+  }
+  to {
+    transform: translateX(-50%) rotate(3deg) scale(1.06);
+  }
+}

@@ -90,6 +90,9 @@ export class SledRiderRig extends RiderRig {
   private brake = 0;
   private stride = 0;
   private lean = 0;
+  /** 0–1: stretched out as „Superman“ in a jump. */
+  private superman = 0;
+  private clock = 0;
 
   constructor(
     readonly design: SledDesign,
@@ -156,9 +159,12 @@ export class SledRiderRig extends RiderRig {
     this.brake = MathUtils.damp(this.brake, sled?.braking ? 1 : 0, 8, dt);
     this.stride += dt * (6 + Math.min(kart.speed, 6) * 0.9) * (this.kick > 0.05 ? 1 : 0);
     this.lean = MathUtils.damp(this.lean, kart.steer, 6, dt);
+    this.superman = MathUtils.smoothstep(sled?.superman ?? 0, 0, 1);
+    this.clock = clock;
     super.update(dt, kart, clock);
     // The pirouette spins the sled and the rider; the camera stays on the road.
-    this.body.rotation.y = sled?.spinAngle ?? 0;
+    // … and a slide (./sled-drift.ts) swings them sideways.
+    this.body.rotation.y = (sled?.spinAngle ?? 0) + (sled?.drift.yaw ?? 0) + (sled?.trickSpin ?? 0);
     // A somersault over the hill's hump turns the sled and the rider about a point half a metre up.
     const flip = sled?.flip ?? 0;
     if (flip !== 0) this.body.rotation.x = -kart.slope + flip;
@@ -181,12 +187,22 @@ export class SledRiderRig extends RiderRig {
     const hips = this.body.worldToLocal(this.hips.getWorldPosition(new Vector3()));
     driver.position.copy(this.sled.seat).sub(hips).add(new Vector3(0, 0.06, 0));
     driver.updateMatrixWorld(true);
+    // „Superman“ in a jump (./hill-tricks.ts): up off the seat and stretched out flat behind, holding on.
+    const stretch = this.superman;
+    if (stretch > 0) {
+      driver.rotation.x = stretch * 1.35;
+      driver.position.set(0, 0, 0);
+      this.body.updateMatrixWorld(true);
+      const lifted = this.body.worldToLocal(this.hips.getWorldPosition(new Vector3()));
+      driver.position.copy(this.sled.seat).sub(lifted).add(new Vector3(0, 0.06 + 0.42 * stretch, -0.4 * stretch));
+      driver.updateMatrixWorld(true);
+    }
 
     // Lean into the turn and back a little against the speed.
     const forward = new Vector3(0, 0, 1).transformDirection(this.body.matrixWorld);
     const sideways = new Vector3(1, 0, 0).transformDirection(this.body.matrixWorld);
-    turnBone(this.spine, forward, this.lean * 0.28);
-    turnBone(this.spine, sideways, -0.12 + this.kick * 0.22);
+    turnBone(this.spine, forward, this.lean * 0.28 * (1 - stretch));
+    turnBone(this.spine, sideways, (-0.12 + this.kick * 0.22) * (1 - stretch));
     driver.updateMatrixWorld(true);
 
     for (const leg of this.legs) this.placeLeg(leg);
@@ -220,6 +236,14 @@ export class SledRiderRig extends RiderRig {
     const brakeFoot = new Vector3(outside * 0.9, 0.02, Math.min(front + 0.15, seat.z + reach * 0.8));
     const target = rest.lerp(kickFoot, this.kick).lerp(brakeFoot, this.brake * (1 - this.kick));
     const foot = body.localToWorld(target);
+    if (this.superman > 0) {
+      // Superman: the legs fly out straight behind, kicking a little.
+      const down = new Vector3(0, -1, 0).transformDirection(this.driver.matrixWorld);
+      const out = new Vector3(leg.side * 0.12, 0, 0).transformDirection(this.driver.matrixWorld);
+      const flutter = Math.sin(this.clock * 14 + leg.side * 1.5) * 0.08;
+      const behind = hip.clone().addScaledVector(down, reach * 0.97).addScaledVector(out, 1).add(new Vector3(0, flutter, 0));
+      foot.lerp(behind, this.superman);
+    }
     // Keep the foot within reach of the hip.
     const span = foot.clone().sub(hip);
     const distance = Math.min(span.length(), reach * 0.995);

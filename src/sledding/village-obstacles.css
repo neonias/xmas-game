@@ -1,0 +1,107 @@
+/* The prompts of the dog run's village twists (./village-obstacles.ts), in a player's half of the screen. */
+.vo-prompt {
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-radius: 12px;
+  background: rgba(16, 24, 34, 0.72);
+  border: 3px solid rgba(255, 255, 255, 0.55);
+  color: #fff;
+  font: 700 1.05rem/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 3;
+}
+.vo-prompt[hidden],
+.vo-key[hidden],
+.vo-sheet[hidden] {
+  display: none;
+}
+.vo-key {
+  min-width: 1.6em;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #ffe58a;
+  color: #1b2430;
+  text-align: center;
+  font-size: 1.15rem;
+}
+.vo-hot {
+  border-color: #ff5a4a;
+  animation: vo-pulse 0.2s ease-in-out infinite alternate;
+}
+.vo-hot .vo-key {
+  background: #ff5a4a;
+  color: #fff;
+}
+@keyframes vo-pulse {
+  to {
+    transform: translateX(-50%) scale(1.08);
+  }
+}
+/* The sheet flapping over the view while the lead dog runs blind. */
+.vo-sheet {
+  position: absolute;
+  top: -6%;
+  left: -4%;
+  width: 62%;
+  height: 58%;
+  border-radius: 0 0 46% 30% / 0 0 34% 40%;
+  background:
+    radial-gradient(circle at 20% 30%, #e07a9a 0 6px, transparent 7px),
+    radial-gradient(circle at 60% 55%, #7aa7e0 0 6px, transparent 7px),
+    radial-gradient(circle at 40% 80%, #e07a9a 0 5px, transparent 6px),
+    radial-gradient(circle at 80% 25%, #7aa7e0 0 5px, transparent 6px),
+    #f6f3ec;
+  background-size: 90px 90px;
+  box-shadow: 6px 10px 24px rgba(0, 0, 0, 0.35);
+  opacity: 0.93;
+  transform-origin: 0 0;
+  animation: vo-flap 0.32s ease-in-out infinite alternate;
+  pointer-events: none;
+  z-index: 2;
+}
+@keyframes vo-flap {
+  from {
+    transform: rotate(-3deg) scale(1, 0.94);
+  }
+  to {
+    transform: rotate(4deg) scale(1.04, 1.02);
+  }
+}
+.vo-sheet[data-kind='trenky'] {
+  width: 44%;
+  height: 40%;
+  border-radius: 0 0 40% 40% / 0 0 60% 60%;
+  background:
+    radial-gradient(circle at 30% 40%, #e02a3c 0 7px, transparent 8px),
+    radial-gradient(circle at 70% 70%, #e02a3c 0 7px, transparent 8px),
+    #ffffff;
+  background-size: 70px 70px;
+}
+.vo-sheet[data-kind='shirt'] {
+  width: 46%;
+  height: 42%;
+  background:
+    repeating-linear-gradient(90deg, rgba(30, 30, 30, 0.45) 0 10px, transparent 10px 26px),
+    repeating-linear-gradient(0deg, rgba(30, 30, 30, 0.45) 0 10px, transparent 10px 26px),
+    #c0392b;
+}
+.vo-sheet[data-kind='sweater'] {
+  width: 48%;
+  height: 44%;
+  background:
+    linear-gradient(transparent 46%, #fff 46% 62%, transparent 62%),
+    #b3202a;
+}
+.vo-sheet[data-kind='socks'] {
+  width: 26%;
+  height: 34%;
+  border-radius: 0 0 50% 20%;
+  background: repeating-linear-gradient(0deg, #2e7d4f 0 14px, #f5f5f5 14px 22px);
+}

@@ -26,6 +26,12 @@ export class Racer {
   eggs = 0;
   /** Jump the camera to its place next frame instead of gliding, e.g. after a teleport. */
   snapCamera = false;
+  /** Where the chase camera sits and looks, in the rig's frame; the sled run moves them with speed (src/sledding/feel.ts). */
+  readonly chase = new Vector3(0, 2.2, -5.3);
+  readonly aim = new Vector3(0, 1.05, 4.6);
+  /** Degrees added to the view's field of view, and a camera shake as pitch / yaw / roll in radians (both 0 outside the sled run). */
+  fovExtra = 0;
+  readonly kick = new Vector3();
   private throwTime = THROW_TIME;
   private readonly look = new Vector3();
   private cameraReady = false;
@@ -101,8 +107,8 @@ export class Racer {
   updateCamera(dt: number, snap = false) {
     const group = this.rig.group;
     group.updateMatrixWorld(true);
-    const desired = group.localToWorld(new Vector3(0, 2.2, -5.3));
-    const look = group.localToWorld(new Vector3(0, 1.05, 4.6));
+    const desired = group.localToWorld(this.chase.clone());
+    const look = group.localToWorld(this.aim.clone());
     if (!this.cameraReady || snap) {
       this.camera.position.copy(desired);
       this.look.copy(look);
@@ -116,5 +122,10 @@ export class Racer {
     if (jitter) this.camera.position.add(jitter);
     this.camera.lookAt(this.look);
     if (jitter) this.camera.position.sub(jitter);
+    if (this.kick.x || this.kick.y || this.kick.z) {
+      this.camera.rotateX(this.kick.x);
+      this.camera.rotateY(this.kick.y);
+      this.camera.rotateZ(this.kick.z);
+    }
   }
 }

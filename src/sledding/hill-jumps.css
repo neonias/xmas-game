@@ -1,0 +1,57 @@
+/* The trick prompt of the sled run's jumps (./hill-tricks.ts), in a player's half of the screen. */
+.hj-tricks {
+  position: absolute;
+  top: 60%;
+  right: 14px;
+  transform: translateY(-50%);
+  min-width: 11.5em;
+  padding: 8px 14px 10px;
+  border-radius: 12px;
+  background: rgba(16, 24, 34, 0.74);
+  border: 3px solid var(--player, #fff);
+  color: #fff;
+  font: 700 0.95rem/1.35 system-ui, sans-serif;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+.hj-tricks[hidden] {
+  display: none;
+}
+.hj-title {
+  font-size: 1.1rem;
+  margin-bottom: 3px;
+  color: #ffe58a;
+}
+.hj-list b {
+  display: inline-block;
+  min-width: 4.6em;
+  color: #9fd8ff;
+}
+.hj-pad {
+  margin-top: 2px;
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+.hj-done {
+  margin-top: 4px;
+  color: #8ff0a4;
+  font-size: 1rem;
+}
+.hj-done:empty {
+  display: none;
+}
+.hj-ready {
+  opacity: 0.72;
+}
+.hj-finish {
+  border-color: #ff5a4a;
+  animation: hj-pulse 0.22s ease-in-out infinite alternate;
+}
+.hj-finish .hj-title {
+  color: #ff8a7a;
+}
+@keyframes hj-pulse {
+  to {
+    transform: translateY(-50%) scale(1.06);
+  }
+}

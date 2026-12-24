@@ -206,7 +206,7 @@ export class VersusScene {
     for (const [i, racer] of viewers.entries()) {
       const camera = racer.camera;
       camera.aspect = half / height;
-      camera.fov = camera.aspect < 0.75 ? 78 : 70;
+      camera.fov = (camera.aspect < 0.75 ? 78 : 70) + racer.fovExtra;
       camera.updateProjectionMatrix();
       camera.layers.set(0);
       // Each player sees the other's marker, not their own.

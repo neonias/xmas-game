@@ -13,6 +13,7 @@ import './dog-run.css';
 import { villager } from './hill-art';
 import { COURSE, courseAt, harryHouse, sledCourse } from './sled-course';
 import { SledPhysics } from './sled-physics';
+import { VillageObstacles } from './village-obstacles';
 
 /**
  * The dog-team half of "Sánkovačka z kopca" (SANKOVACKA_PLAN.md, „Psie záprahy okolo dediny“): a team for every
@@ -73,6 +74,8 @@ export class DogRun {
   private readonly cat: { group: Group; body: Group; at: number; side: number; away: number };
   private readonly cart: { group: Group; vendor: Object3D; at: number; side: number };
   private readonly harry: HarryParty;
+  /** The plough, the hen, the washing line, the narrow lane and the frozen puddle (./village-obstacles.ts). */
+  private readonly village: VillageObstacles;
   private sister: { model: Sister; arm: ArmBones | null; star: Group } | null = null;
   private readonly twist: Twist = Math.random() < 0.5 ? 'pug' : 'klbko';
   private twistDone = false;
@@ -112,11 +115,13 @@ export class DogRun {
     this.harry.rotation.y = yaw;
     this.group.add(this.harry);
     this.placeSister();
+    this.village = new VillageObstacles(world, host.root, this.teams);
+    this.group.add(this.village.group);
   }
 
   /** Sausages still on the road, for the computer driver to steer for. */
   pickups() {
-    return this.sausages.filter((s) => s.back <= 0).map(({ at, lane }) => ({ at, lane }));
+    return [...this.sausages.filter((s) => s.back <= 0).map(({ at, lane }) => ({ at, lane })), ...this.village.pickups()];
   }
 
   /** Two racers touched: in the dog phase that may knot the teams together (the „psie klbko“ twist). */
@@ -140,6 +145,7 @@ export class DogRun {
     this.updateSausages(dt);
     this.updateCat(dt);
     this.updateSister(dt);
+    this.village.update(dt);
     if (this.twist === 'klbko' && !this.twistDone && this.teams.length === 2) {
       const [a, b] = this.teams;
       const close = Math.abs(a.racer.kart.at - b.racer.kart.at) < 2.2 && Math.abs(a.racer.kart.lane - b.racer.kart.lane) < 1.1;
@@ -468,6 +474,7 @@ export class DogRun {
   }
 
   dispose() {
+    this.village.dispose();
     for (const team of this.teams) {
       team.hud?.dispose();
       team.team?.dispose();

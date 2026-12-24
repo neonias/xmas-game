@@ -1,9 +1,11 @@
 import { Group, MathUtils, Mesh } from 'three';
 import { EggBasket, person } from '../art';
 import type { RaceWorld } from '../versus/entities';
+import type { Racer } from '../versus/racer';
 import { trackSign } from '../versus/tracks';
 import { DogRun, type DogRunHost } from './dog-run';
 import { HillObstacles } from './hill-obstacles';
+import { SledTricks, type SledTricksHost } from './sled-tricks';
 
 const STEP_ASIDE = 0.9;
 
@@ -23,10 +25,12 @@ export class SledStage {
   private readonly hill: HillObstacles;
   /** The dog teams from the meadow on, and the village's twists for them (./dog-run.ts). */
   readonly dogs: DogRun | null;
+  /** Slides, slipstream, near misses, landing on a rival and the style points (./sled-tricks.ts). */
+  readonly tricks: SledTricks | null;
 
   constructor(
     private readonly world: RaceWorld,
-    host?: DogRunHost,
+    host?: DogRunHost & Partial<SledTricksHost>,
   ) {
     const track = world.track;
     this.sign = trackSign(track);
@@ -42,6 +46,13 @@ export class SledStage {
     this.group.add(this.hill.group);
     this.dogs = host ? new DogRun(world, host) : null;
     if (this.dogs) this.group.add(this.dogs.group);
+    this.tricks = host ? new SledTricks(world, host) : null;
+    if (this.tricks) this.group.add(this.tricks.group);
+  }
+
+  /** The racer's style points (0 without the tricks). */
+  style(racer: Racer) {
+    return this.tricks?.style(racer) ?? 0;
   }
 
   /** Grandmother stands in the middle of the road ahead of the sleds and steps aside at the start. */
@@ -69,11 +80,13 @@ export class SledStage {
     this.place(MathUtils.clamp(time / STEP_ASIDE, 0, 1), time);
     this.hill.update(dt, time);
     this.dogs?.update(dt, time);
+    this.tricks?.update(dt, time);
   }
 
   dispose() {
     this.hill.dispose();
     this.dogs?.dispose();
+    this.tricks?.dispose();
     this.group.removeFromParent();
   }
 }

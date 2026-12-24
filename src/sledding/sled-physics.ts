@@ -5,6 +5,7 @@ import type { RacerInput } from '../versus/devices';
 import { KartPhysics, type KartEvent } from '../versus/kart';
 import { BASE_STATS } from '../versus/profiles';
 import type { Track } from '../versus/tracks';
+import { SledDrift } from './sled-drift';
 import type { SledDesign, SledStats } from './sleds/types';
 
 const G = 9.81;
@@ -106,8 +107,13 @@ export class SledPhysics extends KartPhysics {
   rawInput: RacerInput = { throttle: false, brake: false, steer: 0, nitro: false };
   /** A somersault over the hill's hump, radians forward (./hill-obstacles.ts turns it, the rig shows it). */
   flip = 0;
+  /** The jumps' tricks (./hill-tricks.ts): the „vrtuľa“ spin in radians, and how far the rider is stretched out as „Superman“ (0–1). */
+  trickSpin = 0;
+  superman = 0;
   /** The dog team, once it comes for the sled. */
   drive: SledDrive | null = null;
+  /** Brake + steer: the slide and its mini-turbo (./sled-drift.ts). */
+  readonly drift = new SledDrift();
   private lastInputSteer = 0;
   private wasAirborne = false;
 
@@ -184,6 +190,7 @@ export class SledPhysics extends KartPhysics {
     if (this.finished || !running || this.held > 0) {
       input = { throttle: false, brake: this.finished, steer: 0, nitro: false };
     }
+    input = this.drift.update(dt, input, this, running);
 
     // Steering: a light sled snaps over (and jumps a little sideways), a heavy one turns slowly.
     this.steer = MathUtils.damp(this.steer, input.steer, t.steerRate, dt);
@@ -220,6 +227,7 @@ export class SledPhysics extends KartPhysics {
       this.pushing = 0;
       this.braking = false;
     }
+    accel -= this.drift.drag;
     if (this.rocket > 0) accel += this.speed < 24 ? 7.5 : 0;
     if (boost > 1) accel += Math.min(8, (boost - 1) * 40) * (this.speed < 26 ? 1 : 0);
     if (this.stunned > 0) accel -= 2.2;

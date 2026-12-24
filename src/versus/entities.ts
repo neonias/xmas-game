@@ -35,7 +35,9 @@ export type RaceSound =
   | 'forklift'
   | 'forklift-end'
   /** The church bells scaring the dog teams (Sánkovačka z kopca). */
-  | 'bells';
+  | 'bells'
+  /** The carol singers from a present on the sled course (Koledníci). */
+  | 'carols';
 
 /** Effects drawn over one player's half of the screen. */
 export type ScreenEffect = 'dust' | 'rainbow' | 'flash' | 'hit' | 'feathers' | 'letters' | 'snow';
