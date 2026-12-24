@@ -1,7 +1,8 @@
 import type { AbilityDef, AbilityRun } from '../versus/abilities/ability';
-import { rivalsOf } from '../versus/entities';
+import { rivalsOf, type RaceWorld } from '../versus/entities';
 import type { Racer } from '../versus/racer';
-import { ROAR_TIME, ROCKET_TIME, SledPhysics, SPIN_TIME } from './sled-physics';
+import { BATH_TIME, COW_PUSH_TIME, GRANNY_TIME, MOO_TIME, ROCKET_TIME, SledPhysics, SPIN_TIME } from './sled-physics';
+import { CowCharge, GrannyRaid, SoapTrail } from './special-actors';
 import { sleds, type SledId } from './sleds';
 
 /** The sled under a racer in the sled race. */
@@ -35,6 +36,8 @@ function timed(seconds: number, cancel: () => void, onEnd?: () => void): Ability
     },
   };
 }
+
+const pick = <T>(items: readonly T[]) => items[Math.floor(Math.random() * items.length)];
 
 const overheated = ['To nebol dym. To bola… tradícia.', 'Kto tu cíti pálenie?', 'Prehriate! 🔥'];
 
@@ -87,36 +90,117 @@ const spin: AbilityDef = {
   },
 };
 
-/** Pancierové rohačky: grandad roars „Uhnite!“ and everyone just ahead jumps aside, slowed for 3 s. */
-const roar: AbilityDef = {
-  id: 'sled-roar',
-  name: sleds.rohacky.special.name,
-  icon: 'sp-roar',
-  description: sleds.rohacky.special.description,
-  cooldown: 11,
+/**
+ * Turbo Vaňa: the shower at the back blows a cloud of soap bubbles. Whoever is close behind sees nothing for
+ * 3 s, and the road behind the tub turns into a soapy slide for a few seconds.
+ */
+const bath: AbilityDef = {
+  id: 'sled-bath',
+  name: sleds.vana.special.name,
+  icon: 'sp-bubbles',
+  description: sleds.vana.special.description,
+  cooldown: 9,
   canUse(owner) {
     return !!sledOf(owner);
   },
   start(owner, world) {
     const sled = sledOf(owner)!;
-    sled.roar = ROAR_TIME;
-    world.say(owner, 'UHNITEEE!', 1.8);
-    world.sound('muscle', owner);
+    sled.bath = BATH_TIME;
+    world.sound('splat', owner);
+    world.say(owner, pick(['Kúpací čas!', 'Bublinky pre všetkých!', 'Kto sa nekúpe, ten sa šmýka!']), 1.6);
     for (const rival of rivalsOf(world, owner)) {
-      const other = sledOf(rival);
-      if (!other || other.finished) continue;
-      const ahead = (other.at - sled.at) * sled.sign;
-      if (ahead < -1 || ahead > 18 || Math.abs(other.lane - sled.lane) > 3.5) continue;
-      // Away from the roarer's line, towards the wider side if they are level.
-      const across = (other.lane - sled.lane) * sled.sign;
-      const away = Math.sign(across) || (other.lane * sled.sign > 0 ? 1 : -1);
-      if (other.scare(3, away * 3.2)) {
-        world.say(rival, 'Jój, dedo!', 1.4);
-        world.screen(rival, 'flash', 0.25);
+      const behind = (sled.at - rival.kart.at) * sled.sign;
+      if (behind > -1 && behind < 16 && Math.abs(rival.kart.lane - sled.lane) < 3.5 && rival.kart.immune <= 0) {
+        world.screen(rival, 'bubbles', 3);
+        world.say(rival, pick(['Bubliny! Nič nevidím!', 'Mydlo v očiach!', 'Fuj, levanduľa!']), 1.6);
       }
     }
-    return timed(ROAR_TIME, () => (sled.roar = 0));
+    world.spawn(new SoapTrail(owner, world));
+    return timed(BATH_TIME, () => (sled.bath = 0));
   },
 };
 
-export const sledSpecials: Record<SledId, AbilityDef> = { sankostroj: rocket, lopar: spin, rohacky: roar };
+/**
+ * Kravský Expres: the trough moos, the bell rings, and Straka from the cooperative gallops in from behind and
+ * pushes the sled with her head for 3 s (a little weaker than the rocket, but longer), knocking aside anyone
+ * she runs into. Behind the dogs she pushes too: the team has to run to keep ahead of her.
+ */
+const moo: AbilityDef = {
+  id: 'sled-moo',
+  name: sleds.kravsky.special.name,
+  icon: 'sp-cow',
+  description: sleds.kravsky.special.description,
+  cooldown: 10,
+  canUse(owner) {
+    return !!sledOf(owner);
+  },
+  start(owner, world) {
+    const sled = sledOf(owner)!;
+    sled.moo = MOO_TIME;
+    world.say(owner, 'MÚÚÚÚÚ!', 1.4);
+    world.sound('moo', owner);
+    const cow = new CowCharge(owner, sled, world);
+    world.spawn(cow);
+    return {
+      get remaining() {
+        return cow.done ? 0 : sled.cowPush > 0 ? sled.cowPush / COW_PUSH_TIME : 1;
+      },
+      update() {
+        return !cow.done;
+      },
+      cancel() {
+        cow.stop();
+        sled.moo = 0;
+      },
+    };
+  },
+};
+
+/**
+ * Nákupný vozík: a pensioner flies in on her broom, lands by the road next to the nearest rival ahead (else the
+ * one behind), gets off and sprints after them for a few seconds, pelting them with slippers, then flies off.
+ */
+const granny: AbilityDef = {
+  id: 'sled-granny',
+  name: sleds.vozik.special.name,
+  icon: 'sp-broom',
+  description: sleds.vozik.special.description,
+  cooldown: 11,
+  canUse(owner, world) {
+    return !!sledOf(owner) && !!grannyTarget(owner, world);
+  },
+  start(owner, world) {
+    const sled = sledOf(owner)!;
+    const target = grannyTarget(owner, world)!;
+    sled.granny = GRANNY_TIME;
+    world.sound('whistle', owner);
+    world.say(owner, pick(['Babi, tam je!', 'Babka, pomóc!', 'Pani suseda, tamten!']), 1.5);
+    const raid = new GrannyRaid(owner, target, world);
+    world.spawn(raid);
+    let time = 0;
+    return {
+      get remaining() {
+        return raid.over ? 0 : Math.max(0.05, 1 - time / 6.7);
+      },
+      update(dt) {
+        time += dt;
+        return !raid.over;
+      },
+      cancel() {
+        raid.stop();
+        sled.granny = 0;
+      },
+    };
+  },
+};
+
+/** The rival grandma goes after: the nearest one ahead, else the nearest one behind. */
+function grannyTarget(owner: Racer, world: RaceWorld) {
+  const mine = owner.kart.progress;
+  const rivals = rivalsOf(world, owner).filter((rival) => !rival.kart.finished);
+  const ahead = rivals.filter((rival) => rival.kart.progress >= mine).sort((a, b) => a.kart.progress - b.kart.progress);
+  const behind = rivals.filter((rival) => rival.kart.progress < mine).sort((a, b) => b.kart.progress - a.kart.progress);
+  return ahead[0] ?? behind[0] ?? null;
+}
+
+export const sledSpecials: Record<SledId, AbilityDef> = { sankostroj: rocket, lopar: spin, vana: bath, kravsky: moo, vozik: granny };

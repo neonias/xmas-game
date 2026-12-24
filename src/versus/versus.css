@@ -806,3 +806,18 @@
     radial-gradient(circle at 18% 78%, #ffffffdd 0 8%, transparent 15%),
     #ffffff55;
 }
+/* The Turbo Vaňa's bubble bath (src/sledding/specials.ts): soap bubbles over a milky, foamy haze. */
+.vs-bubbles {
+  background:
+    radial-gradient(circle at 20% 28%, transparent 0 7%, #ffffffcc 7.6%, #b9e3ffaa 8.6%, transparent 9.6%),
+    radial-gradient(circle at 20% 28%, #ffffff00 0 4%, #ffffff66 4.5%, transparent 5.5%),
+    radial-gradient(circle at 66% 22%, transparent 0 10%, #fff7ffcc 10.6%, #f6c8ffaa 11.6%, transparent 12.6%),
+    radial-gradient(circle at 46% 58%, transparent 0 13%, #ffffffcc 13.5%, #b9fff0aa 14.6%, transparent 15.6%),
+    radial-gradient(circle at 83% 66%, transparent 0 8%, #ffffffcc 8.6%, #ffe4b9aa 9.6%, transparent 10.6%),
+    radial-gradient(circle at 14% 76%, transparent 0 6%, #ffffffcc 6.6%, #c9d8ffaa 7.6%, transparent 8.6%),
+    radial-gradient(circle at 35% 12%, transparent 0 4%, #ffffffbb 4.6%, transparent 5.6%),
+    radial-gradient(circle at 90% 30%, transparent 0 5%, #ffffffbb 5.6%, transparent 6.6%),
+    radial-gradient(circle at 60% 88%, transparent 0 5%, #ffffffbb 5.6%, transparent 6.6%),
+    radial-gradient(ellipse at 50% 110%, #ffffffee 0 25%, transparent 55%),
+    radial-gradient(ellipse at 50% 50%, #eef8ffaa 0 35%, #f6fbffdd 75%);
+}

@@ -167,7 +167,7 @@ export class HillObstacles {
   }
 
   private heavy(racer: Racer) {
-    return (racer.sled?.stats.weight ?? 3) >= 5;
+    return (racer.sled?.stats.weight ?? 3) >= 4;
   }
 
   private readonly updates: ((dt: number) => void)[] = [];
@@ -416,8 +416,8 @@ export class HillObstacles {
   // ---------------------------------------------------------------- 4. The snowmen and the children
 
   /**
-   * The children by the Mičians' built three snowmen on the road. The heavy Rohačky smash them to bits; the
-   * lighter sleds stop dead or bounce off. Then the children pelt the passing racers with snowballs.
+   * The children by the Mičians' built three snowmen on the road. The heavy sleds (the Vaňa, the Kravský Expres)
+   * smash them to bits; the lighter ones stop dead or bounce off. Then the children pelt the passing racers with snowballs.
    */
   private setupSnowmen() {
     const lanes = [-1.4, 1.5, -0.2];
@@ -434,7 +434,7 @@ export class HillObstacles {
       remains.visible = false;
       const man = { at, lane, model, remains, standing: true, hit: new Set<Racer>() };
       men.push(man);
-      // The computer steers round them, except on the Rohačky.
+      // The computer steers round them, except on a heavy sled.
       this.watch((racer) => (man.standing && !this.heavy(racer) ? { at, lane, halfAlong: 2, halfAcross: 0.5 } : null));
     }
     let angry = false;
@@ -456,7 +456,7 @@ export class HillObstacles {
             racer.rig.shake = 0.4;
             this.puffs.burst(centre, forward.multiplyScalar(Math.max(3, kart.speed * 0.7)).setY(2.5), 40, 4, 0.11, 1.3);
             this.world.sound('splat', racer);
-            if (Math.random() < 0.6) this.world.say(racer, pick(['Prerazené! 💪', 'Prepáčte, deti!', 'Rohačky idú!']), 1.4);
+            if (Math.random() < 0.6) this.world.say(racer, pick(['Prerazené! 💪', 'Prepáčte, deti!', 'Ťažká váha ide!']), 1.4);
             angry = true;
             continue;
           }
@@ -756,7 +756,7 @@ export class HillObstacles {
               this.world.say(racer, pick(['Čo to bolo?!', 'Hroch na saniach?!', 'Gabina, počkaj!']), 1.5);
             }
           }
-          // A bump: the heavy Rohačky hold their line, the others bounce aside.
+          // A bump: the heavy sleds hold their line, the others bounce aside.
           if (Math.abs(d) < 1.9 && Math.abs(kart.lane - g.lane) < racer.halfWidth + 0.8 && kart.height < 0.8) {
             if ((g.bumped.get(racer) ?? -9) > t - 1.5) continue;
             g.bumped.set(racer, t);

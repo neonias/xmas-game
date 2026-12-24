@@ -265,7 +265,7 @@ export class TeamDrive implements SledDrive {
     }
     const stats = sled.design.stats;
     const pace = sled.stats.topSpeed / SLED_PACE_REFERENCE;
-    let target = this.personality.cruise * (1 + 0.03 * (stats.speed - 4)) * pace;
+    let target = this.personality.cruise * (1 + 0.02 * (stats.speed - 4)) * pace;
     target *= 1 + 0.55 * this.hype;
     if (this.tired) target *= 0.6;
     if (this.frenzy > 0) target *= 1.2;
@@ -276,7 +276,8 @@ export class TeamDrive implements SledDrive {
     if (this.tangle > 0) target = Math.min(target, 3);
     if (this.stopped > 0) target = 0;
     // The heavier the sled, the harder the dogs work to get it going.
-    const muscle = (1.35 - 0.12 * stats.weight) * (1 + 0.06 * (stats.acceleration - 3));
+    // A heavier sled is harder to get going, but the team still hauls it nearly as well.
+    const muscle = (1.15 - 0.02 * stats.weight) * (1 + 0.03 * (stats.acceleration - 3));
     if (target > v) return Math.min(3.4 * muscle, (target - v) * 0.9 * muscle);
     return Math.max(-7, (target - v) * 1.6);
   }

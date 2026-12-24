@@ -12,7 +12,7 @@ const TURBO = [
   { multiplier: 1.12, seconds: 1.1 },
 ] as const;
 
-/** How a sled's stats feel in a slide: the Lopár swings out at once, the Rohačky need a run-up and bleed speed. */
+/** How a sled's stats feel in a slide: the Lopár swings out at once, the heavy Vaňa needs a run-up and bleeds speed. */
 export function driftFeel(stats: SledStats) {
   const enter = 7 - 0.5 * stats.steering;
   const rate = 0.8 + 0.08 * stats.steering - 0.05 * stats.weight;

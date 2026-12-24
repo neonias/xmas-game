@@ -323,8 +323,14 @@ export class BotDriver {
         return !this.brake && !kart.airborne && (this.straight(35) || gap > 0) && Math.random() < 0.5;
       case 'sled-spin':
         return (Math.abs(gap) < 4 && across < 1.6) || (gap < 0 && gap > -10 && Math.random() < 0.15);
-      case 'sled-roar':
-        return open && gap > 1 && gap < 16 && across < 3;
+      case 'sled-bath':
+        // Bubbles and soap for whoever is close behind.
+        return open && gap < -2 && gap > -15 && across < 3;
+      case 'sled-moo':
+        return !this.brake && !kart.airborne && (this.straight(45) || gap > 0) && Math.random() < 0.5;
+      case 'sled-granny':
+        // Grandma goes after the one ahead; rarely after the one behind.
+        return open && (gap > 3 || (gap < -8 && Math.random() < 0.01));
       case 'dog-tow':
       case 'muscle-push':
       case 'forklift':

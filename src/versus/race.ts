@@ -363,6 +363,16 @@ export class VersusRace implements RaceWorld, BotSenses {
           ),
         );
         break;
+      case 'moo':
+        // The cow bell, then a long low „múúú“.
+        audio.jingle([
+          [1175, 0, 0.12, 0.15],
+          [1175, 0.18, 0.12, 0.15],
+          [147, 0.3, 0.28, 0.5],
+          [139, 0.75, 0.26, 0.5],
+          [123, 1.2, 0.24, 0.7],
+        ]);
+        break;
       case 'bells':
         // The church bells: bim-bam, bim-bam.
         audio.jingle([
@@ -575,7 +585,7 @@ export class VersusRace implements RaceWorld, BotSenses {
   private sledBump(a: Racer, b: Racer) {
     if (!a.sled || !b.sled || a.sled.stats.weight === b.sled.stats.weight || Math.random() > 0.35) return;
     const lighter = a.sled.stats.weight < b.sled.stats.weight ? a : b;
-    const lines = ['Prečo mám pocit, že som pingpongová loptička?', 'Au! To boli rohačky?', 'Hej, to je moja stopa!'];
+    const lines = ['Prečo mám pocit, že som pingpongová loptička?', 'Au! To bola vaňa?', 'Hej, to je moja stopa!'];
     this.say(lighter, lines[Math.floor(Math.random() * lines.length)], 2);
   }
 

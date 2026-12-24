@@ -107,8 +107,8 @@ export class SledRiderRig extends RiderRig {
     sled.root.traverse((node) => {
       if (!(node instanceof Mesh)) return;
       node.receiveShadow = true;
-      // The rohačky come without shadows.
-      if (design.id === 'rohacky') {
+      // The tub and the trolley come without shadows of their own.
+      if (design.id === 'vana' || design.id === 'vozik') {
         const materials = Array.isArray(node.material) ? node.material : [node.material];
         node.castShadow = !materials.some((material) => material.transparent);
       }

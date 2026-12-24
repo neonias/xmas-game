@@ -27,9 +27,11 @@ Každé saně majú vlastný model (`src/sledding/sleds/*.ts`), vlastnosti 1–5
 |---|---|---|---|---|---|
 | **Sánkostroj 3000**: dedova klasika, „vylepšená“ v garáži: spojler zo žehliacej dosky, raketa z hasiaceho prístroja, zvonček z bicykla | 5 | 3 | 2 | 3 | **Raketový pohon**: 2 s obrovskej rýchlosti, môže sa prehriať a začadiť |
 | **Lopár Blesk**: červený plastový lopár, aký mal každý; volant, nálepky s bleskom, kývajúci sa sobík | 4 | 5 | 5 | 1 | **Piruetka**: otočí sa o 360°, vyhne sa všetkému a obsype ostatných snehom |
-| **Pancierové rohačky**: dedove rohačky na drevo, vpredu lopata ako pluh, vzadu vrece zemiakov | 3 | 2 | 3 | 5 | **Dedkov rev**: „Uhnite!“, všetko pred ním na 3 s uskočí nabok |
+| **Turbo Vaňa**: babkina liatinová vaňa na lyžiach, kohútiky ako riadidlá, sprcha vzadu ako tryska | 4 | 3 | 2 | 5 | **Bublinkový kúpeľ**: kto ide tesne za ňou, 3 s nevidí cez bubliny, a za vaňou ostane na chvíľu mydlové klzisko |
+| **Kravský Expres**: koryto z JRD so škvrnami, kravské rohy ako riadidlá, zvonec | 4 | 4 | 3 | 4 | **Múúúúú!**: pricvála krava a 3 s tlačí sane hlavou (aj za psami), kto je vedľa, toho odhodí nabok |
+| **Nákupný vozík z Kauflandu**: drôtený vozík na detských lyžiach, plný masla v akcii | 4 | 5 | 4 | 2 | **Babka na metle**: priletí dôchodkyňa, zosadne, šprintuje popri súperovi pred tebou a hádže po ňom papuče |
 
-- **Váha** rozhoduje pri náraze. Rohačky prerazia snehuliaka aj balík sena, lopár odletí ako pingpongová loptička.
+- **Váha** rozhoduje pri náraze. Ťažké sane (váha 4 a viac: Vaňa, Kravský Expres) prerazia snehuliaka aj balík sena, lopár odletí ako pingpongová loptička.
 - Na zjazde rozhoduje rýchlosť a zatáčanie. So psami sa ťahá rovnako a váha znamená, že psi viac makajú (zrýchlenie).
 
 ## Psy
@@ -48,7 +50,7 @@ Každé saně majú vlastný model (`src/sledding/sleds/*.ts`), vlastnosti 1–5
 - **Babkin štart:** babka podrží šnúru a pustí ju na „Teraz!“. Kto vyštartuje skôr, toho stiahne späť: „Kto skôr vyštartuje, nedostane koláč!“
 - **Živý plot pred babkinou bránou** zúži trať. Skratka cez dieru v plote je rýchlejšia, ale dá sa v nej zaseknúť.
 - **Rázcestie** (s≈577): ľavá cesta je kratšia a hrboľatá so skokmi, pravá dlhšia a hladká.
-- **Snehuliaci od detí od Mičianov:** prerazíš ich (rohačky) alebo ťa zastavia (lopár). Deti potom hádžu gule.
+- **Snehuliaci od detí od Mičianov:** prerazíš ich (ťažké sane) alebo ťa zastavia (lopár). Deti potom hádžu gule.
 - **Ľadové šmyky** pri Kasanovcoch (z existujúcich ľadových plôch). Saně sa točia.
 - **Kasanovie sused odhŕňa sneh** a fŕka ho cez cestu. Kto prejde, má zasnežený výhľad.
 - **Hrboľ pod Brestovskými** vyhodí saně do vzduchu. Vo vzduchu sa dá urobiť saltíčko za bonus.
@@ -89,7 +91,7 @@ Každé saně majú vlastný model (`src/sledding/sleds/*.ts`), vlastnosti 1–5
 ## Hlášky (príklady)
 - **Babka na štarte:** „Dávajte pozor na hlavu! A na sane! Hlavne na sane, tie sú po dedovi.“
 - **Raketa sa prehreje:** „To nebol dym. To bola… tradícia.“
-- **Lopár odletí od rohačiek:** „Prečo mám pocit, že som pingpongová loptička?“
+- **Lopár odletí od vane:** „Prečo mám pocit, že som pingpongová loptička?“
 - **Dedkov rev:** „UHNITEEE!“ / husi: „Ga-ga-gáá!“
 - **Psy pri klobáskach:** Raya: „Haf?“ · hráč: „Nie! Hija! HIJA!“
 - **Kostolné zvony:** „Bim-bam, a psi sú preč.“

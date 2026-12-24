@@ -71,10 +71,10 @@ export class Cow extends Group {
     });
   }
 
-  /** Walking (`pace` 1) or standing and chewing (`pace` 0). */
-  animate(time: number, pace: number) {
+  /** Walking (`pace` 1) or standing and chewing (`pace` 0); `nod` lowers the head further (pushing with it, radians). */
+  animate(time: number, pace: number, nod = 0) {
     for (const { root, phase } of this.legs) root.rotation.x = Math.sin(time * 5 + phase) * 0.4 * pace;
-    this.head.rotation.x = 0.15 + Math.sin(time * 5) * 0.06 * pace + (1 - pace) * 0.35;
+    this.head.rotation.x = 0.15 + Math.sin(time * 5) * 0.06 * pace + Math.max(0, 1 - pace) * 0.35 + nod;
     this.head.rotation.y = (1 - pace) * Math.sin(time * 0.7) * 0.3;
     this.tail.rotation.z = Math.sin(time * 2.3) * 0.35;
   }

@@ -17,7 +17,14 @@ export const SLED_PACE_REFERENCE = BASE_STATS.topSpeed;
 const TAKEOFF_SPEED = 5;
 export const ROCKET_TIME = 2;
 export const SPIN_TIME = 0.9;
-export const ROAR_TIME = 1.6;
+/** The Turbo Vaňa's bubble bath (the model's foam), the Kravský Expres's bell and the cow's push, the Vozík's merry rattle. */
+export const BATH_TIME = 2;
+export const MOO_TIME = 1.2;
+export const COW_PUSH_TIME = 3;
+export const GRANNY_TIME = 2.5;
+/** The cow's push, m/s² (the rocket gives 7.5 for 2 s), up to this speed. */
+const COW_PUSH = 5.6;
+const COW_TOP = 24;
 
 /** How a sled's 1–5 stats turn into physics. */
 export type SledTuning = {
@@ -43,7 +50,8 @@ export type SledTuning = {
 export function sledTuning(stats: SledStats): SledTuning {
   return {
     friction: 0.028 - 0.003 * stats.speed,
-    drag: (0.005 - 0.0006 * stats.speed) * (1.25 - 0.09 * stats.weight),
+    // A heavy sled carries its momentum: it loses less to the air.
+    drag: (0.005 - 0.0006 * stats.speed) * (1.3 - 0.12 * stats.weight),
     pushAccel: 1.4 + 0.36 * stats.acceleration,
     pushTop: 5.3 + 0.3 * stats.acceleration,
     steerRate: 2.6 + 1.6 * stats.steering - 0.3 * stats.weight,
@@ -85,7 +93,7 @@ export interface SledDrive {
  * from the real slope of the road: gravity along the grade, minus snow friction and air drag, minus the
  * heels in the snow when braking. On the flat the rider kicks off with the legs (throttle) up to a modest
  * speed. The sled's stats set friction, drag, kicking, steering and mass; its trick (B) runs through the
- * rocket / spin / roar state below, which the specials in ./specials.ts switch on.
+ * rocket / spin / bath / cow state below, which the specials in ./specials.ts switch on.
  */
 export class SledPhysics extends KartPhysics {
   readonly tuning: SledTuning;
@@ -96,9 +104,14 @@ export class SledPhysics extends KartPhysics {
   rocket = 0;
   /** Seconds left of the Lopár's pirouette. */
   spin = 0;
-  /** Seconds left of grandad's roar (Rohačky), for the animation. */
-  roar = 0;
-  /** Seconds left of being scared aside by a roar: slower. */
+  /** Seconds left of the Turbo Vaňa's bubble bath, for the animation. */
+  bath = 0;
+  /** Seconds left of the Kravský Expres's bell ringing for the cow, and of the cow pushing it. */
+  moo = 0;
+  cowPush = 0;
+  /** Seconds left of the Vozík's merry rattle while grandma flies in. */
+  granny = 0;
+  /** Seconds left of being shoved aside (by the cow): slower. */
   scared = 0;
   /** Seconds left of being wet after a dip in the stream: slower. */
   wet = 0;
@@ -130,15 +143,20 @@ export class SledPhysics extends KartPhysics {
     this.nitroCharge = 1;
   }
 
-  /** 0–1 for the sled's `animate`: the rocket counts down 1→0, the spin runs 0→1, the roar fades 1→0. */
+  /** 0–1 for the sled's `animate`: the rocket counts down 1→0, the spin runs 0→1, the others run 1→0. */
   get special() {
     switch (this.design.id) {
       case 'sankostroj':
         return this.rocket > 0 ? this.rocket / ROCKET_TIME : 0;
       case 'lopar':
         return this.spin > 0 ? 1 - this.spin / SPIN_TIME : 0;
-      case 'rohacky':
-        return this.roar > 0 ? Math.min(1, this.roar / 0.5) : 0;
+      case 'vana':
+        return this.bath > 0 ? this.bath / BATH_TIME : 0;
+      case 'kravsky':
+        // The bell rings for the cow, and keeps ringing while she pushes.
+        return this.cowPush > 0 ? this.cowPush / COW_PUSH_TIME : this.moo > 0 ? this.moo / MOO_TIME : 0;
+      case 'vozik':
+        return this.granny > 0 ? this.granny / GRANNY_TIME : 0;
     }
   }
 
@@ -159,7 +177,7 @@ export class SledPhysics extends KartPhysics {
     this.ghost = Math.max(this.ghost, SPIN_TIME);
   }
 
-  /** Someone roared at this sled: it jumps aside (`push` m/s across, + to the left of the run) and is slower for `seconds`. */
+  /** Something big shoved this sled (the cow): it jumps aside (`push` m/s across, + to the left of the run) and is slower for `seconds`. */
   scare(seconds: number, push: number) {
     if (this.immune > 0) return false;
     this.scared = Math.max(this.scared, seconds);
@@ -183,7 +201,10 @@ export class SledPhysics extends KartPhysics {
     this.ghost = Math.max(0, this.ghost - dt);
     this.rocket = Math.max(0, this.rocket - dt);
     this.spin = Math.max(0, this.spin - dt);
-    this.roar = Math.max(0, this.roar - dt);
+    this.bath = Math.max(0, this.bath - dt);
+    this.moo = Math.max(0, this.moo - dt);
+    this.cowPush = Math.max(0, this.cowPush - dt);
+    this.granny = Math.max(0, this.granny - dt);
     this.scared = Math.max(0, this.scared - dt);
     this.wet = Math.max(0, this.wet - dt);
     this.tickBoosts(dt);
@@ -204,7 +225,7 @@ export class SledPhysics extends KartPhysics {
     const pace = this.stats.topSpeed / SLED_PACE_REFERENCE;
     const boost = this.boostMultiplier;
     const nitro = this.hasNitroBoost;
-    this.boosting = this.rocket > 0 || nitro;
+    this.boosting = this.rocket > 0 || this.cowPush > 0 || nitro;
 
     // Along the road: gravity on the slope, friction, drag, kicking, braking, tricks and troubles.
     let accel = 0;
@@ -229,6 +250,8 @@ export class SledPhysics extends KartPhysics {
     }
     accel -= this.drift.drag;
     if (this.rocket > 0) accel += this.speed < 24 ? 7.5 : 0;
+    // The cow pushes behind the dogs too: they have to run to keep ahead of her.
+    if (this.cowPush > 0) accel += this.speed < COW_TOP ? COW_PUSH : 0;
     if (boost > 1) accel += Math.min(8, (boost - 1) * 40) * (this.speed < 26 ? 1 : 0);
     if (this.stunned > 0) accel -= 2.2;
     if (this.scared > 0) accel -= 1.4;
@@ -296,6 +319,7 @@ export class SledPhysics extends KartPhysics {
         this.height = this.lift = this.slope = this.slide = this.steer = 0;
         this.airborne = false;
         this.rocket = 0;
+        this.cowPush = 0;
         this.boosting = false;
         this.recovery = 0.9;
         this.wet = 6;
@@ -340,6 +364,7 @@ export class SledPhysics extends KartPhysics {
         this.speed = hazard.kind === 'tree' ? Math.min(this.speed, 1.5) : this.speed * (0.45 + heavy * 0.08);
         this.slide = 0;
         this.rocket = 0;
+        this.cowPush = 0;
         this.boosting = false;
         this.recovery = 0.7;
         this.stunned = Math.max(this.stunned, hazard.kind === 'tree' ? 0.9 : 0.4);

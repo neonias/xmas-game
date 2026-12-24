@@ -49,7 +49,7 @@ class PlayerHud {
   constructor(parent: HTMLElement, racer: Racer, eggs: boolean) {
     this.root = el('div', `vs-half vs-player-${racer.index}`, parent);
     this.root.style.setProperty('--player', playerColors[racer.index]);
-    for (const effect of ['dust', 'rainbow', 'flash', 'hit', 'feathers', 'letters', 'snow'] as const) {
+    for (const effect of ['dust', 'rainbow', 'flash', 'hit', 'feathers', 'letters', 'snow', 'bubbles'] as const) {
       this.effects.set(effect, { node: el('div', `vs-effect vs-${effect}`, this.root), time: 0, length: 1 });
     }
     const top = el('div', 'vs-top', this.root);

@@ -37,10 +37,12 @@ export type RaceSound =
   /** The church bells scaring the dog teams (Sánkovačka z kopca). */
   | 'bells'
   /** The carol singers from a present on the sled course (Koledníci). */
-  | 'carols';
+  | 'carols'
+  /** The cow coming to push the Kravský Expres (Sánkovačka z kopca). */
+  | 'moo';
 
 /** Effects drawn over one player's half of the screen. */
-export type ScreenEffect = 'dust' | 'rainbow' | 'flash' | 'hit' | 'feathers' | 'letters' | 'snow';
+export type ScreenEffect = 'dust' | 'rainbow' | 'flash' | 'hit' | 'feathers' | 'letters' | 'snow' | 'bubbles';
 
 /** What weapons and abilities may use of the running race. */
 export interface RaceWorld {

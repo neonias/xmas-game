@@ -3,7 +3,7 @@
 // up is +y, and the origin is on the snow under the middle of the sled.
 import type { Group, Object3D, Vector3 } from 'three';
 
-export type SledId = 'sankostroj' | 'lopar' | 'rohacky';
+export type SledId = 'sankostroj' | 'lopar' | 'vana' | 'kravsky' | 'vozik';
 
 /** 1 (poor) … 5 (best). */
 export type SledStats = {
